@@ -697,6 +697,34 @@ html, body {
 }
 [data-theme="light"] .canvas-effect-lbl { fill: #b45309; }
 
+.canvas-prev-lbl {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: #f472b6;
+}
+[data-theme="light"] .canvas-prev-lbl { fill: #db2777; }
+
+.preview-pill {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 20;
+  padding: 5px 10px;
+  border-radius: 99px;
+  background: rgba(244, 114, 182, 0.16);
+  border: 1px solid #f472b6;
+  color: #f9a8d4;
+  font-size: 0.73rem;
+  font-weight: 700;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+[data-theme="light"] .preview-pill {
+  background: rgba(253, 242, 248, 0.94);
+  color: #be185d;
+}
+
 /* Bottom Expandable Engineering Results Drawer */
 .results-drawer {
   background: var(--bg-panel);
@@ -2089,6 +2117,7 @@ html, body {
       this.downMouse = { x: 0, y: 0 };
       this.lastMouse = { x: 0, y: 0 };
       this.pinnedPoint = null; // { memberId, s }
+      this.preview = null;     // live unconfirmed draft preview
       this.lastModel = null;
       this.lastResult = null;
       this.lastDisplay = null;
@@ -2103,6 +2132,13 @@ html, body {
       this.pinnedPoint = null;
       const old = this.container.querySelector('.pin-popup');
       if (old) old.remove();
+    }
+
+    setPreview(previewObj) {
+      this.preview = previewObj || null;
+      if (this.lastModel) {
+        this.render(this.lastModel, this.lastResult, this.lastDisplay);
+      }
     }
 
     _bindPanZoom() {
@@ -2391,6 +2427,11 @@ html, body {
         this._drawReactions(svg, result.reactions, toPx, unit);
       }
 
+      // 8.5 Live Unconfirmed Draft Preview Layer (shows pending input before clicking Add/Update)
+      if (this.preview) {
+        this._drawDraftPreview(svg, model, toPx, scale, unit);
+      }
+
       // 9. Pinned Inspection Marker & Callout Card (if user clicked a point)
       if (result && result.valid && this.pinnedPoint) {
         this._drawPinnedInspection(svg, result, toPx, diagAmpPx, disp, unit, W, H, showMember);
@@ -2412,6 +2453,8 @@ html, body {
       makeArrow('arr-dist', '#38bdf8', 5.5);
       makeArrow('arr-react', '#ef4444', 7);
       makeArrow('arr-sett', '#facc15', 6.5);
+      makeArrow('arr-prev', '#f472b6', 7);
+      makeArrow('arr-prev-sm', '#f472b6', 5.5);
     }
 
     _drawGrid(svg, W, H, scale, toPx, minCoord, maxCoord) {
@@ -2462,6 +2505,331 @@ html, body {
           class: 'canvas-axis-num'
         }, g);
         ty.textContent = String(Math.round(v * 10) / 10);
+      }
+    }
+
+    _drawDraftPreview(svg, model, toPx, scale, unit) {
+      const pv = this.preview;
+      if (!pv) return;
+      const g = el('g', { class: 'layer-preview', style: 'pointer-events:none' }, svg);
+      let drawn = false;
+
+      if (pv.type === 'member') {
+        const L = Math.hypot(pv.x2 - pv.x1, pv.y2 - pv.y1);
+        if (L > 1e-4) {
+          drawn = true;
+          const p1 = toPx(pv.x1, pv.y1);
+          const p2 = toPx(pv.x2, pv.y2);
+          el('line', {
+            x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+            stroke: 'rgba(56, 189, 248, 0.35)', 'stroke-width': 9, 'stroke-linecap': 'round'
+          }, g);
+          el('line', {
+            x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+            stroke: '#38bdf8', 'stroke-width': 3, 'stroke-dasharray': '7,5', 'stroke-linecap': 'round'
+          }, g);
+          el('circle', { cx: p1.x, cy: p1.y, r: 5.5, fill: '#38bdf8', stroke: '#0f172a', 'stroke-width': 1.6 }, g);
+          el('circle', { cx: p2.x, cy: p2.y, r: 5.5, fill: '#f472b6', stroke: '#0f172a', 'stroke-width': 1.6 }, g);
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const t = el('text', { x: mx, y: my - 12, 'text-anchor': 'middle', class: 'canvas-prev-lbl' }, g);
+          t.textContent = `Preview L=${fmt(L, 2)} ${unit.length} → (${fmt(pv.x2, 2)}, ${fmt(pv.y2, 2)})`;
+        }
+      } else if (pv.type === 'support') {
+        drawn = true;
+        const p = toPx(pv.x, pv.y);
+        el('circle', {
+          cx: p.x, cy: p.y, r: 16,
+          fill: 'rgba(244, 114, 182, 0.14)', stroke: '#f472b6', 'stroke-width': 1.8, 'stroke-dasharray': '4,3'
+        }, g);
+        const st = pv.supType;
+        if (st === 'fixed') {
+          el('rect', {
+            x: p.x - 9, y: p.y - 9, width: 18, height: 18, rx: 2,
+            fill: 'rgba(244, 114, 182, 0.25)', stroke: '#f472b6', 'stroke-width': 2.2, 'stroke-dasharray': '4,2'
+          }, g);
+        } else if (st === 'pinned') {
+          el('polygon', {
+            points: `${p.x},${p.y + 2} ${p.x - 11},${p.y + 19} ${p.x + 11},${p.y + 19}`,
+            fill: 'rgba(244, 114, 182, 0.25)', stroke: '#f472b6', 'stroke-width': 2.1, 'stroke-dasharray': '4,2'
+          }, g);
+        } else if (st === 'roller' || st === 'roller_h') {
+          el('polygon', {
+            points: `${p.x},${p.y + 2} ${p.x - 10},${p.y + 15} ${p.x + 10},${p.y + 15}`,
+            fill: 'rgba(244, 114, 182, 0.25)', stroke: '#f472b6', 'stroke-width': 2, 'stroke-dasharray': '4,2'
+          }, g);
+          el('circle', { cx: p.x - 5, cy: p.y + 19, r: 3, fill: 'none', stroke: '#f472b6', 'stroke-width': 1.7 }, g);
+          el('circle', { cx: p.x + 5, cy: p.y + 19, r: 3, fill: 'none', stroke: '#f472b6', 'stroke-width': 1.7 }, g);
+        } else if (st === 'roller_v') {
+          el('polygon', {
+            points: `${p.x - 2},${p.y} ${p.x - 15},${p.y - 10} ${p.x - 15},${p.y + 10}`,
+            fill: 'rgba(244, 114, 182, 0.25)', stroke: '#f472b6', 'stroke-width': 2, 'stroke-dasharray': '4,2'
+          }, g);
+          el('circle', { cx: p.x - 19, cy: p.y - 5, r: 3, fill: 'none', stroke: '#f472b6', 'stroke-width': 1.7 }, g);
+          el('circle', { cx: p.x - 19, cy: p.y + 5, r: 3, fill: 'none', stroke: '#f472b6', 'stroke-width': 1.7 }, g);
+        }
+      } else if (pv.type === 'hinge') {
+        const drawH = (wx, wy, lbl) => {
+          drawn = true;
+          const p = toPx(wx, wy);
+          el('circle', {
+            cx: p.x, cy: p.y, r: 12,
+            fill: 'rgba(244, 114, 182, 0.16)', stroke: '#f472b6', 'stroke-width': 1.8, 'stroke-dasharray': '4,3'
+          }, g);
+          el('circle', {
+            cx: p.x, cy: p.y, r: 6.5,
+            fill: 'var(--canvas-bg)', stroke: '#f472b6', 'stroke-width': 2.5
+          }, g);
+          if (lbl) {
+            const t = el('text', { x: p.x, y: p.y - 16, 'text-anchor': 'middle', class: 'canvas-prev-lbl' }, g);
+            t.textContent = lbl;
+          }
+        };
+        if (pv.scope === 'joint' && Number.isFinite(pv.x)) {
+          drawH(pv.x, pv.y, 'Preview Hinge');
+        } else if (pv.memberId) {
+          const m = (model.members || []).find(mm => mm.id === pv.memberId);
+          if (m) {
+            const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+            const ux = (m.x2 - m.x1) / L;
+            const uy = (m.y2 - m.y1) / L;
+            if (pv.scope === 'member_interior') {
+              const a = Math.max(0, Math.min(L, Number(pv.distance) || 0));
+              drawH(m.x1 + ux * a, m.y1 + uy * a, `Preview Hinge @ a=${fmt(a, 2)}`);
+            } else if (pv.scope === 'member_end') {
+              const off = Math.min(0.25, L * 0.12);
+              if (pv.end === 'start' || pv.end === 'both') drawH(m.x1 + ux * off, m.y1 + uy * off, 'Preview Hinge');
+              if (pv.end === 'end' || pv.end === 'both') drawH(m.x2 - ux * off, m.y2 - uy * off, pv.end === 'both' ? '' : 'Preview Hinge');
+            }
+          }
+        }
+      } else if (pv.type === 'jointLoad') {
+        const p = toPx(pv.x, pv.y);
+        el('circle', {
+          cx: p.x, cy: p.y, r: 10,
+          fill: 'rgba(244, 114, 182, 0.18)', stroke: '#f472b6', 'stroke-width': 1.6, 'stroke-dasharray': '3,2'
+        }, g);
+        drawn = true;
+        if (Math.abs(pv.fx) > 1e-6) {
+          const sign = pv.fx > 0 ? 1 : -1;
+          el('line', {
+            x1: p.x - sign * 52, y1: p.y, x2: p.x - sign * 8, y2: p.y,
+            stroke: '#f472b6', 'stroke-width': 2.6, 'stroke-dasharray': '5,3', 'marker-end': 'url(#arr-prev)'
+          }, g);
+          const t = el('text', { x: p.x - sign * 32, y: p.y - 10, 'text-anchor': 'middle', class: 'canvas-prev-lbl' }, g);
+          t.textContent = `Fx=${fmt(pv.fx)} ${unit.force}`;
+        }
+        if (Math.abs(pv.fy) > 1e-6) {
+          const dirScreenY = pv.fy > 0 ? -1 : 1;
+          el('line', {
+            x1: p.x, y1: p.y - dirScreenY * 54, x2: p.x, y2: p.y - dirScreenY * 8,
+            stroke: '#f472b6', 'stroke-width': 2.6, 'stroke-dasharray': '5,3', 'marker-end': 'url(#arr-prev)'
+          }, g);
+          const t = el('text', { x: p.x + 10, y: p.y - dirScreenY * 44, 'text-anchor': 'start', class: 'canvas-prev-lbl' }, g);
+          t.textContent = `Fy=${fmt(pv.fy)} ${unit.force}`;
+        }
+        if (Math.abs(pv.mz) > 1e-6) {
+          const isCCW = pv.mz > 0;
+          const r = 20;
+          const sA = isCCW ? 40 : 140;
+          const eA = isCCW ? -140 : 320;
+          const toR = a => (a * Math.PI) / 180;
+          el('path', {
+            d: `M ${p.x + r * Math.cos(toR(sA))} ${p.y - r * Math.sin(toR(sA))} A ${r} ${r} 0 1 ${isCCW ? 0 : 1} ${p.x + r * Math.cos(toR(eA))} ${p.y - r * Math.sin(toR(eA))}`,
+            fill: 'none', stroke: '#f472b6', 'stroke-width': 2.4, 'stroke-dasharray': '5,3', 'marker-end': 'url(#arr-prev)'
+          }, g);
+          const t = el('text', { x: p.x, y: p.y - r - 8, 'text-anchor': 'middle', class: 'canvas-prev-lbl' }, g);
+          t.textContent = `Mz=${fmt(Math.abs(pv.mz))} ${unit.moment} ${isCCW ? '↺' : '↻'}`;
+        }
+      } else if (pv.type === 'pointLoad') {
+        const m = (model.members || []).find(mm => mm.id === pv.memberId);
+        if (m) {
+          drawn = true;
+          const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+          const c = (m.x2 - m.x1) / L;
+          const s = (m.y2 - m.y1) / L;
+          const a = Math.max(0, Math.min(L, Number(pv.distance) || 0));
+          const p = toPx(m.x1 + c * a, m.y1 + s * a);
+          const mp1 = toPx(m.x1, m.y1);
+          const mp2 = toPx(m.x2, m.y2);
+          // Highlight target member subtly
+          el('line', {
+            x1: mp1.x, y1: mp1.y, x2: mp2.x, y2: mp2.y,
+            stroke: 'rgba(244, 114, 182, 0.28)', 'stroke-width': 9, 'stroke-linecap': 'round'
+          }, g);
+          el('circle', { cx: p.x, cy: p.y, r: 5.5, fill: '#f472b6', stroke: '#0f172a', 'stroke-width': 1.6 }, g);
+
+          const mag = Number(pv.magnitude) || 0;
+          if (Math.abs(mag) > 1e-6) {
+            let fx = 0, fy = 0;
+            const dir = pv.direction || 'global_y';
+            if (dir === 'global_y') fy = -mag;
+            else if (dir === 'global_y_up') fy = mag;
+            else if (dir === 'global_x') fx = mag;
+            else if (dir === 'local_y') { fx = mag * s; fy = -mag * c; }
+            else if (dir === 'angled') {
+              const rad = ((Number(pv.angle) || -90) * Math.PI) / 180;
+              fx = mag * Math.cos(rad);
+              fy = mag * Math.sin(rad);
+            }
+            const fLen = Math.hypot(fx, fy) || 1;
+            const ux = fx / fLen;
+            const uy = -fy / fLen;
+            const xTip = p.x - ux * 6;
+            const yTip = p.y - uy * 6;
+            const xTail = xTip - ux * 50;
+            const yTail = yTip - uy * 50;
+            el('line', {
+              x1: xTail, y1: yTail, x2: xTip, y2: yTip,
+              stroke: '#f472b6', 'stroke-width': 2.6, 'stroke-dasharray': '5,3', 'marker-end': 'url(#arr-prev)'
+            }, g);
+            const t = el('text', { x: xTail, y: yTail - 8, 'text-anchor': 'middle', class: 'canvas-prev-lbl' }, g);
+            t.textContent = `Preview ${fmt(Math.abs(mag))} ${unit.force} @ a=${fmt(a, 2)}`;
+          }
+          const mz = Number(pv.moment) || 0;
+          if (Math.abs(mz) > 1e-6) {
+            const isCCW = mz > 0;
+            const r = 18;
+            const sA = isCCW ? 40 : 140;
+            const eA = isCCW ? -140 : 320;
+            const toR = ang => (ang * Math.PI) / 180;
+            el('path', {
+              d: `M ${p.x + r * Math.cos(toR(sA))} ${p.y - r * Math.sin(toR(sA))} A ${r} ${r} 0 1 ${isCCW ? 0 : 1} ${p.x + r * Math.cos(toR(eA))} ${p.y - r * Math.sin(toR(eA))}`,
+              fill: 'none', stroke: '#f472b6', 'stroke-width': 2.3, 'stroke-dasharray': '4,3', 'marker-end': 'url(#arr-prev)'
+            }, g);
+          }
+        }
+      } else if (pv.type === 'distLoad') {
+        // 1. Highlight all currently selected/combined members so user verifies the exact combination!
+        const selIds = pv.memberIds || [];
+        for (const mId of selIds) {
+          const m = (model.members || []).find(mm => mm.id === mId);
+          if (!m) continue;
+          drawn = true;
+          const p1 = toPx(m.x1, m.y1);
+          const p2 = toPx(m.x2, m.y2);
+          el('line', {
+            x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+            stroke: 'rgba(244, 114, 182, 0.34)', 'stroke-width': 10, 'stroke-linecap': 'round'
+          }, g);
+        }
+
+        // 2. Draw exact live distributed load profile & directional arrows across all pieces!
+        const pieces = pv.pieces || [];
+        let maxW = 0;
+        for (const pc of pieces) maxW = Math.max(maxW, Math.abs(pc.w1), Math.abs(pc.w2));
+        if (maxW > 1e-6) {
+          const maxH = 48;
+          for (const pc of pieces) {
+            const m = (model.members || []).find(mm => mm.id === pc.memberId);
+            if (!m) continue;
+            const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+            const c = (m.x2 - m.x1) / L;
+            const s = (m.y2 - m.y1) / L;
+            const dir = pc.direction || 'global_y';
+            let tx = 0, ty = -1;
+            if (dir === 'global_y' || dir === 'projected_y') { tx = 0; ty = -1; }
+            else if (dir === 'global_y_up') { tx = 0; ty = 1; }
+            else if (dir === 'global_x') { tx = -1; ty = 0; }
+            else if (dir === 'local_y') { tx = -s; ty = -c; }
+            else if (dir === 'local_y_up') { tx = s; ty = c; }
+
+            const pA = toPx(m.x1 + c * pc.start, m.y1 + s * pc.start);
+            const pB = toPx(m.x1 + c * pc.end, m.y1 + s * pc.end);
+            const h1 = (Math.abs(pc.w1) / maxW) * maxH;
+            const h2 = (Math.abs(pc.w2) / maxW) * maxH;
+            const sgn1 = pc.w1 < 0 ? -1 : 1;
+            const sgn2 = pc.w2 < 0 ? -1 : 1;
+
+            const topA = { x: pA.x + tx * h1 * sgn1, y: pA.y + ty * h1 * sgn1 };
+            const topB = { x: pB.x + tx * h2 * sgn2, y: pB.y + ty * h2 * sgn2 };
+
+            el('polygon', {
+              points: `${pA.x},${pA.y} ${topA.x},${topA.y} ${topB.x},${topB.y} ${pB.x},${pB.y}`,
+              fill: 'rgba(244, 114, 182, 0.20)', stroke: 'none'
+            }, g);
+            el('line', {
+              x1: topA.x, y1: topA.y, x2: topB.x, y2: topB.y,
+              stroke: '#f472b6', 'stroke-width': 2.2, 'stroke-dasharray': '5,3'
+            }, g);
+
+            const segPx = Math.hypot(pB.x - pA.x, pB.y - pA.y);
+            const nArr = Math.max(3, Math.min(12, Math.round(segPx / 26)));
+            for (let i = 0; i <= nArr; i++) {
+              const t = i / nArr;
+              const bx = pA.x + (pB.x - pA.x) * t;
+              const by = pA.y + (pB.y - pA.y) * t;
+              const ox = topA.x + (topB.x - topA.x) * t;
+              const oy = topA.y + (topB.y - topA.y) * t;
+              if (Math.hypot(ox - bx, oy - by) < 5) continue;
+              el('line', {
+                x1: ox, y1: oy, x2: bx, y2: by,
+                stroke: '#f472b6', 'stroke-width': 1.6, 'stroke-dasharray': '3,2', 'marker-end': 'url(#arr-prev-sm)'
+              }, g);
+            }
+
+            if (pc.isFirst && Math.abs(pc.w1 - pc.w2) > 1e-4) {
+              const t1 = el('text', { x: topA.x, y: topA.y - 7, 'text-anchor': 'middle', class: 'canvas-prev-lbl' }, g);
+              t1.textContent = `${fmt(pc.w1)}`;
+            }
+            if (pc.isLast) {
+              const t2 = el('text', {
+                x: pieces.length === 1 && Math.abs(pc.w1 - pc.w2) < 1e-4 ? (topA.x + topB.x) / 2 : topB.x,
+                y: pieces.length === 1 && Math.abs(pc.w1 - pc.w2) < 1e-4 ? (topA.y + topB.y) / 2 - 8 : topB.y - 7,
+                'text-anchor': 'middle', class: 'canvas-prev-lbl'
+              }, g);
+              t2.textContent = `${fmt(pc.w2)} ${unit.distLoad}`;
+            }
+          }
+        }
+      } else if (pv.type === 'temperature' || pv.type === 'fabrication') {
+        const m = (model.members || []).find(mm => mm.id === pv.memberId);
+        if (m) {
+          drawn = true;
+          const p1 = toPx(m.x1, m.y1);
+          const p2 = toPx(m.x2, m.y2);
+          el('line', {
+            x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+            stroke: 'rgba(244, 114, 182, 0.38)', 'stroke-width': 10, 'stroke-linecap': 'round'
+          }, g);
+          const t = el('text', {
+            x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 - 14,
+            'text-anchor': 'middle', class: 'canvas-prev-lbl'
+          }, g);
+          t.textContent = pv.type === 'temperature'
+            ? `Preview ΔT: ${fmt(pv.tTop, 0)}/${fmt(pv.tBot, 0)}${unit.temp}`
+            : `Preview ΔL: ${pv.deltaL >= 0 ? '+' : ''}${fmt(pv.deltaL, 1)} ${unit.disp}`;
+        }
+      } else if (pv.type === 'settlement') {
+        drawn = true;
+        const p = toPx(pv.x, pv.y);
+        el('circle', {
+          cx: p.x, cy: p.y, r: 12,
+          fill: 'rgba(244, 114, 182, 0.16)', stroke: '#f472b6', 'stroke-width': 1.8, 'stroke-dasharray': '4,3'
+        }, g);
+        if (Math.abs(pv.dy) > 1e-6) {
+          const dir = pv.dy < 0 ? 1 : -1;
+          el('line', {
+            x1: p.x + 15, y1: p.y, x2: p.x + 15, y2: p.y + dir * 32,
+            stroke: '#f472b6', 'stroke-width': 2.2, 'stroke-dasharray': '4,2', 'marker-end': 'url(#arr-prev)'
+          }, g);
+          const t = el('text', { x: p.x + 22, y: p.y + dir * 20, class: 'canvas-prev-lbl' }, g);
+          t.textContent = `Preview Δy=${fmt(pv.dy, 1)} ${unit.disp}`;
+        }
+        if (Math.abs(pv.dx) > 1e-6) {
+          const dir = pv.dx > 0 ? 1 : -1;
+          el('line', {
+            x1: p.x, y1: p.y - 15, x2: p.x + dir * 32, y2: p.y - 15,
+            stroke: '#f472b6', 'stroke-width': 2.2, 'stroke-dasharray': '4,2', 'marker-end': 'url(#arr-prev)'
+          }, g);
+        }
+      }
+
+      if (drawn) {
+        const badge = document.createElement('div');
+        badge.className = 'preview-pill';
+        badge.textContent = pv.isEdit ? '👁 Live Preview — click Save Update to apply' : '👁 Live Preview — click Add to confirm';
+        this.container.appendChild(badge);
       }
     }
 
@@ -3523,6 +3891,170 @@ html, body {
     });
   }
 
+  function computeDraftPreview() {
+    const step = state.activeStep;
+    const isEdit = Boolean(state.editing && state.editing.step === step);
+
+    if (step === 'member') {
+      const dxStr = $('memDx')?.value ?? '';
+      const dyStr = $('memDy')?.value ?? '';
+      if (dxStr === '' && dyStr === '') return null;
+      const x1 = parseFloat($('memX1')?.value) || 0;
+      const y1 = parseFloat($('memY1')?.value) || 0;
+      const dx = parseFloat(dxStr) || 0;
+      const dy = parseFloat(dyStr) || 0;
+      if (Math.hypot(dx, dy) < 1e-4) return null;
+      return { type: 'member', x1, y1, x2: x1 + dx, y2: y1 + dy, isEdit };
+    }
+
+    if (step === 'support') {
+      const val = $('supJoint')?.value;
+      if (!val || !val.includes(',')) return null;
+      const [x, y] = val.split(',').map(Number);
+      const supType = $('supType')?.value || 'fixed';
+      return { type: 'support', x, y, supType, isEdit };
+    }
+
+    if (step === 'hinge') {
+      const scope = $('hingeScope')?.value || 'joint';
+      if (scope === 'joint') {
+        const val = $('hingeJoint')?.value;
+        if (!val || !val.includes(',')) return null;
+        const [x, y] = val.split(',').map(Number);
+        return { type: 'hinge', scope: 'joint', x, y, isEdit };
+      }
+      if (scope === 'member_interior') {
+        const memberId = $('hingeIntMem')?.value;
+        const distStr = $('hingeIntDist')?.value ?? '';
+        if (!memberId || distStr === '') return null;
+        return { type: 'hinge', scope: 'member_interior', memberId, distance: Math.max(0, parseFloat(distStr) || 0), isEdit };
+      }
+      if (scope === 'member_end') {
+        const memberId = $('hingeMem')?.value;
+        if (!memberId) return null;
+        return { type: 'hinge', scope: 'member_end', memberId, end: $('hingeEnd')?.value || 'start', isEdit };
+      }
+    }
+
+    if (step === 'jointLoad') {
+      const val = $('jlJoint')?.value;
+      if (!val || !val.includes(',')) return null;
+      const [x, y] = val.split(',').map(Number);
+      const fx = parseFloat($('jlFx')?.value) || 0;
+      const fy = parseFloat($('jlFy')?.value) || 0;
+      const mz = parseFloat($('jlMz')?.value) || 0;
+      if (Math.abs(fx) < 1e-9 && Math.abs(fy) < 1e-9 && Math.abs(mz) < 1e-9) return null;
+      return { type: 'jointLoad', x, y, fx, fy, mz, isEdit };
+    }
+
+    if (step === 'pointLoad') {
+      const memberId = $('plMem')?.value;
+      if (!memberId) return null;
+      const distStr = $('plDist')?.value ?? '';
+      const magStr = $('plMag')?.value ?? '';
+      const momStr = $('plMom')?.value ?? '';
+      if (distStr === '' && magStr === '' && momStr === '') return null;
+      return {
+        type: 'pointLoad',
+        memberId,
+        distance: Math.max(0, parseFloat(distStr) || 0),
+        magnitude: parseFloat(magStr) || 0,
+        moment: parseFloat(momStr) || 0,
+        direction: $('plDir')?.value || 'global_y',
+        angle: parseFloat($('plAngle')?.value) || -90,
+        isEdit
+      };
+    }
+
+    if (step === 'distLoad') {
+      const panel = $('contextPanel');
+      const selIds = Array.from(panel.querySelectorAll('.dl-mem-chk'))
+        .filter(c => c.checked)
+        .map(c => c.value);
+      if (selIds.length === 0) return null;
+      const sel = selIds.map(id => state.members.find(m => m.id === id)).filter(Boolean);
+      if (sel.length === 0) return null;
+
+      const w1Raw = parseFloat($('dlW1')?.value);
+      const w2Raw = parseFloat($('dlW2')?.value);
+      const hasW = Number.isFinite(w1Raw) || Number.isFinite(w2Raw);
+      const pieces = [];
+
+      if (hasW) {
+        const w1 = Number.isFinite(w1Raw) ? w1Raw : w2Raw;
+        const w2 = Number.isFinite(w2Raw) ? w2Raw : w1Raw;
+        const totalL = sel.reduce((acc, m) => acc + Math.hypot(m.x2 - m.x1, m.y2 - m.y1), 0);
+        const startRaw = parseFloat($('dlStart')?.value);
+        const endRaw = parseFloat($('dlEnd')?.value);
+        const a = Number.isFinite(startRaw) ? Math.max(0, Math.min(totalL, startRaw)) : 0;
+        const b = Number.isFinite(endRaw) ? Math.max(0, Math.min(totalL, endRaw)) : totalL;
+        const spanA = Math.min(a, b);
+        const spanB = Math.max(a, b);
+        const dir = $('dlDir')?.value || 'global_y';
+
+        if (spanB - spanA > 1e-4) {
+          let cursor = 0;
+          for (const m of sel) {
+            const Lm = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+            const segStart = cursor;
+            const segEnd = cursor + Lm;
+            const o1 = Math.max(spanA, segStart);
+            const o2 = Math.min(spanB, segEnd);
+            if (o2 - o1 > 1e-4) {
+              const t1 = (o1 - spanA) / (spanB - spanA);
+              const t2 = (o2 - spanA) / (spanB - spanA);
+              pieces.push({
+                memberId: m.id,
+                start: o1 - segStart,
+                end: o2 - segStart,
+                w1: w1 + (w2 - w1) * t1,
+                w2: w1 + (w2 - w1) * t2,
+                direction: dir
+              });
+            }
+            cursor = segEnd;
+          }
+          if (pieces.length > 0) {
+            pieces[0].isFirst = true;
+            pieces[pieces.length - 1].isLast = true;
+          }
+        }
+      }
+
+      return { type: 'distLoad', memberIds: selIds, pieces, isEdit };
+    }
+
+    if (step === 'temperature') {
+      const memberId = $('tMem')?.value;
+      if (!memberId) return null;
+      const tTop = parseFloat($('tTop')?.value) || 0;
+      const tBot = parseFloat($('tBot')?.value) || 0;
+      if (Math.abs(tTop) < 1e-9 && Math.abs(tBot) < 1e-9) return null;
+      return { type: 'temperature', memberId, tTop, tBot, isEdit };
+    }
+
+    if (step === 'fabrication') {
+      const memberId = $('fabMem')?.value;
+      if (!memberId) return null;
+      const deltaL = parseFloat($('fabDL')?.value) || 0;
+      if (Math.abs(deltaL) < 1e-9) return null;
+      return { type: 'fabrication', memberId, deltaL, isEdit };
+    }
+
+    if (step === 'settlement') {
+      const val = $('stJoint')?.value;
+      if (!val || !val.includes(',')) return null;
+      const [x, y] = val.split(',').map(Number);
+      const dx = parseFloat($('stDx')?.value) || 0;
+      const dy = parseFloat($('stDy')?.value) || 0;
+      const dTheta = parseFloat($('stDt')?.value) || 0;
+      if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9 && Math.abs(dTheta) < 1e-9) return null;
+      return { type: 'settlement', x, y, dx, dy, dTheta, isEdit };
+    }
+
+    return null;
+  }
+
   function recomputeAndRenderCanvas() {
     updateSidebarBadges();
 
@@ -3567,6 +4099,7 @@ html, body {
           memberFilter: null
         };
 
+    canvas.preview = computeDraftPreview();
     canvas.render(state, result, drawOpts);
     renderResultsDrawer();
   }
@@ -3603,6 +4136,9 @@ html, body {
     const step = state.activeStep;
     const isEditingThis = state.editing && state.editing.step === step;
     const editId = isEditingThis ? state.editing.id : null;
+    queueMicrotask(() => {
+      if (canvas && canvas.lastModel) canvas.setPreview(computeDraftPreview());
+    });
 
     if (step === 'section') {
       const ed = editId ? state.sections.find(s => s.id === editId) : null;
@@ -4930,6 +5466,14 @@ html, body {
   }
 
   function bindGlobalEvents() {
+    // Live Draft Preview on 2D Canvas as user types or selects options before clicking Add/Update
+    $('contextPanel').addEventListener('input', () => {
+      if (state.activeStep !== 'solution') canvas.setPreview(computeDraftPreview());
+    });
+    $('contextPanel').addEventListener('change', () => {
+      if (state.activeStep !== 'solution') canvas.setPreview(computeDraftPreview());
+    });
+
     // Left 11-step navigation
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.addEventListener('click', () => setStep(btn.getAttribute('data-step')));
