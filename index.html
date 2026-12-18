@@ -375,6 +375,37 @@ html, body {
 }
 .btn-muted:hover { background: var(--bg-hover); }
 
+.btn-update {
+  background: #059669;
+  color: #fff;
+}
+.btn-update:hover { background: #047857; }
+
+.edit-banner {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 5px;
+  padding: 5px 8px;
+}
+
+.mini-table tr.editing-row {
+  background: rgba(37, 99, 235, 0.22);
+}
+
+.act-cell {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.icon-act.edit:hover {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+}
+
 .btn-sm { padding: 4px 8px; font-size: 0.73rem; }
 
 .btn-center-wrap {
@@ -3382,6 +3413,7 @@ html, body {
     },
     drawerOpen: false,
     drawerTab: 'reactions',
+    editing: null, // { step, id } or { step: 'distLoad', key }
     lastResult: null
   };
 
@@ -3440,6 +3472,7 @@ html, body {
     state.fabErrors = [];
     state.settlements = [];
     state.display.memberFilter = null;
+    state.editing = null;
     state.lastResult = null;
     canvas.clearPin();
     setStep('member');
@@ -3447,6 +3480,7 @@ html, body {
 
   function setStep(step) {
     state.activeStep = step;
+    state.editing = null;
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-step') === step);
     });
@@ -3567,12 +3601,16 @@ html, body {
     const u = UNITS[state.unitSystem];
     const joints = extractJoints(state.members);
     const step = state.activeStep;
+    const isEditingThis = state.editing && state.editing.step === step;
+    const editId = isEditingThis ? state.editing.id : null;
 
     if (step === 'section') {
+      const ed = editId ? state.sections.find(s => s.id === editId) : null;
       panel.innerHTML = `
         <div><h2 class="panel-heading">Cross Section</h2><p class="panel-sub">Define material &amp; section stiffness (E, A, I, h, α).</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Cross Section: ${ed.name}</div>` : ''}
         <div class="field-stack">
-          <div class="field"><label>Section Name</label><input type="text" id="secName" placeholder="e.g. Section ${state.sections.length + 1}"></div>
+          <div class="field"><label>Section Name</label><input type="text" id="secName" placeholder="e.g. Section ${state.sections.length + 1}" value="${ed ? ed.name : ''}"></div>
           <div class="field"><label>Quick Shape Helper</label>
             <select id="secPresetShape">
               <option value="custom">Custom E, A, I, h</option>
@@ -3582,28 +3620,34 @@ html, body {
           </div>
           <div id="secShapeDims"></div>
           <div class="field-row">
-            <div class="field"><label>E (${u.E})</label><input type="number" id="secE" step="any" placeholder="${u.id === 'SI' ? '200' : '29000'}"></div>
-            <div class="field"><label>Area A (${u.A})</label><input type="number" id="secA" step="any" placeholder="${u.id === 'SI' ? '80' : '12'}"></div>
+            <div class="field"><label>E (${u.E})</label><input type="number" id="secE" step="any" placeholder="${u.id === 'SI' ? '200' : '29000'}" value="${ed ? ed.E : ''}"></div>
+            <div class="field"><label>Area A (${u.A})</label><input type="number" id="secA" step="any" placeholder="${u.id === 'SI' ? '80' : '12'}" value="${ed ? ed.A : ''}"></div>
           </div>
           <div class="field-row">
-            <div class="field"><label>Inertia I (${u.I})</label><input type="number" id="secI" step="any" placeholder="${u.id === 'SI' ? '15000' : '400'}"></div>
-            <div class="field"><label>Depth h (${u.depth})</label><input type="number" id="secH" step="any" placeholder="${u.id === 'SI' ? '300' : '12'}"></div>
+            <div class="field"><label>Inertia I (${u.I})</label><input type="number" id="secI" step="any" placeholder="${u.id === 'SI' ? '15000' : '400'}" value="${ed ? ed.I : ''}"></div>
+            <div class="field"><label>Depth h (${u.depth})</label><input type="number" id="secH" step="any" placeholder="${u.id === 'SI' ? '300' : '12'}" value="${ed ? ed.h : ''}"></div>
           </div>
-          <div class="field"><label>Thermal Coeff α (${u.alpha})</label><input type="number" id="secAlpha" step="any" placeholder="${u.id === 'SI' ? '0.000012' : '0.0000065'}"></div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddSec" class="btn btn-blue">Add</button></div>
+          <div class="field"><label>Thermal Coeff α (${u.alpha})</label><input type="number" id="secAlpha" step="any" placeholder="${u.id === 'SI' ? '0.000012' : '0.0000065'}" value="${ed ? ed.alpha : ''}"></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddSec" class="btn ${ed ? 'btn-update' : 'btn-blue'}">${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>ID</th><th>Name</th><th>E</th><th>A</th><th>I</th><th></th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>E</th><th>A</th><th>I</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.sections.map((s, i) => `
-                <tr>
+                <tr class="${ed && ed.id === s.id ? 'editing-row' : ''}">
                   <td class="num">${i + 1}</td>
                   <td>${s.name}</td>
                   <td class="num">${s.E}</td>
                   <td class="num">${roundClean(s.A, 1)}</td>
                   <td class="num">${roundClean(s.I, 0)}</td>
-                  <td>${state.sections.length > 1 ? `<button class="icon-act del" data-del-sec="${s.id}">🗑</button>` : ''}</td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-sec="${s.id}" title="Edit">✎</button>
+                    ${state.sections.length > 1 ? `<button class="icon-act del" data-del-sec="${s.id}" title="Delete">🗑</button>` : ''}
+                  </div></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -3653,20 +3697,35 @@ html, body {
         const A = parseFloat($('secA').value);
         const I = parseFloat($('secI').value);
         if (!Number.isFinite(E) || !Number.isFinite(A) || !Number.isFinite(I) || E <= 0 || A <= 0 || I <= 0) return;
-        state.sections.push({
-          id: uid('SEC'),
-          name: $('secName').value.trim() || `Section ${state.sections.length + 1}`,
+        const payload = {
+          name: $('secName').value.trim() || (ed ? ed.name : `Section ${state.sections.length + 1}`),
           E, A, I,
           h: Math.max(0.1, parseFloat($('secH').value) || (u.id === 'SI' ? 300 : 12)),
           alpha: parseFloat($('secAlpha').value) || (u.id === 'SI' ? 1.2e-5 : 6.5e-6)
-        });
+        };
+        if (ed) {
+          Object.assign(ed, payload);
+          state.editing = null;
+        } else {
+          state.sections.push({ id: uid('SEC'), ...payload });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
+      });
+
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-sec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'section', id: btn.getAttribute('data-edit-sec') };
+          renderContextPanel();
+        });
       });
 
       panel.querySelectorAll('[data-del-sec]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-del-sec');
+          if (editId === id) state.editing = null;
           state.sections = state.sections.filter(s => s.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
@@ -3676,8 +3735,12 @@ html, body {
     }
 
     if (step === 'member') {
+      const ed = editId ? state.members.find(m => m.id === editId) : null;
+      const edDx = ed ? roundClean(ed.x2 - ed.x1, 4) : '';
+      const edDy = ed ? roundClean(ed.y2 - ed.y1, 4) : '';
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Member</h2><p class="panel-sub">Create beams, columns, or inclined frame members.</p></div>
+        <div><h2 class="panel-heading">Member</h2><p class="panel-sub">Create or edit beams, columns, or inclined frame members.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing ${ed.label}</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Joint Coordinates (X , Y)</label>
@@ -3688,43 +3751,49 @@ html, body {
           </div>
           <div class="field">
             <label>Begin X Coordinate (${u.length})</label>
-            <input type="number" id="memX1" step="any" placeholder="0">
+            <input type="number" id="memX1" step="any" placeholder="0" value="${ed ? ed.x1 : ''}">
           </div>
           <div class="field">
             <label>Begin Y Coordinate (${u.length})</label>
-            <input type="number" id="memY1" step="any" placeholder="0">
+            <input type="number" id="memY1" step="any" placeholder="0" value="${ed ? ed.y1 : ''}">
           </div>
           <div class="field">
             <label>Horizontal Distance from Begin (${u.length}, → +)</label>
-            <input type="number" id="memDx" step="any" placeholder="e.g. 3">
+            <input type="number" id="memDx" step="any" placeholder="e.g. 3" value="${edDx}">
           </div>
           <div class="field">
             <label>Vertical Distance from Begin (${u.length}, ↑ +)</label>
-            <input type="number" id="memDy" step="any" placeholder="0">
+            <input type="number" id="memDy" step="any" placeholder="0" value="${edDy}">
           </div>
           <div class="field">
             <label>Cross Section</label>
             <select id="memSec">
-              ${state.sections.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+              ${state.sections.map(s => `<option value="${s.id}" ${ed && ed.sectionId === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}
             </select>
           </div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddMem" class="btn btn-blue">Add</button></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddMem" class="btn ${ed ? 'btn-update' : 'btn-blue'}">${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>ID</th><th>X1</th><th>Y1</th><th>X2</th><th>Y2</th><th>L</th><th>Remove</th></tr></thead>
+            <thead><tr><th>ID</th><th>X1</th><th>Y1</th><th>X2</th><th>Y2</th><th>L</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.members.length === 0 ? '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:12px">No members yet</td></tr>' : ''}
               ${state.members.map((m, i) => {
                 const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
-                return `<tr>
+                return `<tr class="${ed && ed.id === m.id ? 'editing-row' : ''}">
                   <td class="num">${i + 1}</td>
                   <td class="num">${roundClean(m.x1, 2)}</td>
                   <td class="num">${roundClean(m.y1, 2)}</td>
                   <td class="num">${roundClean(m.x2, 2)}</td>
                   <td class="num">${roundClean(m.y2, 2)}</td>
                   <td class="num">${roundClean(L, 2)}</td>
-                  <td><button class="icon-act del" data-del-mem="${m.id}">🗑</button></td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-mem="${m.id}" title="Edit">✎</button>
+                    <button class="icon-act del" data-del-mem="${m.id}" title="Delete">🗑</button>
+                  </div></td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -3745,20 +3814,40 @@ html, body {
         const dx = parseFloat($('memDx').value) || 0;
         const dy = parseFloat($('memDy').value) || 0;
         if (Math.hypot(dx, dy) < 1e-4) return;
-        const idx = state.members.length + 1;
-        state.members.push({
-          id: uid('M'),
-          label: `Member ${idx}`,
-          x1, y1, x2: x1 + dx, y2: y1 + dy,
-          sectionId: $('memSec').value
-        });
+        if (ed) {
+          ed.x1 = x1;
+          ed.y1 = y1;
+          ed.x2 = x1 + dx;
+          ed.y2 = y1 + dy;
+          ed.sectionId = $('memSec').value;
+          state.editing = null;
+        } else {
+          const idx = state.members.length + 1;
+          state.members.push({
+            id: uid('M'),
+            label: `Member ${idx}`,
+            x1, y1, x2: x1 + dx, y2: y1 + dy,
+            sectionId: $('memSec').value
+          });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
+      });
+
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-mem]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'member', id: btn.getAttribute('data-edit-mem') };
+          renderContextPanel();
+          $('memX1')?.focus();
+        });
       });
 
       panel.querySelectorAll('[data-del-mem]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-del-mem');
+          if (editId === id) state.editing = null;
           state.members = state.members.filter(m => m.id !== id);
           state.pointLoads = state.pointLoads.filter(l => l.memberId !== id);
           state.distLoads = state.distLoads.filter(l => l.memberId !== id);
@@ -3772,38 +3861,47 @@ html, body {
     }
 
     if (step === 'support') {
+      const ed = editId ? state.supports.find(s => s.id === editId) : null;
+      const matchJoint = (jx, jy, sx, sy) => Math.hypot(jx - sx, jy - sy) < 1e-4;
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Support</h2><p class="panel-sub">Assign boundary supports at structural joints.</p></div>
+        <div><h2 class="panel-heading">Support</h2><p class="panel-sub">Assign or edit boundary supports at structural joints.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Support at (${roundClean(ed.x, 2)}, ${roundClean(ed.y, 2)})</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Joint Coordinates</label>
             <select id="supJoint">
-              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}" ${ed && matchJoint(j.x, j.y, ed.x, ed.y) ? 'selected' : ''}>${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
             </select>
           </div>
           <div class="field">
             <label>Support Type</label>
             <select id="supType">
-              <option value="fixed">Fixed (Rx, Ry, Mz)</option>
-              <option value="pinned">Pinned (Rx, Ry)</option>
-              <option value="roller">Roller — Horizontal (Ry)</option>
-              <option value="roller_v">Roller — Vertical (Rx)</option>
+              <option value="fixed" ${ed && ed.type === 'fixed' ? 'selected' : ''}>Fixed (Rx, Ry, Mz)</option>
+              <option value="pinned" ${ed && ed.type === 'pinned' ? 'selected' : ''}>Pinned (Rx, Ry)</option>
+              <option value="roller" ${ed && ed.type === 'roller' ? 'selected' : ''}>Roller — Horizontal (Ry)</option>
+              <option value="roller_v" ${ed && ed.type === 'roller_v' ? 'selected' : ''}>Roller — Vertical (Rx)</option>
             </select>
           </div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddSup" class="btn btn-blue" ${joints.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddSup" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${joints.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>ID</th><th>X</th><th>Y</th><th>Support Type</th><th>Remove</th></tr></thead>
+            <thead><tr><th>ID</th><th>X</th><th>Y</th><th>Support Type</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.supports.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No supports yet</td></tr>' : ''}
               ${state.supports.map((s, i) => `
-                <tr>
+                <tr class="${ed && ed.id === s.id ? 'editing-row' : ''}">
                   <td class="num">${i + 1}</td>
                   <td class="num">${roundClean(s.x, 2)}</td>
                   <td class="num">${roundClean(s.y, 2)}</td>
                   <td>${s.type === 'roller_v' ? 'Roller (V)' : s.type.charAt(0).toUpperCase() + s.type.slice(1)}</td>
-                  <td><button class="icon-act del" data-del-sup="${s.id}">🗑</button></td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-sup="${s.id}" title="Edit">✎</button>
+                    <button class="icon-act del" data-del-sup="${s.id}" title="Delete">🗑</button>
+                  </div></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -3816,16 +3914,33 @@ html, body {
         if (!val) return;
         const [x, y] = val.split(',').map(Number);
         const type = $('supType').value;
-        // Replace existing support at same joint if present
-        state.supports = state.supports.filter(s => Math.hypot(s.x - x, s.y - y) > 1e-4);
-        state.supports.push({ id: uid('SP'), type, x, y });
+        if (ed) {
+          state.supports = state.supports.filter(s => s.id === ed.id || Math.hypot(s.x - x, s.y - y) > 1e-4);
+          ed.x = x;
+          ed.y = y;
+          ed.type = type;
+          state.editing = null;
+        } else {
+          state.supports = state.supports.filter(s => Math.hypot(s.x - x, s.y - y) > 1e-4);
+          state.supports.push({ id: uid('SP'), type, x, y });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
+      });
+
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-sup]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'support', id: btn.getAttribute('data-edit-sup') };
+          renderContextPanel();
+        });
       });
 
       panel.querySelectorAll('[data-del-sup]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-del-sup');
+          if (editId === id) state.editing = null;
           state.supports = state.supports.filter(s => s.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
@@ -3835,51 +3950,62 @@ html, body {
     }
 
     if (step === 'hinge') {
+      const ed = editId ? state.hinges.find(h => h.id === editId) : null;
+      const curScope = ed ? (ed.scope || 'joint') : 'joint';
+      const matchJoint = (jx, jy, sx, sy) => Math.hypot(jx - sx, jy - sy) < 1e-4;
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Hinge</h2><p class="panel-sub">Add internal moment release (M = 0) at a joint, member end, or inside a member.</p></div>
+        <div><h2 class="panel-heading">Hinge</h2><p class="panel-sub">Add or edit internal moment release (M = 0) at a joint, member end, or inside a member.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Hinge</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Hinge Mode</label>
             <select id="hingeScope">
-              <option value="joint">Joint Hinge (Release all members at joint)</option>
-              <option value="member_interior">Internal Hinge Along Member (at distance a)</option>
-              <option value="member_end">Member End Release (Start / End)</option>
+              <option value="joint" ${curScope === 'joint' ? 'selected' : ''}>Joint Hinge (Release all members at joint)</option>
+              <option value="member_interior" ${curScope === 'member_interior' ? 'selected' : ''}>Internal Hinge Along Member (at distance a)</option>
+              <option value="member_end" ${curScope === 'member_end' ? 'selected' : ''}>Member End Release (Start / End)</option>
             </select>
           </div>
-          <div id="hingeJointBox" class="field">
+          <div id="hingeJointBox" class="field" style="${curScope === 'joint' ? '' : 'display:none'}">
             <label>Joint Coordinates</label>
             <select id="hingeJoint">
-              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}" ${ed && curScope === 'joint' && matchJoint(j.x, j.y, ed.x, ed.y) ? 'selected' : ''}>${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
             </select>
           </div>
-          <div id="hingeIntBox" class="field-row" style="display:none">
+          <div id="hingeIntBox" class="field-row" style="${curScope === 'member_interior' ? '' : 'display:none'}">
             <div class="field">
               <label>Member</label>
               <select id="hingeIntMem">${state.members.map(m => {
                 const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
-                return `<option value="${m.id}">${m.label} (L=${roundClean(L, 2)})</option>`;
+                return `<option value="${m.id}" ${ed && ed.memberId === m.id ? 'selected' : ''}>${m.label} (L=${roundClean(L, 2)})</option>`;
               }).join('')}</select>
             </div>
             <div class="field">
               <label>Distance a (${u.length})</label>
-              <input type="number" id="hingeIntDist" min="0" step="any" placeholder="e.g. 3">
+              <input type="number" id="hingeIntDist" min="0" step="any" placeholder="e.g. 3" value="${ed && curScope === 'member_interior' ? ed.distance : ''}">
             </div>
           </div>
-          <div id="hingeMemBox" class="field-row" style="display:none">
+          <div id="hingeMemBox" class="field-row" style="${curScope === 'member_end' ? '' : 'display:none'}">
             <div class="field">
               <label>Member</label>
-              <select id="hingeMem">${state.members.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+              <select id="hingeMem">${state.members.map(m => `<option value="${m.id}" ${ed && ed.memberId === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
             </div>
             <div class="field">
               <label>Released End</label>
-              <select id="hingeEnd"><option value="start">Start End</option><option value="end">End Point</option><option value="both">Both Ends</option></select>
+              <select id="hingeEnd">
+                <option value="start" ${ed && ed.end === 'start' ? 'selected' : ''}>Start End</option>
+                <option value="end" ${ed && ed.end === 'end' ? 'selected' : ''}>End Point</option>
+                <option value="both" ${ed && ed.end === 'both' ? 'selected' : ''}>Both Ends</option>
+              </select>
             </div>
           </div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddHinge" class="btn btn-blue" ${joints.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddHinge" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${joints.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>ID</th><th>Location</th><th>Remove</th></tr></thead>
+            <thead><tr><th>ID</th><th>Location</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.hinges.length === 0 ? '<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:12px">No hinges added</td></tr>' : ''}
               ${state.hinges.map((h, i) => {
@@ -3889,7 +4015,10 @@ html, body {
                 } else if (h.scope === 'member_interior') {
                   desc = `${(state.members.find(m => m.id === h.memberId)?.label || h.memberId)} @ a=${roundClean(h.distance, 2)}`;
                 }
-                return `<tr><td class="num">${i + 1}</td><td>${desc}</td><td><button class="icon-act del" data-del-h="${h.id}">🗑</button></td></tr>`;
+                return `<tr class="${ed && ed.id === h.id ? 'editing-row' : ''}"><td class="num">${i + 1}</td><td>${desc}</td><td><div class="act-cell">
+                  <button class="icon-act edit" data-edit-h="${h.id}" title="Edit">✎</button>
+                  <button class="icon-act del" data-del-h="${h.id}" title="Delete">🗑</button>
+                </div></td></tr>`;
               }).join('')}
             </tbody>
           </table>
@@ -3905,27 +4034,45 @@ html, body {
 
       $('btnAddHinge')?.addEventListener('click', () => {
         const scope = $('hingeScope').value;
+        let nextObj = null;
         if (scope === 'member_end') {
           const memberId = $('hingeMem').value;
           if (!memberId) return;
-          state.hinges.push({ id: uid('H'), scope: 'member_end', memberId, end: $('hingeEnd').value });
+          nextObj = { scope: 'member_end', memberId, end: $('hingeEnd').value };
         } else if (scope === 'member_interior') {
           const memberId = $('hingeIntMem').value;
           if (!memberId) return;
-          state.hinges.push({ id: uid('H'), scope: 'member_interior', memberId, distance: Math.max(0, parseFloat($('hingeIntDist').value) || 0) });
+          nextObj = { scope: 'member_interior', memberId, distance: Math.max(0, parseFloat($('hingeIntDist').value) || 0) };
         } else {
           const val = $('hingeJoint').value;
           if (!val) return;
           const [x, y] = val.split(',').map(Number);
-          state.hinges.push({ id: uid('H'), scope: 'joint', x, y });
+          nextObj = { scope: 'joint', x, y };
+        }
+        if (ed) {
+          const idx = state.hinges.findIndex(h => h.id === ed.id);
+          if (idx >= 0) state.hinges[idx] = { id: ed.id, ...nextObj };
+          state.editing = null;
+        } else {
+          state.hinges.push({ id: uid('H'), ...nextObj });
         }
         renderContextPanel();
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-h]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'hinge', id: btn.getAttribute('data-edit-h') };
+          renderContextPanel();
+        });
+      });
+
       panel.querySelectorAll('[data-del-h]').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-del-h');
+          if (editId === id) state.editing = null;
           state.hinges = state.hinges.filter(h => h.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
@@ -3935,32 +4082,41 @@ html, body {
     }
 
     if (step === 'jointLoad') {
+      const ed = editId ? state.jointLoads.find(l => l.id === editId) : null;
+      const matchJoint = (jx, jy, sx, sy) => Math.hypot(jx - sx, jy - sy) < 1e-4;
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Joint Load</h2><p class="panel-sub">Apply global forces Fx, Fy and moment Mz directly at a joint.</p></div>
+        <div><h2 class="panel-heading">Joint Load</h2><p class="panel-sub">Apply or edit global forces Fx, Fy and moment Mz directly at a joint.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Joint Load at (${roundClean(ed.x, 2)}, ${roundClean(ed.y, 2)})</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Joint Coordinates</label>
             <select id="jlJoint">
-              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}" ${ed && matchJoint(j.x, j.y, ed.x, ed.y) ? 'selected' : ''}>${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
             </select>
           </div>
-          <div class="field"><label>Horizontal Force Fx (${u.force}, → +)</label><input type="number" id="jlFx" step="any" placeholder="0"></div>
-          <div class="field"><label>Vertical Force Fy (${u.force}, ↑ + / ↓ −)</label><input type="number" id="jlFy" step="any" placeholder="e.g. -25"></div>
-          <div class="field"><label>Moment Mz (${u.moment}, ↺ CCW +)</label><input type="number" id="jlMz" step="any" placeholder="0"></div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddJL" class="btn btn-blue" ${joints.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="field"><label>Horizontal Force Fx (${u.force}, → +)</label><input type="number" id="jlFx" step="any" placeholder="0" value="${ed ? ed.fx : ''}"></div>
+          <div class="field"><label>Vertical Force Fy (${u.force}, ↑ + / ↓ −)</label><input type="number" id="jlFy" step="any" placeholder="e.g. -25" value="${ed ? ed.fy : ''}"></div>
+          <div class="field"><label>Moment Mz (${u.moment}, ↺ CCW +)</label><input type="number" id="jlMz" step="any" placeholder="0" value="${ed ? ed.mz : ''}"></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddJL" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${joints.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>Joint</th><th>Fx</th><th>Fy</th><th>Mz</th><th></th></tr></thead>
+            <thead><tr><th>Joint</th><th>Fx</th><th>Fy</th><th>Mz</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.jointLoads.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No joint loads</td></tr>' : ''}
               ${state.jointLoads.map(l => `
-                <tr>
+                <tr class="${ed && ed.id === l.id ? 'editing-row' : ''}">
                   <td class="num">(${roundClean(l.x, 1)},${roundClean(l.y, 1)})</td>
                   <td class="num">${roundClean(l.fx, 1)}</td>
                   <td class="num">${roundClean(l.fy, 1)}</td>
                   <td class="num">${roundClean(l.mz, 1)}</td>
-                  <td><button class="icon-act del" data-del-jl="${l.id}">🗑</button></td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-jl="${l.id}" title="Edit">✎</button>
+                    <button class="icon-act del" data-del-jl="${l.id}" title="Delete">🗑</button>
+                  </div></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -3976,14 +4132,30 @@ html, body {
         const fy = parseFloat($('jlFy').value) || 0;
         const mz = parseFloat($('jlMz').value) || 0;
         if (Math.abs(fx) < 1e-9 && Math.abs(fy) < 1e-9 && Math.abs(mz) < 1e-9) return;
-        state.jointLoads.push({ id: uid('JL'), x, y, fx, fy, mz });
+        if (ed) {
+          Object.assign(ed, { x, y, fx, fy, mz });
+          state.editing = null;
+        } else {
+          state.jointLoads.push({ id: uid('JL'), x, y, fx, fy, mz });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-jl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'jointLoad', id: btn.getAttribute('data-edit-jl') };
+          renderContextPanel();
+        });
+      });
+
       panel.querySelectorAll('[data-del-jl]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.jointLoads = state.jointLoads.filter(l => l.id !== btn.getAttribute('data-del-jl'));
+          const id = btn.getAttribute('data-del-jl');
+          if (editId === id) state.editing = null;
+          state.jointLoads = state.jointLoads.filter(l => l.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
         });
@@ -3992,48 +4164,57 @@ html, body {
     }
 
     if (step === 'pointLoad') {
+      const ed = editId ? state.pointLoads.find(l => l.id === editId) : null;
+      const curDir = ed ? (ed.direction || 'global_y') : 'global_y';
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Point Load</h2><p class="panel-sub">Apply a concentrated force or moment along a member.</p></div>
+        <div><h2 class="panel-heading">Point Load</h2><p class="panel-sub">Apply or edit a concentrated force or moment along a member.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Point Load on ${(state.members.find(m => m.id === ed.memberId)?.label || 'Member')}</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Member</label>
             <select id="plMem">
               ${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => {
                 const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
-                return `<option value="${m.id}">${m.label} (L=${roundClean(L, 2)} ${u.length})</option>`;
+                return `<option value="${m.id}" ${ed && ed.memberId === m.id ? 'selected' : ''}>${m.label} (L=${roundClean(L, 2)} ${u.length})</option>`;
               }).join('')}
             </select>
           </div>
-          <div class="field"><label>Distance from Member Start (${u.length})</label><input type="number" id="plDist" min="0" step="any" placeholder="e.g. 1.5"></div>
+          <div class="field"><label>Distance from Member Start (${u.length})</label><input type="number" id="plDist" min="0" step="any" placeholder="e.g. 1.5" value="${ed ? ed.distance : ''}"></div>
           <div class="field"><label>Load Direction</label>
             <select id="plDir">
-              <option value="global_y">Global Vertical Downward (↓)</option>
-              <option value="global_y_up">Global Vertical Upward (↑)</option>
-              <option value="global_x">Global Horizontal (→ + / ← −)</option>
-              <option value="local_y">Perpendicular to Member</option>
-              <option value="angled">Custom Angle α (deg from +X)</option>
+              <option value="global_y" ${curDir === 'global_y' ? 'selected' : ''}>Global Vertical Downward (↓)</option>
+              <option value="global_y_up" ${curDir === 'global_y_up' ? 'selected' : ''}>Global Vertical Upward (↑)</option>
+              <option value="global_x" ${curDir === 'global_x' ? 'selected' : ''}>Global Horizontal (→ + / ← −)</option>
+              <option value="local_y" ${curDir === 'local_y' ? 'selected' : ''}>Perpendicular to Member</option>
+              <option value="angled" ${curDir === 'angled' ? 'selected' : ''}>Custom Angle α (deg from +X)</option>
             </select>
           </div>
-          <div class="field" id="plAngRow" style="display:none"><label>Angle α (deg, -90° = ↓)</label><input type="number" id="plAngle" step="any" placeholder="-60"></div>
+          <div class="field" id="plAngRow" style="${curDir === 'angled' ? '' : 'display:none'}"><label>Angle α (deg, -90° = ↓)</label><input type="number" id="plAngle" step="any" placeholder="-60" value="${ed && curDir === 'angled' ? (ed.angle ?? -90) : ''}"></div>
           <div class="field-row">
-            <div class="field"><label>Force P (${u.force})</label><input type="number" id="plMag" step="any" placeholder="e.g. 5"></div>
-            <div class="field"><label>Moment M (${u.moment})</label><input type="number" id="plMom" step="any" placeholder="0"></div>
+            <div class="field"><label>Force P (${u.force})</label><input type="number" id="plMag" step="any" placeholder="e.g. 5" value="${ed ? ed.magnitude : ''}"></div>
+            <div class="field"><label>Moment M (${u.moment})</label><input type="number" id="plMom" step="any" placeholder="0" value="${ed ? (ed.moment || 0) : ''}"></div>
           </div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddPL" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddPL" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${state.members.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>Mem</th><th>a</th><th>P</th><th>M</th><th></th></tr></thead>
+            <thead><tr><th>Mem</th><th>a</th><th>P</th><th>M</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.pointLoads.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No point loads</td></tr>' : ''}
               ${state.pointLoads.map(l => {
                 const ml = state.members.find(m => m.id === l.memberId)?.label || l.memberId;
-                return `<tr>
+                return `<tr class="${ed && ed.id === l.id ? 'editing-row' : ''}">
                   <td>${ml.replace('Member ', 'M')}</td>
                   <td class="num">${roundClean(l.distance, 2)}</td>
                   <td class="num">${roundClean(l.magnitude, 1)}</td>
                   <td class="num">${roundClean(l.moment || 0, 1)}</td>
-                  <td><button class="icon-act del" data-del-pl="${l.id}">🗑</button></td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-pl="${l.id}" title="Edit">✎</button>
+                    <button class="icon-act del" data-del-pl="${l.id}" title="Delete">🗑</button>
+                  </div></td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -4051,22 +4232,39 @@ html, body {
         const mag = parseFloat($('plMag').value) || 0;
         const mom = parseFloat($('plMom').value) || 0;
         if (Math.abs(mag) < 1e-9 && Math.abs(mom) < 1e-9) return;
-        state.pointLoads.push({
-          id: uid('PL'),
+        const payload = {
           memberId,
           distance: Math.max(0, parseFloat($('plDist').value) || 0),
           magnitude: mag,
           moment: mom,
           direction: $('plDir').value,
           angle: parseFloat($('plAngle')?.value) || -90
-        });
+        };
+        if (ed) {
+          Object.assign(ed, payload);
+          state.editing = null;
+        } else {
+          state.pointLoads.push({ id: uid('PL'), ...payload });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-pl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'pointLoad', id: btn.getAttribute('data-edit-pl') };
+          renderContextPanel();
+          $('plDist')?.focus();
+        });
+      });
+
       panel.querySelectorAll('[data-del-pl]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.pointLoads = state.pointLoads.filter(l => l.id !== btn.getAttribute('data-del-pl'));
+          const id = btn.getAttribute('data-del-pl');
+          if (editId === id) state.editing = null;
+          state.pointLoads = state.pointLoads.filter(l => l.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
         });
@@ -4075,15 +4273,23 @@ html, body {
     }
 
     if (step === 'distLoad') {
-      // Group linked multi-member loads cleanly for display in the table
+      const editKey = isEditingThis ? state.editing.key : null;
+      // Group linked multi-member loads cleanly for display & editing
       const groupedRows = [];
       const seenGroups = new Set();
       for (const l of state.distLoads) {
         if (l.groupId) {
           if (seenGroups.has(l.groupId)) continue;
           seenGroups.add(l.groupId);
+          const groupPieces = state.distLoads.filter(x => x.groupId === l.groupId);
           groupedRows.push({
-            delKey: `grp:${l.groupId}`,
+            key: `grp:${l.groupId}`,
+            memIds: l.groupMemberIds || groupPieces.map(x => x.memberId),
+            start: l.groupStart,
+            end: l.groupEnd,
+            w1: l.groupW1,
+            w2: l.groupW2,
+            direction: l.direction || 'global_y',
             memText: l.groupLabel || 'Combined',
             rangeText: `[${roundClean(l.groupStart, 1)},${roundClean(l.groupEnd, 1)}]`,
             wText: `${roundClean(l.groupW1, 1)}→${roundClean(l.groupW2, 1)}`
@@ -4091,7 +4297,13 @@ html, body {
         } else {
           const ml = state.members.find(m => m.id === l.memberId)?.label || l.memberId;
           groupedRows.push({
-            delKey: `id:${l.id}`,
+            key: `id:${l.id}`,
+            memIds: [l.memberId],
+            start: l.start,
+            end: l.end,
+            w1: l.w1,
+            w2: l.w2,
+            direction: l.direction || 'global_y',
             memText: ml.replace('Member ', 'M'),
             rangeText: `[${roundClean(l.start, 1)},${roundClean(l.end, 1)}]`,
             wText: `${roundClean(l.w1, 1)}→${roundClean(l.w2, 1)}`
@@ -4099,18 +4311,23 @@ html, body {
         }
       }
 
+      const ed = editKey ? groupedRows.find(r => r.key === editKey) : null;
+      const checkedSet = ed ? new Set(ed.memIds) : (state.members.length > 0 ? new Set([state.members[0].id]) : new Set());
+      const curDir = ed ? ed.direction : 'global_y';
+
       panel.innerHTML = `
         <div><h2 class="panel-heading">Linearly Distributed Load</h2><p class="panel-sub">Select one or combine multiple members into one continuous load span.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Load: ${ed.memText} ${ed.rangeText}</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Select Member(s) to Combine</label>
             ${state.members.length === 0
               ? '<div class="helper-note">Add a Member first</div>'
               : `<div class="member-picker-box" id="dlMemberChecks">
-                  ${state.members.map((m, idx) => {
+                  ${state.members.map(m => {
                     const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
                     return `<label class="check-item" style="font-size:0.78rem">
-                      <input type="checkbox" class="dl-mem-chk" value="${m.id}" ${idx === 0 ? 'checked' : ''}>
+                      <input type="checkbox" class="dl-mem-chk" value="${m.id}" ${checkedSet.has(m.id) ? 'checked' : ''}>
                       ${m.label} <span style="color:var(--text-muted);font-family:var(--font-mono)">(L=${roundClean(L, 2)} ${u.length})</span>
                     </label>`;
                   }).join('')}
@@ -4119,35 +4336,41 @@ html, body {
             }
           </div>
           <div class="field-row">
-            <div class="field"><label>Start Dist a (${u.length})</label><input type="number" id="dlStart" min="0" step="any" placeholder="0 (full start)"></div>
-            <div class="field"><label>End Dist b (${u.length})</label><input type="number" id="dlEnd" min="0" step="any" placeholder="Full length"></div>
+            <div class="field"><label>Start Dist a (${u.length})</label><input type="number" id="dlStart" min="0" step="any" placeholder="0 (full start)" value="${ed ? ed.start : ''}"></div>
+            <div class="field"><label>End Dist b (${u.length})</label><input type="number" id="dlEnd" min="0" step="any" placeholder="Full length" value="${ed ? ed.end : ''}"></div>
           </div>
           <div class="field-row">
-            <div class="field"><label>Start w1 (${u.distLoad})</label><input type="number" id="dlW1" step="any" placeholder="e.g. 3"></div>
-            <div class="field"><label>End w2 (${u.distLoad})</label><input type="number" id="dlW2" step="any" placeholder="Same as w1"></div>
+            <div class="field"><label>Start w1 (${u.distLoad})</label><input type="number" id="dlW1" step="any" placeholder="e.g. 3" value="${ed ? ed.w1 : ''}"></div>
+            <div class="field"><label>End w2 (${u.distLoad})</label><input type="number" id="dlW2" step="any" placeholder="Same as w1" value="${ed ? ed.w2 : ''}"></div>
           </div>
           <div class="field"><label>Direction</label>
             <select id="dlDir">
-              <option value="global_y">Global Vertical Downward (↓)</option>
-              <option value="projected_y">Projected Vertical Gravity (↓)</option>
-              <option value="local_y">Perpendicular to Member</option>
-              <option value="global_x">Global Horizontal (→ + / ← −)</option>
-              <option value="global_y_up">Global Vertical Upward (↑)</option>
+              <option value="global_y" ${curDir === 'global_y' ? 'selected' : ''}>Global Vertical Downward (↓)</option>
+              <option value="projected_y" ${curDir === 'projected_y' ? 'selected' : ''}>Projected Vertical Gravity (↓)</option>
+              <option value="local_y" ${curDir === 'local_y' ? 'selected' : ''}>Perpendicular to Member</option>
+              <option value="global_x" ${curDir === 'global_x' ? 'selected' : ''}>Global Horizontal (→ + / ← −)</option>
+              <option value="global_y_up" ${curDir === 'global_y_up' ? 'selected' : ''}>Global Vertical Upward (↑)</option>
             </select>
           </div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddDL" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddDL" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${state.members.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>Mem</th><th>[a,b]</th><th>w1→w2</th><th></th></tr></thead>
+            <thead><tr><th>Mem</th><th>[a,b]</th><th>w1→w2</th><th>Actions</th></tr></thead>
             <tbody>
               ${groupedRows.length === 0 ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:12px">No distributed loads</td></tr>' : ''}
               ${groupedRows.map(r => `
-                <tr>
+                <tr class="${ed && ed.key === r.key ? 'editing-row' : ''}">
                   <td>${r.memText}</td>
                   <td class="num">${r.rangeText}</td>
                   <td class="num">${r.wText}</td>
-                  <td><button class="icon-act del" data-del-dl="${r.delKey}">🗑</button></td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-dl="${r.key}" title="Edit">✎</button>
+                    <button class="icon-act del" data-del-dl="${r.key}" title="Delete">🗑</button>
+                  </div></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -4197,6 +4420,18 @@ html, body {
 
         const dir = $('dlDir').value;
 
+        // If editing an existing load/group, remove old pieces first before inserting updated pieces
+        if (ed) {
+          if (ed.key.startsWith('grp:')) {
+            const gid = ed.key.slice(4);
+            state.distLoads = state.distLoads.filter(l => l.groupId !== gid);
+          } else {
+            const id = ed.key.slice(3);
+            state.distLoads = state.distLoads.filter(l => l.id !== id);
+          }
+          state.editing = null;
+        }
+
         if (sel.length === 1) {
           state.distLoads.push({
             id: uid('DL'),
@@ -4207,9 +4442,9 @@ html, body {
             direction: dir
           });
         } else {
-          // Combine across multiple members cleanly with exact linear interpolation!
           const groupId = uid('DLG');
           const groupLabel = sel.map(m => m.label.replace('Member ', 'M')).join('+');
+          const groupMemberIds = sel.map(m => m.id);
           let cursor = 0;
           for (const m of sel) {
             const Lm = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
@@ -4224,6 +4459,7 @@ html, body {
                 id: uid('DL'),
                 groupId,
                 groupLabel,
+                groupMemberIds,
                 groupStart: spanA,
                 groupEnd: spanB,
                 groupW1: w1,
@@ -4243,9 +4479,19 @@ html, body {
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-dl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'distLoad', key: btn.getAttribute('data-edit-dl') };
+          renderContextPanel();
+        });
+      });
+
       panel.querySelectorAll('[data-del-dl]').forEach(btn => {
         btn.addEventListener('click', () => {
           const key = btn.getAttribute('data-del-dl');
+          if (editKey === key) state.editing = null;
           if (key.startsWith('grp:')) {
             const gid = key.slice(4);
             state.distLoads = state.distLoads.filter(l => l.groupId !== gid);
@@ -4261,27 +4507,35 @@ html, body {
     }
 
     if (step === 'temperature') {
+      const ed = editId ? state.tempLoads.find(t => t.id === editId) : null;
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Temperature Change</h2><p class="panel-sub">Apply uniform ΔT (T_top = T_bot) or thermal gradient (T_top ≠ T_bot).</p></div>
+        <div><h2 class="panel-heading">Temperature Change</h2><p class="panel-sub">Apply or edit uniform ΔT (T_top = T_bot) or thermal gradient.</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Temperature Change</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Member</label>
-            <select id="tMem">${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+            <select id="tMem">${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => `<option value="${m.id}" ${ed && ed.memberId === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
           </div>
           <div class="field-row">
-            <div class="field"><label>Top Fiber ΔT (${u.temp})</label><input type="number" id="tTop" step="any" placeholder="e.g. 30"></div>
-            <div class="field"><label>Bottom Fiber ΔT (${u.temp})</label><input type="number" id="tBot" step="any" placeholder="e.g. 10"></div>
+            <div class="field"><label>Top Fiber ΔT (${u.temp})</label><input type="number" id="tTop" step="any" placeholder="e.g. 30" value="${ed ? ed.tTop : ''}"></div>
+            <div class="field"><label>Bottom Fiber ΔT (${u.temp})</label><input type="number" id="tBot" step="any" placeholder="e.g. 10" value="${ed ? ed.tBot : ''}"></div>
           </div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddTemp" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddTemp" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${state.members.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>Mem</th><th>ΔT top</th><th>ΔT bot</th><th></th></tr></thead>
+            <thead><tr><th>Mem</th><th>ΔT top</th><th>ΔT bot</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.tempLoads.length === 0 ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:12px">No temperature effects</td></tr>' : ''}
               ${state.tempLoads.map(t => {
                 const ml = state.members.find(m => m.id === t.memberId)?.label || t.memberId;
-                return `<tr><td>${ml.replace('Member ', 'M')}</td><td class="num">${t.tTop}${u.temp}</td><td class="num">${t.tBot}${u.temp}</td><td><button class="icon-act del" data-del-t="${t.id}">🗑</button></td></tr>`;
+                return `<tr class="${ed && ed.id === t.id ? 'editing-row' : ''}"><td>${ml.replace('Member ', 'M')}</td><td class="num">${t.tTop}${u.temp}</td><td class="num">${t.tBot}${u.temp}</td><td><div class="act-cell">
+                  <button class="icon-act edit" data-edit-t="${t.id}" title="Edit">✎</button>
+                  <button class="icon-act del" data-del-t="${t.id}" title="Delete">🗑</button>
+                </div></td></tr>`;
               }).join('')}
             </tbody>
           </table>
@@ -4294,14 +4548,30 @@ html, body {
         const tTop = parseFloat($('tTop').value) || 0;
         const tBot = parseFloat($('tBot').value) || 0;
         if (Math.abs(tTop) < 1e-9 && Math.abs(tBot) < 1e-9) return;
-        state.tempLoads.push({ id: uid('T'), memberId, tTop, tBot });
+        if (ed) {
+          Object.assign(ed, { memberId, tTop, tBot });
+          state.editing = null;
+        } else {
+          state.tempLoads.push({ id: uid('T'), memberId, tTop, tBot });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-t]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'temperature', id: btn.getAttribute('data-edit-t') };
+          renderContextPanel();
+        });
+      });
+
       panel.querySelectorAll('[data-del-t]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.tempLoads = state.tempLoads.filter(t => t.id !== btn.getAttribute('data-del-t'));
+          const id = btn.getAttribute('data-del-t');
+          if (editId === id) state.editing = null;
+          state.tempLoads = state.tempLoads.filter(t => t.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
         });
@@ -4310,24 +4580,32 @@ html, body {
     }
 
     if (step === 'fabrication') {
+      const ed = editId ? state.fabErrors.find(f => f.id === editId) : null;
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Fabrication Error</h2><p class="panel-sub">Apply initial length error ΔL (+ too long, − too short).</p></div>
+        <div><h2 class="panel-heading">Fabrication Error</h2><p class="panel-sub">Apply or edit initial length error ΔL (+ too long, − too short).</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Fabrication Error</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Member</label>
-            <select id="fabMem">${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+            <select id="fabMem">${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => `<option value="${m.id}" ${ed && ed.memberId === m.id ? 'selected' : ''}>${m.label}</option>`).join('')}</select>
           </div>
-          <div class="field"><label>Length Error ΔL (${u.disp})</label><input type="number" id="fabDL" step="any" placeholder="e.g. 5"></div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddFab" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="field"><label>Length Error ΔL (${u.disp})</label><input type="number" id="fabDL" step="any" placeholder="e.g. 5" value="${ed ? ed.deltaL : ''}"></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddFab" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${state.members.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>Mem</th><th>ΔL (${u.disp})</th><th></th></tr></thead>
+            <thead><tr><th>Mem</th><th>ΔL (${u.disp})</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.fabErrors.length === 0 ? '<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:12px">No fabrication errors</td></tr>' : ''}
               ${state.fabErrors.map(f => {
                 const ml = state.members.find(m => m.id === f.memberId)?.label || f.memberId;
-                return `<tr><td>${ml.replace('Member ', 'M')}</td><td class="num">${f.deltaL >= 0 ? '+' : ''}${f.deltaL}</td><td><button class="icon-act del" data-del-f="${f.id}">🗑</button></td></tr>`;
+                return `<tr class="${ed && ed.id === f.id ? 'editing-row' : ''}"><td>${ml.replace('Member ', 'M')}</td><td class="num">${f.deltaL >= 0 ? '+' : ''}${f.deltaL}</td><td><div class="act-cell">
+                  <button class="icon-act edit" data-edit-f="${f.id}" title="Edit">✎</button>
+                  <button class="icon-act del" data-del-f="${f.id}" title="Delete">🗑</button>
+                </div></td></tr>`;
               }).join('')}
             </tbody>
           </table>
@@ -4339,14 +4617,30 @@ html, body {
         if (!memberId) return;
         const deltaL = parseFloat($('fabDL').value) || 0;
         if (Math.abs(deltaL) < 1e-9) return;
-        state.fabErrors.push({ id: uid('F'), memberId, deltaL });
+        if (ed) {
+          Object.assign(ed, { memberId, deltaL });
+          state.editing = null;
+        } else {
+          state.fabErrors.push({ id: uid('F'), memberId, deltaL });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-f]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'fabrication', id: btn.getAttribute('data-edit-f') };
+          renderContextPanel();
+        });
+      });
+
       panel.querySelectorAll('[data-del-f]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.fabErrors = state.fabErrors.filter(f => f.id !== btn.getAttribute('data-del-f'));
+          const id = btn.getAttribute('data-del-f');
+          if (editId === id) state.editing = null;
+          state.fabErrors = state.fabErrors.filter(f => f.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
         });
@@ -4355,35 +4649,44 @@ html, body {
     }
 
     if (step === 'settlement') {
+      const ed = editId ? state.settlements.find(s => s.id === editId) : null;
+      const matchJoint = (jx, jy, sx, sy) => Math.hypot(jx - sx, jy - sy) < 1e-4;
       panel.innerHTML = `
-        <div><h2 class="panel-heading">Support Settlement</h2><p class="panel-sub">Prescribe support displacements (Δx, Δy) or rotation (Δθ).</p></div>
+        <div><h2 class="panel-heading">Support Settlement</h2><p class="panel-sub">Prescribe or edit support displacements (Δx, Δy) or rotation (Δθ).</p></div>
+        ${ed ? `<div class="edit-banner">✎ Editing Settlement at (${roundClean(ed.x, 2)}, ${roundClean(ed.y, 2)})</div>` : ''}
         <div class="field-stack">
           <div class="field">
             <label>Supported Joint</label>
             <select id="stJoint">
               ${state.supports.length === 0 ? '<option value="">Add a Support first</option>' : state.supports.map(s => {
                 const j = joints.find(jj => Math.hypot(jj.x - s.x, jj.y - s.y) < 1e-4);
-                return `<option value="${s.x},${s.y}">${j ? j.label : 'J'} (${roundClean(s.x, 2)}, ${roundClean(s.y, 2)}) — ${s.type}</option>`;
+                return `<option value="${s.x},${s.y}" ${ed && matchJoint(s.x, s.y, ed.x, ed.y) ? 'selected' : ''}>${j ? j.label : 'J'} (${roundClean(s.x, 2)}, ${roundClean(s.y, 2)}) — ${s.type}</option>`;
               }).join('')}
             </select>
           </div>
-          <div class="field"><label>Horizontal Settlement Δx (${u.disp}, → +)</label><input type="number" id="stDx" step="any" placeholder="0"></div>
-          <div class="field"><label>Vertical Settlement Δy (${u.disp}, ↓ −)</label><input type="number" id="stDy" step="any" placeholder="e.g. -10"></div>
-          <div class="field"><label>Support Rotation Δθ (${u.rot}, ↺ +)</label><input type="number" id="stDt" step="any" placeholder="0"></div>
-          <div class="btn-center-wrap"><button type="button" id="btnAddSt" class="btn btn-blue" ${state.supports.length === 0 ? 'disabled' : ''}>Add</button></div>
+          <div class="field"><label>Horizontal Settlement Δx (${u.disp}, → +)</label><input type="number" id="stDx" step="any" placeholder="0" value="${ed ? ed.dx : ''}"></div>
+          <div class="field"><label>Vertical Settlement Δy (${u.disp}, ↓ −)</label><input type="number" id="stDy" step="any" placeholder="e.g. -10" value="${ed ? ed.dy : ''}"></div>
+          <div class="field"><label>Support Rotation Δθ (${u.rot}, ↺ +)</label><input type="number" id="stDt" step="any" placeholder="0" value="${ed ? ed.dTheta : ''}"></div>
+          <div class="btn-center-wrap">
+            <button type="button" id="btnAddSt" class="btn ${ed ? 'btn-update' : 'btn-blue'}" ${state.supports.length === 0 ? 'disabled' : ''}>${ed ? 'Save Update' : 'Add'}</button>
+            ${ed ? '<button type="button" id="btnCancelEdit" class="btn btn-muted">Cancel</button>' : ''}
+          </div>
         </div>
         <div class="mini-table-wrap">
           <table class="mini-table">
-            <thead><tr><th>Joint</th><th>Δx</th><th>Δy</th><th>Δθ</th><th></th></tr></thead>
+            <thead><tr><th>Joint</th><th>Δx</th><th>Δy</th><th>Δθ</th><th>Actions</th></tr></thead>
             <tbody>
               ${state.settlements.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No settlements</td></tr>' : ''}
               ${state.settlements.map(s => `
-                <tr>
+                <tr class="${ed && ed.id === s.id ? 'editing-row' : ''}">
                   <td class="num">(${roundClean(s.x, 1)},${roundClean(s.y, 1)})</td>
                   <td class="num">${s.dx}</td>
                   <td class="num">${s.dy}</td>
                   <td class="num">${s.dTheta}</td>
-                  <td><button class="icon-act del" data-del-st="${s.id}">🗑</button></td>
+                  <td><div class="act-cell">
+                    <button class="icon-act edit" data-edit-st="${s.id}" title="Edit">✎</button>
+                    <button class="icon-act del" data-del-st="${s.id}" title="Delete">🗑</button>
+                  </div></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -4399,14 +4702,30 @@ html, body {
         const dy = parseFloat($('stDy').value) || 0;
         const dTheta = parseFloat($('stDt').value) || 0;
         if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9 && Math.abs(dTheta) < 1e-9) return;
-        state.settlements.push({ id: uid('ST'), x, y, dx, dy, dTheta });
+        if (ed) {
+          Object.assign(ed, { x, y, dx, dy, dTheta });
+          state.editing = null;
+        } else {
+          state.settlements.push({ id: uid('ST'), x, y, dx, dy, dTheta });
+        }
         renderContextPanel();
         recomputeAndRenderCanvas();
       });
 
+      $('btnCancelEdit')?.addEventListener('click', () => { state.editing = null; renderContextPanel(); });
+
+      panel.querySelectorAll('[data-edit-st]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editing = { step: 'settlement', id: btn.getAttribute('data-edit-st') };
+          renderContextPanel();
+        });
+      });
+
       panel.querySelectorAll('[data-del-st]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.settlements = state.settlements.filter(s => s.id !== btn.getAttribute('data-del-st'));
+          const id = btn.getAttribute('data-del-st');
+          if (editId === id) state.editing = null;
+          state.settlements = state.settlements.filter(s => s.id !== id);
           renderContextPanel();
           recomputeAndRenderCanvas();
         });
