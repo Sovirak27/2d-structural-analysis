@@ -1,0 +1,4811 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Structural Analysis Tool — Beam, Frame &amp; Truss Solver</title>
+  <meta name="description" content="Free interactive 2D Structural Analysis Tool for Beams, Frames & Trusses — Shear Force (SFD), Bending Moment (BMD), Normal Force (NFD), Reactions, Deformation, Temperature, Fabrication Error & Support Settlement." />
+  <meta property="og:title" content="2D Structural Analysis Tool — SFD, BMD & Frame Solver" />
+  <meta property="og:description" content="Draw Shear Force, Bending Moment, Axial Force, and Deflection diagrams for 2D beams, frames, and trusses online." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Cpath d='M12 42 L26 20 L52 20' fill='none' stroke='%23ffffff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='42' r='4.5' fill='%23f97316'/%3E%3Ccircle cx='26' cy='20' r='4.5' fill='%23f97316'/%3E%3Ccircle cx='52' cy='20' r='4.5' fill='%23f97316'/%3E%3Cpath d='M26 20 Q39 38 52 20' fill='none' stroke='%2338bdf8' stroke-width='3.5'/%3E%3C/svg%3E" />
+  <style>
+/* ==========================================================================
+   2D Structural Analysis Tool — Dark Navy Engineering Platform Stylesheet
+   ========================================================================== */
+
+:root {
+  --bg-app: #182232;
+  --bg-topbar: #243247;
+  --bg-sidebar: #1d283a;
+  --bg-panel: #202d42;
+  --bg-input: #2a3952;
+  --bg-hover: #2f405c;
+  --bg-pill: #32435e;
+
+  --border: #334561;
+  --border-subtle: #28364d;
+
+  --text-primary: #eef2f7;
+  --text-secondary: #b7c4d6;
+  --text-muted: #8496b0;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --success: #22c55e;
+  --warning: #f59e0b;
+
+  /* 2D Canvas Palette */
+  --canvas-bg: #182232;
+  --canvas-grid-bg: #1b273a;
+  --canvas-grid-line: rgba(148, 163, 184, 0.14);
+  --canvas-origin: rgba(203, 213, 225, 0.42);
+  --canvas-axis: #475d7d;
+  --canvas-member: #f8fafc;
+
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+}
+
+[data-theme="light"] {
+  --bg-app: #eef2f6;
+  --bg-topbar: #ffffff;
+  --bg-sidebar: #f8fafc;
+  --bg-panel: #ffffff;
+  --bg-input: #f1f5f9;
+  --bg-hover: #e2e8f0;
+  --bg-pill: #e8eef5;
+
+  --border: #cbd5e1;
+  --border-subtle: #e2e8f0;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  --canvas-bg: #f8fafc;
+  --canvas-grid-bg: #ffffff;
+  --canvas-grid-line: rgba(100, 116, 139, 0.16);
+  --canvas-origin: rgba(15, 23, 42, 0.45);
+  --canvas-axis: #94a3b8;
+  --canvas-member: #0f172a;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: var(--font-sans);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ==========================================================================
+   Top Header Bar
+   ========================================================================== */
+.topbar {
+  height: 48px;
+  background: var(--bg-topbar);
+  border-bottom: 1px solid var(--border);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.menu-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 4px 7px;
+  border-radius: 5px;
+}
+.menu-btn:hover { background: var(--bg-hover); }
+
+.app-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-pill);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s, border-color 0.14s;
+}
+.pill-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+/* ==========================================================================
+   4-Column Main Workspace
+   ========================================================================== */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 198px 318px minmax(0, 1fr) 232px;
+  transition: grid-template-columns 0.18s ease;
+}
+
+.workspace.sidebar-collapsed {
+  grid-template-columns: 0px 318px minmax(0, 1fr) 232px;
+}
+
+@media (max-width: 1180px) {
+  html, body { overflow: auto; }
+  .app-shell { height: auto; min-height: 100vh; }
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Column 1: Left Navigation Sidebar (11 Steps) */
+.nav-sidebar {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.81rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  font-family: inherit;
+  transition: background 0.12s, color 0.12s;
+}
+
+.nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.nav-item.active {
+  background: rgba(37, 99, 235, 0.22);
+  color: #60a5fa;
+  font-weight: 700;
+  border-left: 3px solid var(--accent);
+  padding-left: 8px;
+}
+
+[data-theme="light"] .nav-item.active {
+  background: #eff6ff;
+  color: var(--accent);
+}
+
+.nav-ico {
+  width: 18px;
+  text-align: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  opacity: 0.9;
+}
+
+.nav-badge {
+  margin-left: auto;
+  font-size: 0.69rem;
+  font-family: var(--font-mono);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  padding: 1px 6px;
+  border-radius: 99px;
+}
+
+.nav-item.active .nav-badge {
+  background: var(--accent);
+  color: #fff;
+}
+
+.nav-divider {
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 6px 8px;
+}
+
+/* Column 2: Contextual Input / Solution Panel */
+.context-panel {
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 14px 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-heading {
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin: 2px 0 0;
+}
+
+/* Form Controls */
+.field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.field input,
+.field select {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-family: inherit;
+}
+
+.field input:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.field input[readonly],
+.field select:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.helper-note {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s, transform 0.08s;
+}
+.btn:active { transform: translateY(1px); }
+
+.btn-blue {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-blue:hover { background: var(--accent-hover); }
+
+.btn-red {
+  background: var(--danger);
+  color: #fff;
+}
+.btn-red:hover { background: var(--danger-hover); }
+
+.btn-muted {
+  background: var(--bg-pill);
+  border-color: var(--border);
+  color: var(--text-primary);
+}
+.btn-muted:hover { background: var(--bg-hover); }
+
+.btn-sm { padding: 4px 8px; font-size: 0.73rem; }
+
+.btn-center-wrap {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Compact Data Table in Context Panel */
+.mini-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  max-height: 290px;
+  overflow-y: auto;
+  background: var(--bg-sidebar);
+}
+
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.mini-table th,
+.mini-table td {
+  padding: 6px 7px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mini-table th {
+  background: var(--bg-topbar);
+  color: var(--text-secondary);
+  font-weight: 700;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.mini-table td.num { font-family: var(--font-mono); }
+
+.icon-act {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+}
+.icon-act:hover { background: var(--bg-hover); color: var(--text-primary); }
+.icon-act.del:hover { color: #f87171; background: rgba(239, 68, 68, 0.16); }
+
+/* Checkboxes (Solution Display Options) */
+.check-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.81rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.check-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.member-picker-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 7px 9px;
+  max-height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.combined-len-badge {
+  font-size: 0.72rem;
+  font-family: var(--font-mono);
+  color: #38bdf8;
+  margin-top: 2px;
+}
+
+.section-sep {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+/* Column 3: Center Interactive 2D Canvas + Expandable Results Drawer */
+.center-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--canvas-bg);
+  position: relative;
+}
+
+.canvas-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  flex-wrap: wrap;
+}
+
+.hover-hud {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+}
+
+.hover-hud strong { color: var(--text-primary); }
+
+.canvas-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.canvas-alert {
+  padding: 8px 14px;
+  background: rgba(220, 38, 38, 0.18);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+[data-theme="light"] .canvas-alert {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.canvas-viewport {
+  flex: 1;
+  min-height: 360px;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.canvas-viewport.panning { cursor: grabbing; }
+
+/* Click-to-Inspect Floating Callout Card on Diagrams */
+.pin-popup {
+  position: absolute;
+  z-index: 25;
+  width: 238px;
+  background: rgba(24, 34, 50, 0.96);
+  border: 1px solid #38bdf8;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  overflow: hidden;
+  cursor: default;
+}
+
+[data-theme="light"] .pin-popup {
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+}
+
+.pin-popup-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--bg-topbar);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.75rem;
+}
+
+.pin-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  line-height: 1;
+}
+.pin-close:hover { color: #f87171; }
+
+.pin-popup-grid {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pin-row span {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.pin-row strong {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.sat-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.canvas-axis-num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--text-muted);
+}
+
+.canvas-member-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--text-secondary);
+}
+
+.canvas-joint-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  fill: #f97316;
+}
+
+.canvas-load-lbl {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: #38bdf8;
+}
+[data-theme="light"] .canvas-load-lbl { fill: #0284c7; }
+
+.canvas-react-lbl {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: #f87171;
+}
+[data-theme="light"] .canvas-react-lbl { fill: #dc2626; }
+
+.canvas-diag-lbl {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.canvas-effect-lbl {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  fill: #facc15;
+}
+[data-theme="light"] .canvas-effect-lbl { fill: #b45309; }
+
+/* Bottom Expandable Engineering Results Drawer */
+.results-drawer {
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  max-height: 36px;
+  transition: max-height 0.2s ease;
+  flex-shrink: 0;
+}
+
+.results-drawer.open {
+  max-height: 265px;
+}
+
+.drawer-header {
+  height: 36px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-topbar);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.drawer-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.dtab {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.dtab.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.drawer-body {
+  overflow: auto;
+  padding: 8px 12px 12px;
+  flex: 1;
+}
+
+/* Column 4: Right Settings & Mesh Panel */
+.right-panel {
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+  padding: 14px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  overflow-y: auto;
+}
+
+.calc-trigger {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-pill);
+  color: var(--text-primary);
+  font-size: 0.79rem;
+  font-weight: 650;
+  cursor: pointer;
+  font-family: inherit;
+}
+.calc-trigger:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.right-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.unit-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.unit-inline input { flex: 1; }
+.unit-tag {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Modals (Force Component Calculator, Demo Picker, Help, Save Options) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 13, 23, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 16px;
+}
+
+.modal-backdrop.open { display: flex; }
+
+.modal-box {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.modal-hdr {
+  padding: 12px 16px;
+  background: var(--bg-topbar);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-hdr h3 { margin: 0; font-size: 0.92rem; }
+
+.modal-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 75vh;
+  overflow-y: auto;
+  font-size: 0.82rem;
+}
+
+.calc-result-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  font-family: var(--font-mono);
+}
+
+.calc-result-box span { display: block; font-size: 0.7rem; color: var(--text-muted); }
+.calc-result-box strong { font-size: 1rem; color: #38bdf8; }
+
+.demo-card {
+  padding: 10px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s;
+  text-align: left;
+  color: var(--text-primary);
+  font-family: inherit;
+}
+.demo-card:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+}
+.demo-card strong { display: block; font-size: 0.84rem; margin-bottom: 3px; }
+.demo-card span { font-size: 0.74rem; color: var(--text-muted); }
+
+/* Print Mode */
+@media print {
+  html, body { overflow: visible; height: auto; background: #fff; color: #000; }
+  .topbar, .nav-sidebar, .context-panel, .right-panel, .canvas-tools, .modal-backdrop { display: none !important; }
+  .workspace { display: block; }
+  .results-drawer { max-height: none !important; }
+}
+
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" id="btnToggleNav" class="menu-btn" title="Toggle Navigation Sidebar">☰</button>
+        <h1 class="app-title">2D Structural Analysis Tool</h1>
+      </div>
+      <div class="topbar-right">
+        <button type="button" id="btnHelp" class="pill-btn">? Help</button>
+        <button type="button" id="btnDemo" class="pill-btn">▶ Demo</button>
+        <button type="button" id="btnAbout" class="pill-btn">ⓘ About</button>
+        <button type="button" id="btnTheme" class="pill-btn">☀ Light Mode</button>
+      </div>
+    </header>
+
+    <!-- 4-COLUMN MAIN WORKSPACE -->
+    <div class="workspace" id="workspace">
+      <!-- COLUMN 1: 11-STEP LEFT NAVIGATION SIDEBAR -->
+      <nav class="nav-sidebar" aria-label="Structural Modeling Steps">
+        <button type="button" class="nav-item" data-step="section">
+          <span class="nav-ico">工</span> Cross Section <span class="nav-badge" id="cnt-section">1</span>
+        </button>
+        <button type="button" class="nav-item active" data-step="member">
+          <span class="nav-ico">╱</span> Member <span class="nav-badge" id="cnt-member">0</span>
+        </button>
+        <button type="button" class="nav-item" data-step="support">
+          <span class="nav-ico">△</span> Support <span class="nav-badge" id="cnt-support">0</span>
+        </button>
+        <button type="button" class="nav-item" data-step="hinge">
+          <span class="nav-ico">○</span> Hinge <span class="nav-badge" id="cnt-hinge">0</span>
+        </button>
+        <div class="nav-divider"></div>
+        <button type="button" class="nav-item" data-step="jointLoad">
+          <span class="nav-ico">↓</span> Joint Load <span class="nav-badge" id="cnt-jointLoad">0</span>
+        </button>
+        <button type="button" class="nav-item" data-step="pointLoad">
+          <span class="nav-ico">⤓</span> Point Load <span class="nav-badge" id="cnt-pointLoad">0</span>
+        </button>
+        <button type="button" class="nav-item" data-step="distLoad">
+          <span class="nav-ico">▤</span> Linearly Distributed Load <span class="nav-badge" id="cnt-distLoad">0</span>
+        </button>
+        <div class="nav-divider"></div>
+        <button type="button" class="nav-item" data-step="temperature">
+          <span class="nav-ico">🌡</span> Temperature Change <span class="nav-badge" id="cnt-temperature">0</span>
+        </button>
+        <button type="button" class="nav-item" data-step="fabrication">
+          <span class="nav-ico">↔</span> Fabrication Error <span class="nav-badge" id="cnt-fabrication">0</span>
+        </button>
+        <button type="button" class="nav-item" data-step="settlement">
+          <span class="nav-ico">⇣</span> Support Settlement <span class="nav-badge" id="cnt-settlement">0</span>
+        </button>
+        <div class="nav-divider"></div>
+        <button type="button" class="nav-item" data-step="solution">
+          <span class="nav-ico" style="color:#38bdf8">▶</span> Solution
+        </button>
+      </nav>
+
+      <!-- COLUMN 2: CONTEXTUAL INPUT / SOLUTION PANEL -->
+      <aside class="context-panel" id="contextPanel"></aside>
+
+      <!-- COLUMN 3: CENTER 2D COORDINATE CANVAS + RESULTS DRAWER -->
+      <main class="center-stage">
+        <div class="canvas-status-bar">
+          <div class="hover-hud" id="hoverHud">
+            <span>Move cursor over the 2D canvas or solved members to inspect coordinates, N, V, M &amp; displacements.</span>
+          </div>
+          <div class="canvas-tools">
+            <button type="button" id="btnZoomIn" class="btn btn-muted btn-sm" title="Zoom In">+</button>
+            <button type="button" id="btnZoomOut" class="btn btn-muted btn-sm" title="Zoom Out">−</button>
+            <button type="button" id="btnResetView" class="btn btn-muted btn-sm" title="Reset Grid View">Reset View</button>
+          </div>
+        </div>
+
+        <div id="canvasAlert" class="canvas-alert" style="display:none"></div>
+
+        <div class="canvas-viewport" id="canvasViewport"></div>
+
+        <!-- Expandable Bottom Results Tables Drawer -->
+        <section class="results-drawer" id="resultsDrawer">
+          <div class="drawer-header" id="drawerHeader">
+            <span>📊 Detailed Engineering Tables (Reactions, Member End Forces, Joint Displacements)</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="drawer-tabs" id="drawerTabs">
+                <button type="button" class="dtab active" data-dtab="reactions">Reactions</button>
+                <button type="button" class="dtab" data-dtab="members">Member Forces</button>
+                <button type="button" class="dtab" data-dtab="joints">Joint Displacements</button>
+              </div>
+              <span id="drawerArrow">▲</span>
+            </div>
+          </div>
+          <div class="drawer-body" id="drawerBody"></div>
+        </section>
+      </main>
+
+      <!-- COLUMN 4: RIGHT SETTINGS & MESH PANEL -->
+      <aside class="right-panel">
+        <button type="button" id="btnForceCalc" class="calc-trigger">Force Component Calculator</button>
+
+        <div class="field">
+          <label for="elemCountInput">Number of Finite Element</label>
+          <input type="text" id="elemCountInput" value="0" readonly />
+          <div class="helper-note">Maximum Amount = 300</div>
+        </div>
+
+        <div class="field">
+          <label for="gridSizeSelect">Grid Size</label>
+          <select id="gridSizeSelect">
+            <option value="10">10 m × 10 m</option>
+            <option value="15">15 m × 15 m</option>
+            <option value="20">20 m × 20 m</option>
+            <option value="30">30 m × 30 m</option>
+            <option value="50">50 m × 50 m</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="meshSizeInput">Mesh Size</label>
+          <div class="unit-inline">
+            <input type="number" id="meshSizeInput" min="0.1" max="10" step="0.1" value="1" />
+            <span class="unit-tag" id="meshUnitTag">m</span>
+          </div>
+          <div class="helper-note">Minimum Value = 0.1 <span id="meshMinUnit">m</span></div>
+        </div>
+
+        <div class="field">
+          <label for="unitSystemSelect">Unit System</label>
+          <select id="unitSystemSelect">
+            <option value="SI">SI (kN, m, mm, °C)</option>
+            <option value="US">US (kip, ft, in, °F)</option>
+          </select>
+          <div class="helper-note" id="unitLockNote">Enable Only After Clear All</div>
+        </div>
+
+        <div class="right-actions">
+          <button type="button" id="btnSaveOption" class="btn btn-blue">Save Option</button>
+          <button type="button" id="btnClearAll" class="btn btn-red">Clear All</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- MODAL 1: FORCE COMPONENT CALCULATOR -->
+  <div class="modal-backdrop" id="modalCalc">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>Force Component Calculator</h3>
+        <button type="button" class="icon-act" data-close-modal="modalCalc">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <div class="field">
+            <label for="calcP">Force Magnitude (P)</label>
+            <input type="number" id="calcP" value="50" step="1" />
+          </div>
+          <div class="field">
+            <label for="calcMode">Input Mode</label>
+            <select id="calcMode">
+              <option value="angle">Angle θ (degrees from +X)</option>
+              <option value="slope">Slope Ratio (dx : dy)</option>
+            </select>
+          </div>
+        </div>
+        <div id="calcAngleRow" class="field">
+          <label for="calcAngle">Angle θ (deg, CCW from +X axis; -90° = down)</label>
+          <input type="number" id="calcAngle" value="-60" step="1" />
+        </div>
+        <div id="calcSlopeRow" class="field-row" style="display:none">
+          <div class="field"><label for="calcDx">Horizontal Run (dx)</label><input type="number" id="calcDx" value="3" step="0.5" /></div>
+          <div class="field"><label for="calcDy">Vertical Rise (dy)</label><input type="number" id="calcDy" value="-4" step="0.5" /></div>
+        </div>
+        <div class="calc-result-box">
+          <div><span>Horizontal Fx (→ +)</span><strong id="calcResFx">25.000</strong></div>
+          <div><span>Vertical Fy (↑ +)</span><strong id="calcResFy">-43.301</strong></div>
+        </div>
+        <div class="helper-note">Use Fx and Fy directly in Joint Load or Member Point Load inputs.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: DEMO EXAMPLES -->
+  <div class="modal-backdrop" id="modalDemo">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>Load Demo Structure</h3>
+        <button type="button" class="icon-act" data-close-modal="modalDemo">✕</button>
+      </div>
+      <div class="modal-body" id="demoList"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: SAVE / LOAD / EXPORT OPTIONS -->
+  <div class="modal-backdrop" id="modalSave">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>Save, Load &amp; Export Options</h3>
+        <button type="button" class="icon-act" data-close-modal="modalSave">✕</button>
+      </div>
+      <div class="modal-body">
+        <button type="button" id="btnDownloadJson" class="btn btn-blue">💾 Save Project File (.json)</button>
+        <button type="button" id="btnUploadJson" class="btn btn-muted">📂 Load Project File (.json)</button>
+        <input type="file" id="fileImportJson" accept=".json" style="display:none" />
+        <button type="button" id="btnExportCsv" class="btn btn-muted">📄 Export Full Results Table (.csv)</button>
+        <button type="button" id="btnPrintReport" class="btn btn-muted">🖨 Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: HELP & ABOUT -->
+  <div class="modal-backdrop" id="modalHelp">
+    <div class="modal-box" style="max-width:560px">
+      <div class="modal-hdr">
+        <h3 id="helpModalTitle">How to Use — 2D Structural Analysis Tool</h3>
+        <button type="button" class="icon-act" data-close-modal="modalHelp">✕</button>
+      </div>
+      <div class="modal-body" id="helpModalBody"></div>
+    </div>
+  </div>
+
+<script>
+/**
+ * 2D Structural Analysis Tool — Exact 2D Frame Finite Element (DSM) Solver
+ * Supports:
+ *   - Arbitrary 2D geometry: Beams, Frames, Inclined Members, Portals, Trusses
+ *   - Cross Sections: Custom (E, A, I, h, alpha) & parametric shapes (I-Beam, Rect, Circle, Pipe)
+ *   - Supports: Fixed, Pinned, Roller (Horizontal / Vertical / Angled), Elastic Spring
+ *   - Hinges: Joint Hinges & Member-End Moment Releases (Start / End / Both)
+ *   - Joint Loads: Global Fx, Fy, Mz
+ *   - Member Point Loads: Local or Global forces & concentrated moments at distance a
+ *   - Member Linearly Distributed Loads: UDL, Triangular, Trapezoidal (Local, Global Y, Global X, Projected Y)
+ *   - Temperature Change: Uniform dT & Top/Bottom Thermal Gradient (T_top, T_bot)
+ *   - Fabrication Error: Member length error dL (+ too long / - too short)
+ *   - Support Settlement: Prescribed support displacements (dx, dy, dTheta)
+ *   - Automatic Mesh Subdivision (based on Mesh Size, capped at 300 elements) + exact discontinuity nodes
+ */
+(function (global) {
+  'use strict';
+
+  const EPS = 1e-9;
+
+  // 4-point Gauss-Legendre quadrature on [0, 1] (exact up to polynomial degree 7)
+  const GAUSS_4 = [
+    { s: 0.06943184420297371, w: 0.17392742256872693 },
+    { s: 0.33000947820757187, w: 0.32607257743127310 },
+    { s: 0.66999052179242813, w: 0.32607257743127310 },
+    { s: 0.93056815579702629, w: 0.17392742256872693 }
+  ];
+
+  const UNITS = {
+    SI: {
+      id: 'SI',
+      label: 'SI',
+      length: 'm',
+      force: 'kN',
+      moment: 'kN·m',
+      distLoad: 'kN/m',
+      E: 'GPa',
+      A: 'cm²',
+      I: 'cm⁴',
+      depth: 'mm',
+      temp: '°C',
+      alpha: '1/°C',
+      disp: 'mm',
+      rot: 'mrad',
+      stress: 'MPa',
+      // Convert display -> solver base (kN, m)
+      E_toBase: 1e6,       // GPa -> kN/m²
+      A_toBase: 1e-4,      // cm² -> m²
+      I_toBase: 1e-8,      // cm⁴ -> m⁴
+      depth_toBase: 1e-3,  // mm -> m
+      disp_toBase: 1e-3,   // mm -> m
+      disp_fromBase: 1000, // m -> mm
+      rot_fromBase: 1000,  // rad -> mrad
+      stress_fromBase: 1e-3 // kN/m² -> MPa
+    },
+    US: {
+      id: 'US',
+      label: 'US',
+      length: 'ft',
+      force: 'kip',
+      moment: 'kip·ft',
+      distLoad: 'kip/ft',
+      E: 'ksi',
+      A: 'in²',
+      I: 'in⁴',
+      depth: 'in',
+      temp: '°F',
+      alpha: '1/°F',
+      disp: 'in',
+      rot: 'mrad',
+      stress: 'ksi',
+      // Convert display -> solver base (kip, ft)
+      E_toBase: 144,         // ksi -> kip/ft²
+      A_toBase: 1 / 144,     // in² -> ft²
+      I_toBase: 1 / 20736,   // in⁴ -> ft⁴
+      depth_toBase: 1 / 12,  // in -> ft
+      disp_toBase: 1 / 12,   // in -> ft
+      disp_fromBase: 12,     // ft -> in
+      rot_fromBase: 1000,    // rad -> mrad
+      stress_fromBase: 1 / 144 // kip/ft² -> ksi
+    }
+  };
+
+  function roundClean(val, d) {
+    if (!Number.isFinite(val) || Math.abs(val) < 1e-9) return '0';
+    return Number(val.toFixed(d !== undefined ? d : 3)).toString();
+  }
+
+  /**
+   * Dense Gaussian elimination with partial pivoting.
+   */
+  function solveLinearSystem(A, b) {
+    const n = b.length;
+    if (n === 0) return { x: [], singular: false };
+
+    const M = A.map((row, i) => {
+      const r = new Float64Array(n + 1);
+      for (let j = 0; j < n; j++) r[j] = row[j];
+      r[n] = b[i];
+      return r;
+    });
+
+    let maxDiag = 0;
+    for (let i = 0; i < n; i++) maxDiag = Math.max(maxDiag, Math.abs(M[i][i]));
+    if (maxDiag < 1e-18) return { x: new Array(n).fill(0), singular: true };
+
+    for (let col = 0; col < n; col++) {
+      let pivotRow = col;
+      let maxVal = Math.abs(M[col][col]);
+      for (let row = col + 1; row < n; row++) {
+        const v = Math.abs(M[row][col]);
+        if (v > maxVal) {
+          maxVal = v;
+          pivotRow = row;
+        }
+      }
+      if (maxVal < 1e-11 * maxDiag || !Number.isFinite(maxVal)) {
+        return { x: new Array(n).fill(0), singular: true };
+      }
+      if (pivotRow !== col) {
+        const tmp = M[col];
+        M[col] = M[pivotRow];
+        M[pivotRow] = tmp;
+      }
+      const pivot = M[col][col];
+      for (let row = col + 1; row < n; row++) {
+        const factor = M[row][col] / pivot;
+        if (Math.abs(factor) < 1e-18) continue;
+        M[row][col] = 0;
+        for (let k = col + 1; k <= n; k++) {
+          M[row][k] -= factor * M[col][k];
+        }
+      }
+    }
+
+    const x = new Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) {
+      let sum = M[i][n];
+      for (let j = i + 1; j < n; j++) sum -= M[i][j] * x[j];
+      x[i] = sum / M[i][i];
+      if (!Number.isFinite(x[i])) return { x: new Array(n).fill(0), singular: true };
+    }
+    return { x, singular: false };
+  }
+
+  /**
+   * Compute cross-section properties for a section entry.
+   */
+  function getSectionBase(sec, unit) {
+    const E = Math.max(Number(sec?.E) || (unit.id === 'SI' ? 200 : 29000), 1e-6) * unit.E_toBase;
+    const A = Math.max(Number(sec?.A) || (unit.id === 'SI' ? 60 : 10), 1e-6) * unit.A_toBase;
+    const I = Math.max(Number(sec?.I) || (unit.id === 'SI' ? 10000 : 400), 1e-6) * unit.I_toBase;
+    const h = Math.max(Number(sec?.h) || (unit.id === 'SI' ? 300 : 12), 1e-6) * unit.depth_toBase;
+    const alpha = Number(sec?.alpha) || (unit.id === 'SI' ? 1.2e-5 : 6.5e-6);
+    return { E, A, I, h, alpha, EA: E * A, EI: E * I };
+  }
+
+  /**
+   * Extract unique structural joints from members (labeled A, B, C, ...).
+   */
+  function extractJoints(members) {
+    const joints = [];
+    const tol = 1e-4;
+
+    function findOrAdd(x, y) {
+      const rx = Number(x) || 0;
+      const ry = Number(y) || 0;
+      for (const j of joints) {
+        if (Math.hypot(j.x - rx, j.y - ry) < tol) return j;
+      }
+      const idx = joints.length;
+      const label = idx < 26
+        ? String.fromCharCode(65 + idx)
+        : String.fromCharCode(65 + Math.floor(idx / 26) - 1) + String.fromCharCode(65 + (idx % 26));
+      const joint = { id: `J${idx + 1}`, label, index: idx, x: rx, y: ry };
+      joints.push(joint);
+      return joint;
+    }
+
+    for (const m of members || []) {
+      findOrAdd(m.x1, m.y1);
+      findOrAdd(m.x2, m.y2);
+    }
+    return joints;
+  }
+
+  /**
+   * Estimate total finite element count given members and mesh size.
+   */
+  function estimateElementCount(members, meshSize) {
+    const ms = Math.max(0.1, Number(meshSize) || 1);
+    let total = 0;
+    for (const m of members || []) {
+      const L = Math.hypot((m.x2 - m.x1), (m.y2 - m.y1));
+      if (L > 1e-6) total += Math.max(1, Math.ceil(L / ms - 1e-9));
+    }
+    return total;
+  }
+
+  /**
+   * Build local 6x6 frame stiffness matrix k' and 6x6 transform T.
+   */
+  function buildLocalStiffness(EA, EI, L) {
+    const ka = EA / L;
+    const L2 = L * L;
+    const L3 = L2 * L;
+    const k1 = (12 * EI) / L3;
+    const k2 = (6 * EI) / L2;
+    const k3 = (4 * EI) / L;
+    const k4 = (2 * EI) / L;
+    return [
+      [ ka,  0,   0,  -ka,  0,   0 ],
+      [  0,  k1,  k2,   0, -k1,  k2],
+      [  0,  k2,  k3,   0, -k2,  k4],
+      [-ka,  0,   0,   ka,  0,   0 ],
+      [  0, -k1, -k2,   0,  k1, -k2],
+      [  0,  k2,  k4,   0, -k2,  k3]
+    ];
+  }
+
+  function buildTransform(c, s) {
+    return [
+      [ c,  s, 0,  0, 0, 0],
+      [-s,  c, 0,  0, 0, 0],
+      [ 0,  0, 1,  0, 0, 0],
+      [ 0,  0, 0,  c, s, 0],
+      [ 0,  0, 0, -s, c, 0],
+      [ 0,  0, 0,  0, 0, 1]
+    ];
+  }
+
+  function matMul(A, B) {
+    const n = A.length;
+    const m = B[0].length;
+    const p = B.length;
+    const C = Array.from({ length: n }, () => new Array(m).fill(0));
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < p; k++) {
+        const aik = A[i][k];
+        if (aik === 0) continue;
+        for (let j = 0; j < m; j++) C[i][j] += aik * B[k][j];
+      }
+    }
+    return C;
+  }
+
+  function matTranspose(A) {
+    const n = A.length;
+    const m = A[0].length;
+    const T = Array.from({ length: m }, () => new Array(n).fill(0));
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < m; j++) T[j][i] = A[i][j];
+    }
+    return T;
+  }
+
+  function matVec(A, v) {
+    return A.map(row => row.reduce((acc, val, j) => acc + val * v[j], 0));
+  }
+
+  /**
+   * Main 2D Structural Analysis Solver.
+   */
+  function solveStructure(model) {
+    const unit = UNITS[model.unitSystem === 'US' ? 'US' : 'SI'];
+    const members = (model.members || []).filter(m => Math.hypot(m.x2 - m.x1, m.y2 - m.y1) > 1e-6);
+
+    if (members.length === 0) {
+      return { valid: false, error: 'No structural members defined. Go to "Member" to add at least one member.' };
+    }
+
+    const supports = model.supports || [];
+    if (supports.length === 0) {
+      return { valid: false, error: 'No supports defined. Go to "Support" to add Fixed, Pinned, or Roller supports.' };
+    }
+
+    const sectionsById = new Map();
+    for (const s of model.sections || []) sectionsById.set(s.id, s);
+    const defaultSection = (model.sections && model.sections[0]) || {
+      id: 'SEC1',
+      name: 'Default Section',
+      E: unit.id === 'SI' ? 200 : 29000,
+      A: unit.id === 'SI' ? 80 : 12,
+      I: unit.id === 'SI' ? 16000 : 400,
+      h: unit.id === 'SI' ? 350 : 14,
+      alpha: unit.id === 'SI' ? 1.2e-5 : 6.5e-6
+    };
+
+    const meshSize = Math.max(0.1, Number(model.meshSize) || 1);
+    const hinges = model.hinges || [];
+    const jointLoads = model.jointLoads || [];
+    const pointLoads = model.pointLoads || [];
+    const distLoads = model.distLoads || [];
+    const tempLoads = model.tempLoads || [];
+    const fabErrors = model.fabErrors || [];
+    const settlements = model.settlements || [];
+
+    // 1. Build Primary Joints + Mesh Internal Nodes
+    const primaryJoints = extractJoints(members);
+    const nodes = primaryJoints.map(j => ({
+      id: j.id,
+      label: j.label,
+      x: j.x,
+      y: j.y,
+      isPrimary: true,
+      primaryIndex: j.index
+    }));
+
+    function findPrimaryJoint(x, y) {
+      for (const j of primaryJoints) {
+        if (Math.hypot(j.x - x, j.y - y) < 1e-4) return j;
+      }
+      return null;
+    }
+
+    function findOrAddNode(x, y) {
+      for (let i = 0; i < nodes.length; i++) {
+        if (Math.hypot(nodes[i].x - x, nodes[i].y - y) < 1e-5) return i;
+      }
+      const idx = nodes.length;
+      nodes.push({ id: `N${idx + 1}`, label: '', x, y, isPrimary: false, primaryIndex: -1 });
+      return idx;
+    }
+
+    // Index hinges:
+    //   jointHinges: Set of primaryJoint indices (releases rotation for all members at that joint)
+    //   memberEndHinges: Set of `${memberId}:start` or `${memberId}:end`
+    //   memberInteriorHinges: Map of memberId -> array of distances a along member
+    const jointHinges = new Set();
+    const memberEndHinges = new Set();
+    const memberInteriorHinges = new Map();
+    for (const h of hinges) {
+      if (h.scope === 'member_end' && h.memberId) {
+        if (h.end === 'start' || h.end === 'both') memberEndHinges.add(`${h.memberId}:start`);
+        if (h.end === 'end' || h.end === 'both') memberEndHinges.add(`${h.memberId}:end`);
+      } else if (h.scope === 'member_interior' && h.memberId) {
+        if (!memberInteriorHinges.has(h.memberId)) memberInteriorHinges.set(h.memberId, []);
+        memberInteriorHinges.get(h.memberId).push(Number(h.distance) || 0);
+      } else {
+        const pj = findPrimaryJoint(h.x, h.y);
+        if (pj) jointHinges.add(pj.index);
+      }
+    }
+
+    // Subdivide each member cleanly into finite elements (meshSize + exact load points)
+    const elements = [];
+    const memberInfoList = [];
+
+    for (let mIdx = 0; mIdx < members.length; mIdx++) {
+      const m = members[mIdx];
+      const dx = m.x2 - m.x1;
+      const dy = m.y2 - m.y1;
+      const L = Math.hypot(dx, dy);
+      const c = dx / L;
+      const s = dy / L;
+      const sec = sectionsById.get(m.sectionId) || defaultSection;
+      const secBase = getSectionBase(sec, unit);
+
+      const nMesh = Math.max(1, Math.ceil(L / meshSize - 1e-9));
+      const stations = [0, L];
+      for (let k = 1; k < nMesh; k++) stations.push((k / nMesh) * L);
+
+      // Include exact stations for member point loads & distributed load boundaries
+      const mPointLoads = pointLoads.filter(pl => pl.memberId === m.id);
+      const mDistLoads = distLoads.filter(dl => dl.memberId === m.id);
+      for (const pl of mPointLoads) {
+        const a = Math.max(0, Math.min(L, Number(pl.distance) || 0));
+        stations.push(a);
+      }
+      for (const dl of mDistLoads) {
+        const a = Math.max(0, Math.min(L, Number(dl.start) || 0));
+        const b = Math.max(0, Math.min(L, Number(dl.end) || L));
+        stations.push(a, b);
+      }
+      const mIntHinges = (memberInteriorHinges.get(m.id) || []).map(a => Math.max(0, Math.min(L, a)));
+      for (const a of mIntHinges) stations.push(a);
+
+      stations.sort((a, b) => a - b);
+      const cleanStations = [];
+      for (const st of stations) {
+        if (cleanStations.length === 0 || st - cleanStations[cleanStations.length - 1] > 1e-5 * Math.max(1, L)) {
+          cleanStations.push(st);
+        }
+      }
+      // Guarantee end station is exact L
+      cleanStations[cleanStations.length - 1] = L;
+
+      const startPJ = findPrimaryJoint(m.x1, m.y1);
+      const endPJ = findPrimaryJoint(m.x2, m.y2);
+
+      const startHinged = memberEndHinges.has(`${m.id}:start`) || (startPJ && jointHinges.has(startPJ.index));
+      const endHinged = memberEndHinges.has(`${m.id}:end`) || (endPJ && jointHinges.has(endPJ.index));
+
+      // Temperature & Fabrication Error for this member
+      const mTemps = tempLoads.filter(t => t.memberId === m.id);
+      let dTm = 0;
+      let dTdiff = 0; // T_top - T_bot
+      for (const t of mTemps) {
+        const tTop = Number(t.tTop) || 0;
+        const tBot = Number(t.tBot) || 0;
+        dTm += 0.5 * (tTop + tBot);
+        dTdiff += (tTop - tBot);
+      }
+
+      const mFabs = fabErrors.filter(f => f.memberId === m.id);
+      let totalFabDL = 0; // in base length units (m or ft)
+      for (const f of mFabs) {
+        totalFabDL += (Number(f.deltaL) || 0) * unit.disp_toBase;
+      }
+
+      const mElemIndices = [];
+      const mNodeIndices = [];
+
+      for (let k = 0; k < cleanStations.length - 1; k++) {
+        const s1 = cleanStations[k];
+        const s2 = cleanStations[k + 1];
+        const hLen = s2 - s1;
+        const x1 = m.x1 + c * s1;
+        const y1 = m.y1 + s * s1;
+        const x2 = m.x1 + c * s2;
+        const y2 = m.y1 + s * s2;
+
+        const n1 = findOrAddNode(x1, y1);
+        const n2 = findOrAddNode(x2, y2);
+        if (k === 0) mNodeIndices.push(n1);
+        mNodeIndices.push(n2);
+
+        const isFirstSeg = k === 0;
+        const isLastSeg = k === cleanStations.length - 2;
+        const interiorHingeAtStart = mIntHinges.some(a => Math.abs(a - s1) < 1e-4);
+        const interiorHingeAtEnd = mIntHinges.some(a => Math.abs(a - s2) < 1e-4);
+
+        // Distributed load local linear polynomials qx(xi) = a0 + a1*xi, qy(xi) = c0 + c1*xi
+        const midS = 0.5 * (s1 + s2);
+        let a0 = 0, a1 = 0, c0 = 0, c1 = 0;
+
+        for (const dl of mDistLoads) {
+          const da = Math.max(0, Math.min(L, Math.min(Number(dl.start) || 0, Number(dl.end) || L)));
+          const db = Math.max(0, Math.min(L, Math.max(Number(dl.start) || 0, Number(dl.end) || L)));
+          if (db - da < 1e-6 || midS < da - 1e-6 || midS > db + 1e-6) continue;
+
+          const span = db - da;
+          const w1 = Number(dl.w1) || 0;
+          const w2 = Number(dl.w2) || 0;
+          const wAtS1 = w1 + ((w2 - w1) * (s1 - da)) / span;
+          const slopeW = (w2 - w1) / span;
+
+          // Resolve direction:
+          // 'global_y': gravity load (positive magnitude acts DOWNWARD -> Fy = -w)
+          // 'projected_y': downward gravity per horizontal projection -> Fy = -w * |c|
+          // 'global_x': horizontal load (positive acts RIGHT -> Fx = +w)
+          // 'local_y': perpendicular to member (positive acts in -local_y' direction, i.e. "downward" relative to horizontal beam)
+          const dir = dl.direction || 'global_y';
+          let fxMult = 0, fyMult = 0, localMode = false;
+          if (dir === 'local_y') {
+            localMode = true;
+            // Convention: positive downward perpendicular -> -y'
+            c0 += -wAtS1;
+            c1 += -slopeW;
+          } else if (dir === 'local_y_up') {
+            localMode = true;
+            c0 += wAtS1;
+            c1 += slopeW;
+          } else if (dir === 'global_y') {
+            fyMult = -1;
+          } else if (dir === 'global_y_up') {
+            fyMult = 1;
+          } else if (dir === 'projected_y') {
+            fyMult = -Math.abs(c);
+          } else if (dir === 'global_x') {
+            fxMult = 1;
+          }
+
+          if (!localMode) {
+            // Convert global (fx, fy) to local (qx, qy):
+            // qx = c*fx + s*fy, qy = -s*fx + c*fy
+            const qxFactor = c * fxMult + s * fyMult;
+            const qyFactor = -s * fxMult + c * fyMult;
+            a0 += wAtS1 * qxFactor;
+            a1 += slopeW * qxFactor;
+            c0 += wAtS1 * qyFactor;
+            c1 += slopeW * qyFactor;
+          }
+        }
+
+        const elemIdx = elements.length;
+        mElemIndices.push(elemIdx);
+
+        elements.push({
+          index: elemIdx,
+          memberId: m.id,
+          memberIndex: mIdx,
+          memberLabel: m.label || `M${mIdx + 1}`,
+          n1, n2,
+          s1, s2, h: hLen, L_member: L,
+          x1, y1, x2, y2,
+          c, s,
+          secBase,
+          releaseStart: (isFirstSeg && startHinged) || interiorHingeAtStart,
+          releaseEnd: (isLastSeg && endHinged) || interiorHingeAtEnd,
+          poly: { a0, a1, c0, c1 },
+          dTm,
+          dTdiff,
+          fabDeltaL: totalFabDL * (hLen / L) // proportional to sub-element length
+        });
+      }
+
+      memberInfoList.push({
+        id: m.id,
+        label: m.label || `Member ${mIdx + 1}`,
+        x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2,
+        L, c, s,
+        section: sec,
+        secBase,
+        elemIndices: mElemIndices,
+        nodeIndices: mNodeIndices,
+        startHinged,
+        endHinged
+      });
+    }
+
+    if (elements.length > 300) {
+      return {
+        valid: false,
+        error: `Mesh generated ${elements.length} finite elements (Maximum Amount = 300). Increase Mesh Size in the right panel.`
+      };
+    }
+
+    // 2. Assign Global DOFs
+    // Each node has [ux, uy, thetaShared]. Any released member end gets its own independent rotation DOF!
+    const uxDof = new Array(nodes.length);
+    const uyDof = new Array(nodes.length);
+    const thDof = new Array(nodes.length);
+    let nDofs = 0;
+
+    for (let i = 0; i < nodes.length; i++) {
+      uxDof[i] = nDofs++;
+      uyDof[i] = nDofs++;
+      thDof[i] = nDofs++;
+    }
+
+    // Assign DOF tuples for each element (allocating fresh rotation DOFs for hinged ends)
+    const usedSharedTheta = new Set();
+    for (const el of elements) {
+      let th1 = thDof[el.n1];
+      let th2 = thDof[el.n2];
+      if (el.releaseStart) {
+        th1 = nDofs++;
+      } else {
+        usedSharedTheta.add(el.n1);
+      }
+      if (el.releaseEnd) {
+        th2 = nDofs++;
+      } else {
+        usedSharedTheta.add(el.n2);
+      }
+      el.dofs = [uxDof[el.n1], uyDof[el.n1], th1, uxDof[el.n2], uyDof[el.n2], th2];
+    }
+
+    // 3. Assemble Global Stiffness Matrix K and Load Vector F
+    const K = Array.from({ length: nDofs }, () => new Float64Array(nDofs));
+    const F = new Float64Array(nDofs);
+
+    for (const el of elements) {
+      const { h, c, s, secBase, poly, dTm, dTdiff, fabDeltaL, dofs } = el;
+      const kLocal = buildLocalStiffness(secBase.EA, secBase.EI, h);
+      const T = buildTransform(c, s);
+      const Tt = matTranspose(T);
+      const kGlobal = matMul(matMul(Tt, kLocal), T);
+
+      // Compute exact local equivalent nodal loads f'_eq:
+      // (a) Distributed loads (axial + transverse)
+      const fEqLocal = [0, 0, 0, 0, 0, 0];
+      const { a0, a1, c0, c1 } = poly;
+      fEqLocal[0] += 0.5 * h * a0 + (h * h / 6) * a1;
+      fEqLocal[3] += 0.5 * h * a0 + (h * h / 3) * a1;
+
+      if (Math.abs(c0) > 1e-12 || Math.abs(c1) > 1e-12) {
+        for (const gp of GAUSS_4) {
+          const t = gp.s;
+          const xi = t * h;
+          const q = c0 + c1 * xi;
+          const N1 = 1 - 3 * t * t + 2 * t * t * t;
+          const N2 = h * (t - 2 * t * t + t * t * t);
+          const N3 = 3 * t * t - 2 * t * t * t;
+          const N4 = h * (-t * t + t * t * t);
+          const w = gp.w * h * q;
+          fEqLocal[1] += N1 * w;
+          fEqLocal[2] += N2 * w;
+          fEqLocal[4] += N3 * w;
+          fEqLocal[5] += N4 * w;
+        }
+      }
+
+      // (b) Temperature Change (uniform axial + gradient bending)
+      if (Math.abs(dTm) > 1e-12) {
+        const Pth = secBase.EA * secBase.alpha * dTm;
+        fEqLocal[0] += -Pth;
+        fEqLocal[3] += Pth;
+      }
+      if (Math.abs(dTdiff) > 1e-12) {
+        // kappa_T = alpha * (T_bot - T_top) / h_sec = -alpha * dTdiff / h_sec
+        const kappaT = (-secBase.alpha * dTdiff) / secBase.h;
+        const Mth = secBase.EI * kappaT;
+        fEqLocal[2] += -Mth;
+        fEqLocal[5] += Mth;
+      }
+
+      // (c) Fabrication Error (+deltaL = too long)
+      if (Math.abs(fabDeltaL) > 1e-12) {
+        const Pfab = (secBase.EA / h) * fabDeltaL;
+        fEqLocal[0] += -Pfab;
+        fEqLocal[3] += Pfab;
+      }
+
+      const fEqGlobal = matVec(Tt, fEqLocal);
+
+      el.kLocal = kLocal;
+      el.T = T;
+      el.fEqLocal = fEqLocal;
+      el.fEqGlobal = fEqGlobal;
+
+      for (let r = 0; r < 6; r++) {
+        F[dofs[r]] += fEqGlobal[r];
+        for (let col = 0; col < 6; col++) {
+          K[dofs[r]][dofs[col]] += kGlobal[r][col];
+        }
+      }
+    }
+
+    // 4. Apply Joint Loads & Member Point Loads
+    for (const jl of jointLoads) {
+      const ni = findOrAddNode(jl.x, jl.y);
+      if (ni < nodes.length) {
+        F[uxDof[ni]] += Number(jl.fx) || 0;
+        F[uyDof[ni]] += Number(jl.fy) || 0;
+        F[thDof[ni]] += Number(jl.mz) || 0; // CCW positive
+      }
+    }
+
+    for (const pl of pointLoads) {
+      const m = members.find(mm => mm.id === pl.memberId);
+      if (!m) continue;
+      const dx = m.x2 - m.x1;
+      const dy = m.y2 - m.y1;
+      const L = Math.hypot(dx, dy);
+      const c = dx / L;
+      const s = dy / L;
+      const a = Math.max(0, Math.min(L, Number(pl.distance) || 0));
+      const px = m.x1 + c * a;
+      const py = m.y1 + s * a;
+      const ni = findOrAddNode(px, py);
+
+      const mag = Number(pl.magnitude) || 0;
+      const mz = Number(pl.moment) || 0;
+      let fx = 0, fy = 0;
+      const dir = pl.direction || 'global_y';
+      if (dir === 'global_y') {
+        fy = -mag; // positive magnitude downward
+      } else if (dir === 'global_y_up') {
+        fy = mag;
+      } else if (dir === 'global_x') {
+        fx = mag;
+      } else if (dir === 'local_y') {
+        // perpendicular downward relative to local x' -> (-local y') = (s, -c)
+        fx = mag * s;
+        fy = -mag * c;
+      } else if (dir === 'angled') {
+        const rad = ((Number(pl.angle) || -90) * Math.PI) / 180;
+        fx = mag * Math.cos(rad);
+        fy = mag * Math.sin(rad);
+      }
+
+      F[uxDof[ni]] += fx;
+      F[uyDof[ni]] += fy;
+      if (Math.abs(mz) > 1e-12) {
+        F[thDof[ni]] += mz;
+      }
+    }
+
+    // 5. Apply Supports & Settlements (Prescribed Displacements)
+    const constrainedDofs = new Map(); // dof -> prescribed value (base units)
+    const supportRecords = [];
+
+    // Lock unused shared rotation DOFs (at joints where every incident member is hinged)
+    for (let i = 0; i < nodes.length; i++) {
+      if (!usedSharedTheta.has(i)) {
+        constrainedDofs.set(thDof[i], 0);
+      }
+    }
+
+    // Map settlements by joint coordinate
+    function getSettlementAt(x, y) {
+      let sx = 0, sy = 0, st = 0;
+      for (const stt of settlements) {
+        if (Math.hypot(stt.x - x, stt.y - y) < 1e-4) {
+          sx += (Number(stt.dx) || 0) * unit.disp_toBase;
+          sy += (Number(stt.dy) || 0) * unit.disp_toBase;
+          st += (Number(stt.dTheta) || 0) * 1e-3; // mrad -> rad
+        }
+      }
+      return { sx, sy, st };
+    }
+
+    for (const sup of supports) {
+      const pj = findPrimaryJoint(sup.x, sup.y);
+      if (!pj) continue;
+      const ni = pj.index;
+      const sett = getSettlementAt(pj.x, pj.y);
+
+      if (sup.type === 'fixed') {
+        constrainedDofs.set(uxDof[ni], sett.sx);
+        constrainedDofs.set(uyDof[ni], sett.sy);
+        if (usedSharedTheta.has(ni)) constrainedDofs.set(thDof[ni], sett.st);
+      } else if (sup.type === 'pinned') {
+        constrainedDofs.set(uxDof[ni], sett.sx);
+        constrainedDofs.set(uyDof[ni], sett.sy);
+      } else if (sup.type === 'roller' || sup.type === 'roller_h') {
+        constrainedDofs.set(uyDof[ni], sett.sy);
+      } else if (sup.type === 'roller_v') {
+        constrainedDofs.set(uxDof[ni], sett.sx);
+      }
+
+      supportRecords.push({
+        id: sup.id,
+        type: sup.type,
+        jointLabel: pj.label,
+        nodeIndex: ni,
+        x: pj.x,
+        y: pj.y
+      });
+    }
+
+    // 6. Solve Partitioned System: K_ff * d_f = F_f - K_fc * d_c
+    const freeDofs = [];
+    for (let d = 0; d < nDofs; d++) {
+      if (!constrainedDofs.has(d)) freeDofs.push(d);
+    }
+
+    const nf = freeDofs.length;
+    const Kff = Array.from({ length: nf }, () => new Float64Array(nf));
+    const Ff = new Float64Array(nf);
+
+    for (let i = 0; i < nf; i++) {
+      const r = freeDofs[i];
+      let rhs = F[r];
+      for (const [cDof, cVal] of constrainedDofs.entries()) {
+        if (Math.abs(cVal) > 1e-15) {
+          rhs -= K[r][cDof] * cVal;
+        }
+      }
+      Ff[i] = rhs;
+      for (let j = 0; j < nf; j++) {
+        Kff[i][j] = K[r][freeDofs[j]];
+      }
+    }
+
+    const sol = solveLinearSystem(Kff, Ff);
+    if (sol.singular) {
+      return {
+        valid: false,
+        error: 'The 2D structure is kinematically unstable (mechanism)! Check supports and hinges — make sure all members are connected and properly restrained against translation and rotation.'
+      };
+    }
+
+    const U = new Float64Array(nDofs);
+    for (const [cDof, cVal] of constrainedDofs.entries()) U[cDof] = cVal;
+    for (let i = 0; i < nf; i++) U[freeDofs[i]] = sol.x[i];
+
+    // 7. Recover Support Reactions: R = K * U - F
+    const R = new Float64Array(nDofs);
+    for (let r = 0; r < nDofs; r++) {
+      let sum = 0;
+      for (let c = 0; c < nDofs; c++) sum += K[r][c] * U[c];
+      R[r] = sum - F[r];
+    }
+
+    const clean0 = v => (Math.abs(v) < 1e-7 ? 0 : v);
+    const reactions = supportRecords.map(sr => {
+      const ni = sr.nodeIndex;
+      const Rx = (sr.type === 'fixed' || sr.type === 'pinned' || sr.type === 'roller_v') ? clean0(R[uxDof[ni]]) : 0;
+      const Ry = (sr.type === 'fixed' || sr.type === 'pinned' || sr.type === 'roller' || sr.type === 'roller_h') ? clean0(R[uyDof[ni]]) : 0;
+      const Mz = (sr.type === 'fixed' && usedSharedTheta.has(ni)) ? clean0(R[thDof[ni]]) : 0;
+      return {
+        ...sr,
+        Rx, Ry, Mz,
+        ux: clean0(U[uxDof[ni]] * unit.disp_fromBase),
+        uy: clean0(U[uyDof[ni]] * unit.disp_fromBase),
+        theta: clean0(U[thDof[ni]] * unit.rot_fromBase)
+      };
+    });
+
+    // 8. Post-process Exact Internal Forces N(s), V(s), M(s) and Smooth Deflected Shape for Every Member
+    let globalMaxN = 0, globalMaxV = 0, globalMaxM = 0, globalMaxDisp = 0;
+    const memberResults = [];
+
+    for (const mInfo of memberInfoList) {
+      const subElements = mInfo.elemIndices.map(idx => elements[idx]);
+      const samples = [];
+      let mMaxN = 0, mMaxV = 0, mMaxM = 0, mMinM = 0, mMaxPosM = 0;
+
+      for (const el of subElements) {
+        const uGlobal = el.dofs.map(d => U[d]);
+        const uLocal = matVec(el.T, uGlobal);
+        const fLocal = matVec(el.kLocal, uLocal).map((val, i) => val - el.fEqLocal[i]);
+
+        // Internal force sign conventions (standard structural engineering):
+        //   Axial N(xi): Positive = Tension => N(0+) = -fLocal[0]
+        //   Shear V(xi): Positive = Upward on left face => V(0+) = +fLocal[1]
+        //   Moment M(xi): Positive = Sagging (bottom fiber tension) => M(0+) = -fLocal[2]
+        const N0 = -fLocal[0];
+        const V0 = fLocal[1];
+        const M0 = -fLocal[2];
+
+        const { h, c, s, poly, secBase, dTm, dTdiff, fabDeltaL } = el;
+        const { a0, a1, c0, c1 } = poly;
+
+        // Exact analytical integration along sub-element xi in [0, h]
+        // dN/dxi = -q_x(xi) => N(xi) = N0 - (a0*xi + 0.5*a1*xi^2)
+        // dV/dxi = +q_y(xi) => V(xi) = V0 + c0*xi + 0.5*c1*xi^2
+        // dM/dxi = +V(xi)   => M(xi) = M0 + V0*xi + 0.5*c0*xi^2 + (c1/6)*xi^3
+        // Deflection: Hermite interpolation + particular thermal/distributed curve (exact at all nodes, smooth inside)
+        const u1 = uLocal[0], v1 = uLocal[1], th1 = uLocal[2];
+        const u2 = uLocal[3], v2 = uLocal[4], th2 = uLocal[5];
+        const kappaT = Math.abs(dTdiff) > 1e-12 ? (-secBase.alpha * dTdiff) / secBase.h : 0;
+
+        const nSubSamples = 8;
+        for (let k = 0; k <= nSubSamples; k++) {
+          const t = k / nSubSamples;
+          const xi = t * h;
+
+          const N = clean0(N0 - a0 * xi - 0.5 * a1 * xi * xi);
+          const V = clean0(V0 + c0 * xi + 0.5 * c1 * xi * xi);
+          const M = clean0(M0 + V0 * xi + 0.5 * c0 * xi * xi + (c1 / 6) * xi * xi * xi);
+
+          // Exact local displacement via integration of (N/EA + eps_T) and (M/EI + kappa_T)
+          const uLoc = u1 + (u2 - u1) * t;
+          // Exact v_local(xi) from v1, th1, M(xi)/EI + kappaT
+          const vLoc =
+            v1 +
+            th1 * xi +
+            (0.5 * M0 * xi * xi +
+              (V0 / 6) * Math.pow(xi, 3) +
+              (c0 / 24) * Math.pow(xi, 4) +
+              (c1 / 120) * Math.pow(xi, 5)) /
+              secBase.EI +
+            0.5 * kappaT * xi * xi;
+
+          // Global displacement vector (base units)
+          const dxDisp = c * uLoc - s * vLoc;
+          const dyDisp = s * uLoc + c * vLoc;
+          const dispMag = Math.hypot(dxDisp, dyDisp);
+
+          if (Math.abs(N) > globalMaxN) globalMaxN = Math.abs(N);
+          if (Math.abs(V) > globalMaxV) globalMaxV = Math.abs(V);
+          if (Math.abs(M) > globalMaxM) globalMaxM = Math.abs(M);
+          if (dispMag > globalMaxDisp) globalMaxDisp = dispMag;
+
+          if (Math.abs(N) > mMaxN) mMaxN = Math.abs(N);
+          if (Math.abs(V) > mMaxV) mMaxV = Math.abs(V);
+          if (Math.abs(M) > mMaxM) mMaxM = Math.abs(M);
+          if (M > mMaxPosM) mMaxPosM = M;
+          if (M < mMinM) mMinM = M;
+
+          samples.push({
+            s: el.s1 + xi,
+            x: el.x1 + c * xi,
+            y: el.y1 + s * xi,
+            N, V, M,
+            dx: dxDisp, // base length units (m or ft)
+            dy: dyDisp,
+            dx_disp: clean0(dxDisp * unit.disp_fromBase),
+            dy_disp: clean0(dyDisp * unit.disp_fromBase),
+            elemIndex: el.index
+          });
+        }
+      }
+
+      const firstS = samples[0];
+      const lastS = samples[samples.length - 1];
+      memberResults.push({
+        ...mInfo,
+        samples,
+        endForces: {
+          N_start: firstS.N,
+          V_start: firstS.V,
+          M_start: firstS.M,
+          N_end: lastS.N,
+          V_end: lastS.V,
+          M_end: lastS.M
+        },
+        maxN: mMaxN,
+        maxV: mMaxV,
+        maxM: mMaxM,
+        maxPosM: mMaxPosM,
+        minNegM: mMinM
+      });
+    }
+
+    // 9. Primary Joint Displacements
+    const jointResults = primaryJoints.map(pj => ({
+      label: pj.label,
+      x: pj.x,
+      y: pj.y,
+      ux: clean0(U[uxDof[pj.index]] * unit.disp_fromBase),
+      uy: clean0(U[uyDof[pj.index]] * unit.disp_fromBase),
+      theta: clean0(U[thDof[pj.index]] * unit.rot_fromBase)
+    }));
+
+    return {
+      valid: true,
+      unit,
+      elementCount: elements.length,
+      nodeCount: nodes.length,
+      primaryJoints,
+      jointResults,
+      reactions,
+      memberResults,
+      extrema: {
+        maxN: globalMaxN,
+        maxV: globalMaxV,
+        maxM: globalMaxM,
+        maxDispBase: globalMaxDisp,
+        maxDisp: clean0(globalMaxDisp * unit.disp_fromBase)
+      }
+    };
+  }
+
+  global.FrameSolver2D = {
+    UNITS,
+    extractJoints,
+    estimateElementCount,
+    solveStructure,
+    roundClean
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/**
+ * 2D Structural Analysis Tool — Interactive 2D Cartesian SVG Canvas & Diagram Renderer
+ * Plots 2D members, joints, supports, hinges, loads, external effects, and exact
+ * perpendicular NFD, SFD, BMD, BMD Reverse, Reactions, and Deformation diagrams.
+ */
+(function (global) {
+  'use strict';
+
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function el(tag, attrs, parent) {
+    const node = document.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null) node.setAttribute(k, String(v));
+      }
+    }
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+
+  function fmt(v, d) {
+    if (!Number.isFinite(v) || Math.abs(v) < 1e-6) return '0';
+    const abs = Math.abs(v);
+    const dec = d !== undefined ? d : (abs >= 100 ? 1 : abs >= 10 ? 2 : 2);
+    return Number(v.toFixed(dec)).toString();
+  }
+
+  class Canvas2D {
+    constructor(containerEl, onHoverCallback) {
+      this.container = containerEl;
+      this.onHover = onHoverCallback;
+      this.gridSize = 10;
+      this.zoom = 1;
+      this.panX = 0;
+      this.panY = 0;
+      this.isPanning = false;
+      this.didDrag = false;
+      this.downMouse = { x: 0, y: 0 };
+      this.lastMouse = { x: 0, y: 0 };
+      this.pinnedPoint = null; // { memberId, s }
+      this.lastModel = null;
+      this.lastResult = null;
+      this.lastDisplay = null;
+      this.viewW = 760;
+      this.viewH = 640;
+      this.pad = 54;
+
+      this._bindPanZoom();
+    }
+
+    clearPin() {
+      this.pinnedPoint = null;
+      const old = this.container.querySelector('.pin-popup');
+      if (old) old.remove();
+    }
+
+    _bindPanZoom() {
+      this.container.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 0.89;
+        this.zoom = Math.max(0.45, Math.min(6, this.zoom * factor));
+        if (this.lastModel) this.render(this.lastModel, this.lastResult, this.lastDisplay);
+      }, { passive: false });
+
+      this.container.addEventListener('mousedown', e => {
+        if (e.target.closest('.pin-popup')) return;
+        if (e.button === 0 || e.button === 1) {
+          this.isPanning = true;
+          this.didDrag = false;
+          this.downMouse = { x: e.clientX, y: e.clientY };
+          this.lastMouse = { x: e.clientX, y: e.clientY };
+          this.container.classList.add('panning');
+        }
+      });
+
+      window.addEventListener('mousemove', e => {
+        if (this.isPanning) {
+          const dx = e.clientX - this.lastMouse.x;
+          const dy = e.clientY - this.lastMouse.y;
+          if (Math.hypot(e.clientX - this.downMouse.x, e.clientY - this.downMouse.y) > 4) {
+            this.didDrag = true;
+          }
+          if (this.didDrag) {
+            this.panX += dx;
+            this.panY += dy;
+            this.lastMouse = { x: e.clientX, y: e.clientY };
+            if (this.lastModel) this.render(this.lastModel, this.lastResult, this.lastDisplay);
+          }
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (this.isPanning) {
+          this.isPanning = false;
+          this.container.classList.remove('panning');
+        }
+      });
+    }
+
+    resetView() {
+      this.zoom = 1;
+      this.panX = 0;
+      this.panY = 0;
+      if (this.lastModel) this.render(this.lastModel, this.lastResult, this.lastDisplay);
+    }
+
+    setGridSize(gs) {
+      this.gridSize = Number(gs) || 10;
+      this.resetView();
+    }
+
+    // World (x, y) -> SVG screen coordinates
+    _makeMapper() {
+      const rect = this.container.getBoundingClientRect();
+      const W = Math.max(480, rect.width || 720);
+      const H = Math.max(420, rect.height || 600);
+      this.viewW = W;
+      this.viewH = H;
+
+      const minCoord = -1;
+      const maxCoord = this.gridSize + 1;
+      const span = maxCoord - minCoord;
+      const avail = Math.min(W - 2 * this.pad, H - 2 * this.pad);
+      const baseScale = avail / span;
+      const scale = baseScale * this.zoom;
+
+      const cxWorld = (minCoord + maxCoord) / 2;
+      const cyWorld = (minCoord + maxCoord) / 2;
+      const cxScreen = W / 2 + this.panX;
+      const cyScreen = H / 2 + this.panY;
+
+      const toPx = (wx, wy) => ({
+        x: cxScreen + (wx - cxWorld) * scale,
+        y: cyScreen - (wy - cyWorld) * scale
+      });
+
+      const toWorld = (px, py) => ({
+        x: cxWorld + (px - cxScreen) / scale,
+        y: cyWorld - (py - cyScreen) / scale
+      });
+
+      return { W, H, scale, toPx, toWorld, minCoord, maxCoord };
+    }
+
+    render(model, result, displayOpts) {
+      this.lastModel = model;
+      this.lastResult = result;
+      this.lastDisplay = displayOpts;
+
+      const disp = displayOpts || {
+        members: true,
+        supports: true,
+        loads: true,
+        effects: true,
+        reactions: false,
+        normal: false,
+        shear: false,
+        moment: false,
+        momentRev: false,
+        deformation: false,
+        memberFilter: null
+      };
+
+      const { W, H, scale, toPx, toWorld, minCoord, maxCoord } = this._makeMapper();
+      this.container.innerHTML = '';
+
+      const svg = el('svg', {
+        width: W,
+        height: H,
+        viewBox: `0 0 ${W} ${H}`,
+        class: 'sat-svg'
+      }, this.container);
+
+      const defs = el('defs', {}, svg);
+      this._addMarkers(defs);
+
+      // 1. Cartesian Grid & Coordinate Axes
+      this._drawGrid(svg, W, H, scale, toPx, minCoord, maxCoord);
+
+      const unit = window.FrameSolver2D.UNITS[model.unitSystem === 'US' ? 'US' : 'SI'];
+      const joints = window.FrameSolver2D.extractJoints(model.members || []);
+      const filterSet = disp.memberFilter;
+      const showMember = mId => !filterSet || filterSet.has(mId);
+
+      const diagAmpPx = Math.min(72, Math.max(36, scale * (this.gridSize * 0.14)));
+
+      // 2. Solution Diagram Overlays (under members or semi-transparent so structure stays crisp)
+      if (result && result.valid) {
+
+        if (disp.normal) {
+          this._drawInternalDiagram(svg, result, 'N', diagAmpPx, toPx, showMember, {
+            stroke: '#22d3ee',
+            fill: 'rgba(34, 211, 238, 0.22)',
+            negFill: 'rgba(244, 63, 94, 0.22)',
+            negStroke: '#fb7185',
+            unitStr: unit.force,
+            invert: false
+          });
+        }
+        if (disp.shear) {
+          this._drawInternalDiagram(svg, result, 'V', diagAmpPx, toPx, showMember, {
+            stroke: '#38bdf8',
+            fill: 'rgba(56, 189, 248, 0.24)',
+            negFill: 'rgba(244, 63, 94, 0.22)',
+            negStroke: '#fb7185',
+            unitStr: unit.force,
+            invert: false
+          });
+        }
+        if (disp.moment) {
+          this._drawInternalDiagram(svg, result, 'M', diagAmpPx, toPx, showMember, {
+            stroke: '#f97316',
+            fill: 'rgba(249, 115, 22, 0.24)',
+            negFill: 'rgba(249, 115, 22, 0.24)',
+            negStroke: '#f97316',
+            unitStr: unit.moment,
+            invert: false
+          });
+        }
+        if (disp.momentRev) {
+          this._drawInternalDiagram(svg, result, 'M', diagAmpPx, toPx, showMember, {
+            stroke: '#f59e0b',
+            fill: 'rgba(245, 158, 11, 0.24)',
+            negFill: 'rgba(245, 158, 11, 0.24)',
+            negStroke: '#f59e0b',
+            unitStr: unit.moment,
+            invert: true
+          });
+        }
+        if (disp.deformation) {
+          this._drawDeformation(svg, result, toPx, scale, showMember);
+        }
+      }
+
+      // 3. Draw Members & Joint Nodes
+      if (disp.members) {
+        const memG = el('g', { class: 'layer-members' }, svg);
+        (model.members || []).forEach((m, idx) => {
+          if (!showMember(m.id)) return;
+          const p1 = toPx(m.x1, m.y1);
+          const p2 = toPx(m.x2, m.y2);
+
+          // Dashed reference if deformation shown
+          el('line', {
+            x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+            stroke: 'var(--canvas-member)',
+            'stroke-width': disp.deformation ? 2 : 3.2,
+            'stroke-dasharray': disp.deformation ? '5,4' : null,
+            'stroke-linecap': 'round'
+          }, memG);
+
+          // Member ID pill near midpoint
+          const mx = (p1.x + p2.x) / 2;
+          const my = (p1.y + p2.y) / 2;
+          const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+          const nx = -Math.sin(ang) * 14;
+          const ny = Math.cos(ang) * 14;
+          const lbl = el('text', {
+            x: mx + nx, y: my + ny + 4,
+            'text-anchor': 'middle',
+            class: 'canvas-member-tag'
+          }, memG);
+          lbl.textContent = m.label || `M${idx + 1}`;
+        });
+
+        // Joints (orange circles + letter label)
+        joints.forEach(j => {
+          const p = toPx(j.x, j.y);
+          el('circle', {
+            cx: p.x, cy: p.y, r: 4.8,
+            fill: '#f97316',
+            stroke: 'var(--canvas-bg)',
+            'stroke-width': 1.5
+          }, memG);
+          const t = el('text', {
+            x: p.x + 8, y: p.y - 8,
+            class: 'canvas-joint-tag'
+          }, memG);
+          t.textContent = j.label;
+        });
+      }
+
+      // 4. Hinges (Moment Releases)
+      if (disp.members) {
+        const hingeG = el('g', { class: 'layer-hinges' }, svg);
+        (model.hinges || []).forEach(h => {
+          if (h.scope === 'member_end' && h.memberId) {
+            const m = (model.members || []).find(mm => mm.id === h.memberId);
+            if (!m || !showMember(m.id)) return;
+            const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+            const ux = (m.x2 - m.x1) / L;
+            const uy = (m.y2 - m.y1) / L;
+            const offset = Math.min(0.25, L * 0.12);
+            const drawHingePt = (wx, wy) => {
+              const p = toPx(wx, wy);
+              el('circle', {
+                cx: p.x, cy: p.y, r: 5.5,
+                fill: 'var(--canvas-bg)', stroke: '#facc15', 'stroke-width': 2.2
+              }, hingeG);
+            };
+            if (h.end === 'start' || h.end === 'both') drawHingePt(m.x1 + ux * offset, m.y1 + uy * offset);
+            if (h.end === 'end' || h.end === 'both') drawHingePt(m.x2 - ux * offset, m.y2 - uy * offset);
+          } else if (h.scope === 'member_interior' && h.memberId) {
+            const m = (model.members || []).find(mm => mm.id === h.memberId);
+            if (!m || !showMember(m.id)) return;
+            const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+            const a = Math.max(0, Math.min(L, Number(h.distance) || 0));
+            const p = toPx(m.x1 + ((m.x2 - m.x1) / L) * a, m.y1 + ((m.y2 - m.y1) / L) * a);
+            el('circle', {
+              cx: p.x, cy: p.y, r: 6.5,
+              fill: 'var(--canvas-bg)', stroke: '#facc15', 'stroke-width': 2.4
+            }, hingeG);
+          } else {
+            const p = toPx(h.x, h.y);
+            el('circle', {
+              cx: p.x, cy: p.y, r: 6.5,
+              fill: 'var(--canvas-bg)', stroke: '#facc15', 'stroke-width': 2.4
+            }, hingeG);
+          }
+        });
+      }
+
+      // 5. Supports (Green icons)
+      if (disp.supports) {
+        this._drawSupports(svg, model.supports || [], toPx);
+      }
+
+      // 6. Applied Loads (Blue arrows)
+      if (disp.loads) {
+        this._drawLoads(svg, model, toPx, scale, unit, showMember);
+      }
+
+      // 7. External Effects (Temperature, Fabrication Error, Support Settlement)
+      if (disp.effects) {
+        this._drawExternalEffects(svg, model, toPx, unit, showMember);
+      }
+
+      // 8. Reaction Forces (Red arrows & moment arcs)
+      if (disp.reactions && result && result.valid) {
+        this._drawReactions(svg, result.reactions, toPx, unit);
+      }
+
+      // 9. Pinned Inspection Marker & Callout Card (if user clicked a point)
+      if (result && result.valid && this.pinnedPoint) {
+        this._drawPinnedInspection(svg, result, toPx, diagAmpPx, disp, unit, W, H, showMember);
+      }
+
+      // 10. Interactive Hover & Click-to-Inspect Layer
+      this._bindHoverAndClick(svg, W, H, model, result, toPx, toWorld, diagAmpPx, disp, showMember);
+    }
+
+    _addMarkers(defs) {
+      const makeArrow = (id, color, size) => {
+        const m = el('marker', {
+          id, viewBox: '0 0 10 10', refX: 8.5, refY: 5,
+          markerWidth: size, markerHeight: size, orient: 'auto-start-reverse'
+        }, defs);
+        el('path', { d: 'M 0 1.2 L 9.5 5 L 0 8.8 z', fill: color }, m);
+      };
+      makeArrow('arr-load', '#38bdf8', 7);
+      makeArrow('arr-dist', '#38bdf8', 5.5);
+      makeArrow('arr-react', '#ef4444', 7);
+      makeArrow('arr-sett', '#facc15', 6.5);
+    }
+
+    _drawGrid(svg, W, H, scale, toPx, minCoord, maxCoord) {
+      const g = el('g', { class: 'layer-grid' }, svg);
+      const step = this.gridSize <= 15 ? 1 : this.gridSize <= 30 ? 2 : 5;
+
+      const topLeft = toPx(minCoord, maxCoord);
+      const botRight = toPx(maxCoord, minCoord);
+
+      // Subtle frame border around coordinate grid
+      el('rect', {
+        x: topLeft.x, y: topLeft.y,
+        width: botRight.x - topLeft.x,
+        height: botRight.y - topLeft.y,
+        fill: 'var(--canvas-grid-bg)',
+        stroke: 'var(--canvas-axis)',
+        'stroke-width': 1
+      }, g);
+
+      for (let v = minCoord; v <= maxCoord + 1e-6; v += step) {
+        const pV = toPx(v, 0);
+        const isOrigin = Math.abs(v) < 1e-6;
+        // Vertical grid line
+        el('line', {
+          x1: pV.x, y1: topLeft.y, x2: pV.x, y2: botRight.y,
+          stroke: isOrigin ? 'var(--canvas-origin)' : 'var(--canvas-grid-line)',
+          'stroke-width': isOrigin ? 1.4 : 0.8
+        }, g);
+        // X axis label at bottom
+        const tx = el('text', {
+          x: pV.x, y: botRight.y + 16,
+          'text-anchor': 'middle',
+          class: 'canvas-axis-num'
+        }, g);
+        tx.textContent = String(Math.round(v * 10) / 10);
+
+        const pH = toPx(0, v);
+        // Horizontal grid line
+        el('line', {
+          x1: topLeft.x, y1: pH.y, x2: botRight.x, y2: pH.y,
+          stroke: isOrigin ? 'var(--canvas-origin)' : 'var(--canvas-grid-line)',
+          'stroke-width': isOrigin ? 1.4 : 0.8
+        }, g);
+        // Y axis label at left
+        const ty = el('text', {
+          x: topLeft.x - 10, y: pH.y + 4,
+          'text-anchor': 'end',
+          class: 'canvas-axis-num'
+        }, g);
+        ty.textContent = String(Math.round(v * 10) / 10);
+      }
+    }
+
+    _drawSupports(svg, supports, toPx) {
+      const g = el('g', { class: 'layer-supports' }, svg);
+      for (const s of supports) {
+        const p = toPx(s.x, s.y);
+        if (s.type === 'fixed') {
+          el('rect', {
+            x: p.x - 9, y: p.y - 9, width: 18, height: 18, rx: 2,
+            fill: 'rgba(34, 197, 94, 0.22)',
+            stroke: '#22c55e',
+            'stroke-width': 2.4
+          }, g);
+          el('circle', { cx: p.x, cy: p.y, r: 3, fill: '#22c55e' }, g);
+        } else if (s.type === 'pinned') {
+          el('polygon', {
+            points: `${p.x},${p.y + 2} ${p.x - 11},${p.y + 19} ${p.x + 11},${p.y + 19}`,
+            fill: 'rgba(34, 197, 94, 0.25)',
+            stroke: '#22c55e',
+            'stroke-width': 2.2,
+            'stroke-linejoin': 'round'
+          }, g);
+          el('line', {
+            x1: p.x - 14, y1: p.y + 20, x2: p.x + 14, y2: p.y + 20,
+            stroke: '#22c55e', 'stroke-width': 2
+          }, g);
+        } else if (s.type === 'roller' || s.type === 'roller_h') {
+          el('polygon', {
+            points: `${p.x},${p.y + 2} ${p.x - 10},${p.y + 15} ${p.x + 10},${p.y + 15}`,
+            fill: 'rgba(34, 197, 94, 0.25)',
+            stroke: '#22c55e',
+            'stroke-width': 2.1,
+            'stroke-linejoin': 'round'
+          }, g);
+          el('circle', { cx: p.x - 5, cy: p.y + 19, r: 3, fill: 'none', stroke: '#22c55e', 'stroke-width': 1.8 }, g);
+          el('circle', { cx: p.x + 5, cy: p.y + 19, r: 3, fill: 'none', stroke: '#22c55e', 'stroke-width': 1.8 }, g);
+          el('line', { x1: p.x - 13, y1: p.y + 23, x2: p.x + 13, y2: p.y + 23, stroke: '#22c55e', 'stroke-width': 1.8 }, g);
+        } else if (s.type === 'roller_v') {
+          el('polygon', {
+            points: `${p.x - 2},${p.y} ${p.x - 15},${p.y - 10} ${p.x - 15},${p.y + 10}`,
+            fill: 'rgba(34, 197, 94, 0.25)',
+            stroke: '#22c55e',
+            'stroke-width': 2.1,
+            'stroke-linejoin': 'round'
+          }, g);
+          el('circle', { cx: p.x - 19, cy: p.y - 5, r: 3, fill: 'none', stroke: '#22c55e', 'stroke-width': 1.8 }, g);
+          el('circle', { cx: p.x - 19, cy: p.y + 5, r: 3, fill: 'none', stroke: '#22c55e', 'stroke-width': 1.8 }, g);
+          el('line', { x1: p.x - 23, y1: p.y - 13, x2: p.x - 23, y2: p.y + 13, stroke: '#22c55e', 'stroke-width': 1.8 }, g);
+        }
+      }
+    }
+
+    _drawLoads(svg, model, toPx, scale, unit, showMember) {
+      const g = el('g', { class: 'layer-loads' }, svg);
+
+      // Joint Loads
+      for (const jl of model.jointLoads || []) {
+        const p = toPx(jl.x, jl.y);
+        const fx = Number(jl.fx) || 0;
+        const fy = Number(jl.fy) || 0;
+        const mz = Number(jl.mz) || 0;
+
+        if (Math.abs(fx) > 1e-6) {
+          const sign = fx > 0 ? 1 : -1;
+          el('line', {
+            x1: p.x - sign * 48, y1: p.y, x2: p.x - sign * 7, y2: p.y,
+            stroke: '#38bdf8', 'stroke-width': 2.4, 'marker-end': 'url(#arr-load)'
+          }, g);
+          const t = el('text', {
+            x: p.x - sign * 30, y: p.y - 8, 'text-anchor': 'middle', class: 'canvas-load-lbl'
+          }, g);
+          t.textContent = `${fmt(Math.abs(fx))} ${unit.force}`;
+        }
+        if (Math.abs(fy) > 1e-6) {
+          // fy > 0 = upward (screen -y), fy < 0 = downward (screen +y)
+          const dirScreenY = fy > 0 ? -1 : 1;
+          el('line', {
+            x1: p.x, y1: p.y - dirScreenY * 50, x2: p.x, y2: p.y - dirScreenY * 7,
+            stroke: '#38bdf8', 'stroke-width': 2.4, 'marker-end': 'url(#arr-load)'
+          }, g);
+          const t = el('text', {
+            x: p.x + 8, y: p.y - dirScreenY * 42, 'text-anchor': 'start', class: 'canvas-load-lbl'
+          }, g);
+          t.textContent = `${fmt(Math.abs(fy))} ${unit.force}`;
+        }
+        if (Math.abs(mz) > 1e-6) {
+          const isCCW = mz > 0;
+          const r = 18;
+          const sA = isCCW ? 40 : 140;
+          const eA = isCCW ? -140 : 320;
+          const toR = a => (a * Math.PI) / 180;
+          const sx = p.x + r * Math.cos(toR(sA));
+          const sy = p.y - r * Math.sin(toR(sA));
+          const ex = p.x + r * Math.cos(toR(eA));
+          const ey = p.y - r * Math.sin(toR(eA));
+          el('path', {
+            d: `M ${sx} ${sy} A ${r} ${r} 0 1 ${isCCW ? 0 : 1} ${ex} ${ey}`,
+            fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.2, 'marker-end': 'url(#arr-load)'
+          }, g);
+          const t = el('text', {
+            x: p.x, y: p.y - r - 7, 'text-anchor': 'middle', class: 'canvas-load-lbl'
+          }, g);
+          t.textContent = `${fmt(Math.abs(mz))} ${unit.moment} ${isCCW ? '↺' : '↻'}`;
+        }
+      }
+
+      // Member Point Loads
+      for (const pl of model.pointLoads || []) {
+        if (!showMember(pl.memberId)) continue;
+        const m = (model.members || []).find(mm => mm.id === pl.memberId);
+        if (!m) continue;
+        const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+        const c = (m.x2 - m.x1) / L;
+        const s = (m.y2 - m.y1) / L;
+        const a = Math.max(0, Math.min(L, Number(pl.distance) || 0));
+        const p = toPx(m.x1 + c * a, m.y1 + s * a);
+
+        const mag = Number(pl.magnitude) || 0;
+        if (Math.abs(mag) > 1e-6) {
+          let fx = 0, fy = 0;
+          const dir = pl.direction || 'global_y';
+          if (dir === 'global_y') fy = -mag;
+          else if (dir === 'global_y_up') fy = mag;
+          else if (dir === 'global_x') fx = mag;
+          else if (dir === 'local_y') { fx = mag * s; fy = -mag * c; }
+          else if (dir === 'angled') {
+            const rad = ((Number(pl.angle) || -90) * Math.PI) / 180;
+            fx = mag * Math.cos(rad);
+            fy = mag * Math.sin(rad);
+          }
+          const fLen = Math.hypot(fx, fy) || 1;
+          const ux = fx / fLen;
+          const uy = -fy / fLen; // SVG y is downward
+          const xTip = p.x - ux * 5;
+          const yTip = p.y - uy * 5;
+          const xTail = xTip - ux * 46;
+          const yTail = yTip - uy * 46;
+
+          el('line', {
+            x1: xTail, y1: yTail, x2: xTip, y2: yTip,
+            stroke: '#38bdf8', 'stroke-width': 2.4, 'marker-end': 'url(#arr-load)'
+          }, g);
+          const t = el('text', {
+            x: xTail, y: yTail - 6, 'text-anchor': 'middle', class: 'canvas-load-lbl'
+          }, g);
+          t.textContent = `${fmt(Math.abs(mag))} ${unit.force}`;
+        }
+
+        const mz = Number(pl.moment) || 0;
+        if (Math.abs(mz) > 1e-6) {
+          const isCCW = mz > 0;
+          const r = 16;
+          const sA = isCCW ? 40 : 140;
+          const eA = isCCW ? -140 : 320;
+          const toR = a => (a * Math.PI) / 180;
+          el('path', {
+            d: `M ${p.x + r * Math.cos(toR(sA))} ${p.y - r * Math.sin(toR(sA))} A ${r} ${r} 0 1 ${isCCW ? 0 : 1} ${p.x + r * Math.cos(toR(eA))} ${p.y - r * Math.sin(toR(eA))}`,
+            fill: 'none', stroke: '#a78bfa', 'stroke-width': 2.2, 'marker-end': 'url(#arr-load)'
+          }, g);
+        }
+      }
+
+      // Linearly Distributed Loads
+      let maxW = 0;
+      for (const dl of model.distLoads || []) {
+        maxW = Math.max(maxW, Math.abs(Number(dl.w1) || 0), Math.abs(Number(dl.w2) || 0));
+      }
+      if (maxW < 1e-6) maxW = 1;
+      const maxH = 44;
+
+      for (const dl of model.distLoads || []) {
+        if (!showMember(dl.memberId)) continue;
+        const m = (model.members || []).find(mm => mm.id === dl.memberId);
+        if (!m) continue;
+        const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1) || 1;
+        const c = (m.x2 - m.x1) / L;
+        const s = (m.y2 - m.y1) / L;
+        const a = Math.max(0, Math.min(L, Math.min(Number(dl.start) || 0, Number(dl.end) || L)));
+        const b = Math.max(0, Math.min(L, Math.max(Number(dl.start) || 0, Number(dl.end) || L)));
+        if (b - a < 1e-5) continue;
+
+        const w1 = Number(dl.w1) || 0;
+        const w2 = Number(dl.w2) || 0;
+        const dir = dl.direction || 'global_y';
+
+        // Screen-space unit vector pointing FROM member OUTWARD toward arrow tails
+        let tx = 0, ty = -1;
+        if (dir === 'global_y' || dir === 'projected_y') { tx = 0; ty = -1; }
+        else if (dir === 'global_y_up') { tx = 0; ty = 1; }
+        else if (dir === 'global_x') { tx = -1; ty = 0; }
+        else if (dir === 'local_y') { tx = -s; ty = -c; }
+        else if (dir === 'local_y_up') { tx = s; ty = c; }
+
+        const pA = toPx(m.x1 + c * a, m.y1 + s * a);
+        const pB = toPx(m.x1 + c * b, m.y1 + s * b);
+        const h1 = (Math.abs(w1) / maxW) * maxH;
+        const h2 = (Math.abs(w2) / maxW) * maxH;
+        const sgn1 = w1 < 0 ? -1 : 1;
+        const sgn2 = w2 < 0 ? -1 : 1;
+
+        const topA = { x: pA.x + tx * h1 * sgn1, y: pA.y + ty * h1 * sgn1 };
+        const topB = { x: pB.x + tx * h2 * sgn2, y: pB.y + ty * h2 * sgn2 };
+
+        el('polygon', {
+          points: `${pA.x},${pA.y} ${topA.x},${topA.y} ${topB.x},${topB.y} ${pB.x},${pB.y}`,
+          fill: 'rgba(56, 189, 248, 0.14)',
+          stroke: 'none'
+        }, g);
+        el('line', {
+          x1: topA.x, y1: topA.y, x2: topB.x, y2: topB.y,
+          stroke: '#38bdf8', 'stroke-width': 2
+        }, g);
+
+        const segPx = Math.hypot(pB.x - pA.x, pB.y - pA.y);
+        const nArr = Math.max(3, Math.min(12, Math.round(segPx / 26)));
+        for (let i = 0; i <= nArr; i++) {
+          const t = i / nArr;
+          const bx = pA.x + (pB.x - pA.x) * t;
+          const by = pA.y + (pB.y - pA.y) * t;
+          const ox = topA.x + (topB.x - topA.x) * t;
+          const oy = topA.y + (topB.y - topA.y) * t;
+          if (Math.hypot(ox - bx, oy - by) < 5) continue;
+          el('line', {
+            x1: ox, y1: oy, x2: bx, y2: by,
+            stroke: '#38bdf8', 'stroke-width': 1.5, 'marker-end': 'url(#arr-dist)'
+          }, g);
+        }
+
+        // Labels
+        const l1 = el('text', { x: topA.x, y: topA.y - 6, 'text-anchor': 'middle', class: 'canvas-load-lbl' }, g);
+        l1.textContent = Math.abs(w1 - w2) < 1e-4 ? '' : `${fmt(w1)}`;
+        const lMid = el('text', {
+          x: Math.abs(w1 - w2) < 1e-4 ? (topA.x + topB.x) / 2 : topB.x,
+          y: Math.abs(w1 - w2) < 1e-4 ? (topA.y + topB.y) / 2 - 7 : topB.y - 6,
+          'text-anchor': 'middle', class: 'canvas-load-lbl'
+        }, g);
+        lMid.textContent = `${fmt(w2)} ${unit.distLoad}`;
+      }
+    }
+
+    _drawExternalEffects(svg, model, toPx, unit, showMember) {
+      const g = el('g', { class: 'layer-effects' }, svg);
+
+      for (const tl of model.tempLoads || []) {
+        if (!showMember(tl.memberId)) continue;
+        const m = (model.members || []).find(mm => mm.id === tl.memberId);
+        if (!m) continue;
+        const p = toPx((m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2);
+        const t = el('text', {
+          x: p.x, y: p.y - 16, 'text-anchor': 'middle', class: 'canvas-effect-lbl'
+        }, g);
+        t.textContent = `ΔT: ${fmt(tl.tTop, 0)}/${fmt(tl.tBot, 0)}${unit.temp}`;
+      }
+
+      for (const fe of model.fabErrors || []) {
+        if (!showMember(fe.memberId)) continue;
+        const m = (model.members || []).find(mm => mm.id === fe.memberId);
+        if (!m) continue;
+        const p = toPx((m.x1 + m.x2) / 2, (m.y1 + m.y2) / 2);
+        const t = el('text', {
+          x: p.x, y: p.y + 24, 'text-anchor': 'middle', class: 'canvas-effect-lbl'
+        }, g);
+        t.textContent = `ΔL: ${fe.deltaL >= 0 ? '+' : ''}${fmt(fe.deltaL, 1)} ${unit.disp}`;
+      }
+
+      for (const st of model.settlements || []) {
+        const p = toPx(st.x, st.y);
+        const dy = Number(st.dy) || 0;
+        const dx = Number(st.dx) || 0;
+        if (Math.abs(dy) > 1e-6) {
+          const dir = dy < 0 ? 1 : -1;
+          el('line', {
+            x1: p.x + 14, y1: p.y, x2: p.x + 14, y2: p.y + dir * 28,
+            stroke: '#facc15', 'stroke-width': 2, 'stroke-dasharray': '3,2', 'marker-end': 'url(#arr-sett)'
+          }, g);
+          const t = el('text', { x: p.x + 20, y: p.y + dir * 18, class: 'canvas-effect-lbl' }, g);
+          t.textContent = `Δy=${fmt(dy, 1)}${unit.disp}`;
+        }
+        if (Math.abs(dx) > 1e-6) {
+          const dir = dx > 0 ? 1 : -1;
+          el('line', {
+            x1: p.x, y1: p.y - 14, x2: p.x + dir * 28, y2: p.y - 14,
+            stroke: '#facc15', 'stroke-width': 2, 'stroke-dasharray': '3,2', 'marker-end': 'url(#arr-sett)'
+          }, g);
+        }
+      }
+    }
+
+    _drawReactions(svg, reactions, toPx, unit) {
+      const g = el('g', { class: 'layer-reactions' }, svg);
+      for (const r of reactions) {
+        const p = toPx(r.x, r.y);
+
+        if (Math.abs(r.Ry) > 1e-4) {
+          const isUp = r.Ry > 0;
+          const y1 = isUp ? p.y + 46 : p.y + 10;
+          const y2 = isUp ? p.y + 10 : p.y + 46;
+          el('line', {
+            x1: p.x, y1, x2: p.x, y2,
+            stroke: '#ef4444', 'stroke-width': 2.5, 'marker-end': 'url(#arr-react)'
+          }, g);
+          const t = el('text', {
+            x: p.x, y: p.y + 59, 'text-anchor': 'middle', class: 'canvas-react-lbl'
+          }, g);
+          t.textContent = `Ry=${fmt(r.Ry)} ${unit.force}`;
+        }
+
+        if (Math.abs(r.Rx) > 1e-4) {
+          const isRight = r.Rx > 0;
+          const x1 = isRight ? p.x + 12 : p.x + 50;
+          const x2 = isRight ? p.x + 50 : p.x + 12;
+          el('line', {
+            x1, y1: p.y, x2, y2: p.y,
+            stroke: '#ef4444', 'stroke-width': 2.5, 'marker-end': 'url(#arr-react)'
+          }, g);
+          const t = el('text', {
+            x: p.x + 32, y: p.y - 9, 'text-anchor': 'middle', class: 'canvas-react-lbl'
+          }, g);
+          t.textContent = `Rx=${fmt(r.Rx)}`;
+        }
+
+        if (Math.abs(r.Mz) > 1e-4) {
+          const isCCW = r.Mz > 0;
+          const rad = 18;
+          const sA = isCCW ? 120 : 60;
+          const eA = isCCW ? 300 : -120;
+          const toR = a => (a * Math.PI) / 180;
+          const sx = p.x + rad * Math.cos(toR(sA));
+          const sy = p.y - rad * Math.sin(toR(sA));
+          const ex = p.x + rad * Math.cos(toR(eA));
+          const ey = p.y - rad * Math.sin(toR(eA));
+          el('path', {
+            d: `M ${sx} ${sy} A ${rad} ${rad} 0 0 ${isCCW ? 0 : 1} ${ex} ${ey}`,
+            fill: 'none', stroke: '#ef4444', 'stroke-width': 2.3, 'marker-end': 'url(#arr-react)'
+          }, g);
+          const t = el('text', {
+            x: p.x - 24, y: p.y - 16, 'text-anchor': 'end', class: 'canvas-react-lbl'
+          }, g);
+          t.textContent = `M=${fmt(Math.abs(r.Mz))}${isCCW ? '↺' : '↻'}`;
+        }
+      }
+    }
+
+    /**
+     * Plot perpendicular N, V, or M diagram along every active 2D member (matching video style!).
+     */
+    _drawInternalDiagram(svg, result, key, maxAmpPx, toPx, showMember, style) {
+      const maxVal = key === 'N' ? result.extrema.maxN : key === 'V' ? result.extrema.maxV : result.extrema.maxM;
+      if (maxVal < 1e-6) return;
+
+      const g = el('g', { class: `layer-diag-${key}` }, svg);
+      const pxPerUnit = maxAmpPx / maxVal;
+
+      for (const mr of result.memberResults) {
+        if (!showMember(mr.id)) continue;
+        // Screen-space local normal pointing in +local_y' direction:
+        // World +local_y' is (-s, c). In SVG (y down), screen normal is (-s, -c).
+        const nx = -mr.s * (style.invert ? -1 : 1);
+        const ny = -mr.c * (style.invert ? -1 : 1);
+
+        const pts = mr.samples;
+        const basePts = pts.map(p => toPx(p.x, p.y));
+        const offPts = pts.map((p, i) => {
+          const d = p[key] * pxPerUnit;
+          return { x: basePts[i].x + nx * d, y: basePts[i].y + ny * d, val: p[key] };
+        });
+
+        // Draw filled polygon
+        const polyCoords = [
+          ...basePts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`),
+          ...offPts.slice().reverse().map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+        ].join(' ');
+        el('polygon', { points: polyCoords, fill: style.fill, stroke: 'none' }, g);
+
+        // Perpendicular hatch ribs (iconic structural engineering diagram look like video!)
+        const ribStep = Math.max(1, Math.floor(pts.length / 10));
+        for (let i = 0; i < pts.length; i += ribStep) {
+          el('line', {
+            x1: basePts[i].x, y1: basePts[i].y,
+            x2: offPts[i].x, y2: offPts[i].y,
+            stroke: style.stroke, 'stroke-width': 1, opacity: 0.65
+          }, g);
+        }
+
+        // Outer curve stroke + closing ends
+        const curveD = offPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+        el('path', { d: curveD, fill: 'none', stroke: style.stroke, 'stroke-width': 2.2 }, g);
+        el('line', {
+          x1: basePts[0].x, y1: basePts[0].y, x2: offPts[0].x, y2: offPts[0].y,
+          stroke: style.stroke, 'stroke-width': 2
+        }, g);
+        const last = pts.length - 1;
+        el('line', {
+          x1: basePts[last].x, y1: basePts[last].y, x2: offPts[last].x, y2: offPts[last].y,
+          stroke: style.stroke, 'stroke-width': 2
+        }, g);
+
+        // Label key values (start, end, and peak magnitude along member)
+        let peakIdx = 0;
+        for (let i = 1; i < pts.length; i++) {
+          if (Math.abs(pts[i][key]) > Math.abs(pts[peakIdx][key])) peakIdx = i;
+        }
+        const labelIndices = new Set([0, last, peakIdx]);
+        const placed = [];
+        for (const idx of labelIndices) {
+          const val = pts[idx][key];
+          if (Math.abs(val) < 1e-4) continue;
+          const pt = offPts[idx];
+          if (placed.some(pp => Math.hypot(pp.x - pt.x, pp.y - pt.y) < 34)) continue;
+          placed.push(pt);
+
+          const signOff = val >= 0 ? 11 : -11;
+          el('circle', { cx: pt.x, cy: pt.y, r: 3, fill: style.stroke }, g);
+          const txt = el('text', {
+            x: pt.x + nx * signOff,
+            y: pt.y + ny * signOff + 3,
+            'text-anchor': 'middle',
+            class: 'canvas-diag-lbl',
+            fill: style.stroke
+          }, g);
+          txt.textContent = fmt(val);
+        }
+      }
+    }
+
+    _drawDeformation(svg, result, toPx, scale, showMember) {
+      const maxDispBase = result.extrema.maxDispBase;
+      if (maxDispBase < 1e-12) return;
+
+      const g = el('g', { class: 'layer-deform' }, svg);
+      // Scale max displacement to ~42px on screen so deflected curve is clearly readable
+      const targetPx = Math.min(54, Math.max(26, scale * (this.gridSize * 0.08)));
+      const magFactor = (targetPx / scale) / maxDispBase;
+
+      for (const mr of result.memberResults) {
+        if (!showMember(mr.id)) continue;
+        const dPath = mr.samples.map((p, i) => {
+          const sp = toPx(p.x + p.dx * magFactor, p.y + p.dy * magFactor);
+          return `${i === 0 ? 'M' : 'L'}${sp.x.toFixed(1)} ${sp.y.toFixed(1)}`;
+        }).join(' ');
+        el('path', {
+          d: dPath,
+          fill: 'none',
+          stroke: '#22d3ee',
+          'stroke-width': 2.8,
+          'stroke-linecap': 'round'
+        }, g);
+      }
+    }
+
+    /**
+     * Exact interpolated values at local distance sTarget along member result mr,
+     * preserving discontinuity jumps (V-/V+, M-/M+) at supports & point loads.
+     */
+    _interpolateAt(mr, sTarget) {
+      const pts = mr.samples;
+      if (!pts || pts.length === 0) return null;
+      const s = Math.max(0, Math.min(mr.L, sTarget));
+
+      // Check if s is very close to a jump boundary between two sub-elements
+      const tolJump = Math.max(1e-4, mr.L * 0.008);
+      let leftAtJump = null;
+      let rightAtJump = null;
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (pts[i].elemIndex !== pts[i + 1].elemIndex && Math.abs(pts[i].s - s) < tolJump) {
+          leftAtJump = pts[i];
+          rightAtJump = pts[i + 1];
+          break;
+        }
+      }
+      if (leftAtJump && rightAtJump) {
+        return {
+          s: leftAtJump.s,
+          x: leftAtJump.x,
+          y: leftAtJump.y,
+          N: rightAtJump.N,
+          V: rightAtJump.V,
+          M: rightAtJump.M,
+          V_left: leftAtJump.V,
+          V_right: rightAtJump.V,
+          M_left: leftAtJump.M,
+          M_right: rightAtJump.M,
+          hasJumpV: Math.abs(leftAtJump.V - rightAtJump.V) > 1e-3,
+          hasJumpM: Math.abs(leftAtJump.M - rightAtJump.M) > 1e-3,
+          dx_disp: rightAtJump.dx_disp,
+          dy_disp: rightAtJump.dy_disp
+        };
+      }
+
+      // Standard smooth linear interpolation within the matching sub-element
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        if (a.elemIndex !== b.elemIndex) continue;
+        if (s >= a.s - 1e-7 && s <= b.s + 1e-7) {
+          const span = b.s - a.s;
+          const t = span > 1e-9 ? Math.max(0, Math.min(1, (s - a.s) / span)) : 0;
+          const lerp = (u, v) => u + (v - u) * t;
+          const V = lerp(a.V, b.V);
+          const M = lerp(a.M, b.M);
+          return {
+            s,
+            x: lerp(a.x, b.x),
+            y: lerp(a.y, b.y),
+            N: lerp(a.N, b.N),
+            V,
+            M,
+            V_left: V, V_right: V,
+            M_left: M, M_right: M,
+            hasJumpV: false,
+            hasJumpM: false,
+            dx_disp: lerp(a.dx_disp, b.dx_disp),
+            dy_disp: lerp(a.dy_disp, b.dy_disp)
+          };
+        }
+      }
+
+      const last = pts[pts.length - 1];
+      return {
+        ...last,
+        V_left: last.V, V_right: last.V,
+        M_left: last.M, M_right: last.M,
+        hasJumpV: false, hasJumpM: false
+      };
+    }
+
+    /**
+     * Find closest member & exact local position s for a mouse/click position (px, py),
+     * supporting clicks directly on members OR anywhere on shaded Shear/Moment/Normal diagrams!
+     */
+    _findHitOnMembers(px, py, result, toPx, diagAmpPx, disp, showMember) {
+      if (!result || !result.valid) return null;
+      let best = null;
+      let bestScore = Infinity;
+
+      const activeDiagKeys = [];
+      if (disp.shear && result.extrema.maxV > 1e-6) activeDiagKeys.push({ key: 'V', max: result.extrema.maxV, inv: false });
+      if (disp.moment && result.extrema.maxM > 1e-6) activeDiagKeys.push({ key: 'M', max: result.extrema.maxM, inv: false });
+      if (disp.momentRev && result.extrema.maxM > 1e-6) activeDiagKeys.push({ key: 'M', max: result.extrema.maxM, inv: true });
+      if (disp.normal && result.extrema.maxN > 1e-6) activeDiagKeys.push({ key: 'N', max: result.extrema.maxN, inv: false });
+
+      for (const mr of result.memberResults) {
+        if (!showMember(mr.id)) continue;
+        const p1 = toPx(mr.x1, mr.y1);
+        const p2 = toPx(mr.x2, mr.y2);
+        const vx = p2.x - p1.x;
+        const vy = p2.y - p1.y;
+        const segLen = Math.hypot(vx, vy);
+        if (segLen < 1e-4) continue;
+
+        // Project click onto member segment
+        const rawT = ((px - p1.x) * vx + (py - p1.y) * vy) / (segLen * segLen);
+        const endPadT = 14 / segLen;
+        if (rawT < -endPadT || rawT > 1 + endPadT) continue;
+        const t = Math.max(0, Math.min(1, rawT));
+        const projX = p1.x + vx * t;
+        const projY = p1.y + vy * t;
+
+        // Signed perpendicular offset in screen local +y' direction (-mr.s, -mr.c)
+        const nx = -mr.s;
+        const ny = -mr.c;
+        const signedPerp = (px - projX) * nx + (py - projY) * ny;
+        const dLine = Math.hypot(px - projX, py - projY);
+
+        const s = t * mr.L;
+        const sample = this._interpolateAt(mr, s);
+        if (!sample) continue;
+
+        let score = dLine;
+        let hitThreshold = 22;
+
+        // Also check if click is on or inside any active Shear/Moment/Normal diagram!
+        for (const dk of activeDiagKeys) {
+          const val = sample[dk.key];
+          const diagOff = (val / dk.max) * diagAmpPx * (dk.inv ? -1 : 1);
+          const curveX = projX + nx * diagOff;
+          const curveY = projY + ny * diagOff;
+          const dCurve = Math.hypot(px - curveX, py - curveY);
+          if (dCurve < score) score = dCurve;
+
+          // Inside shaded region between member line (0) and diagram curve (diagOff)?
+          const lo = Math.min(0, diagOff) - 10;
+          const hi = Math.max(0, diagOff) + 10;
+          if (signedPerp >= lo && signedPerp <= hi) {
+            score = Math.min(score, Math.min(dCurve, dLine) * 0.45);
+            hitThreshold = Math.max(hitThreshold, Math.abs(diagOff) + 16);
+          }
+        }
+
+        if (score < hitThreshold && score < bestScore) {
+          bestScore = score;
+          best = {
+            type: 'sample',
+            memberId: mr.id,
+            memberLabel: mr.label,
+            member: mr,
+            s,
+            sample,
+            screen: { x: projX, y: projY }
+          };
+        }
+      }
+
+      return best;
+    }
+
+    _drawPinnedInspection(svg, result, toPx, diagAmpPx, disp, unit, W, H, showMember) {
+      const mr = result.memberResults.find(m => m.id === this.pinnedPoint.memberId);
+      if (!mr || !showMember(mr.id)) return;
+
+      const info = this._interpolateAt(mr, this.pinnedPoint.s);
+      if (!info) return;
+
+      const basePt = toPx(info.x, info.y);
+      const nx = -mr.s;
+      const ny = -mr.c;
+      const g = el('g', { class: 'layer-pin', style: 'pointer-events:none' }, svg);
+
+      // Draw perpendicular indicator lines & glowing dots to active diagrams (SFD, BMD, NFD)
+      const drawDiagMarker = (val, maxVal, color, invert) => {
+        if (maxVal < 1e-6) return;
+        const d = (val / maxVal) * diagAmpPx * (invert ? -1 : 1);
+        const cx = basePt.x + nx * d;
+        const cy = basePt.y + ny * d;
+        el('line', {
+          x1: basePt.x, y1: basePt.y, x2: cx, y2: cy,
+          stroke: color, 'stroke-width': 2, 'stroke-dasharray': '3,2'
+        }, g);
+        el('circle', {
+          cx, cy, r: 5.5,
+          fill: color, stroke: '#ffffff', 'stroke-width': 2
+        }, g);
+      };
+
+      if (disp.normal) drawDiagMarker(info.N, result.extrema.maxN, '#22d3ee', false);
+      if (disp.shear) drawDiagMarker(info.V, result.extrema.maxV, '#38bdf8', false);
+      if (disp.moment) drawDiagMarker(info.M, result.extrema.maxM, '#f97316', false);
+      if (disp.momentRev) drawDiagMarker(info.M, result.extrema.maxM, '#f59e0b', true);
+
+      // Glowing pin ring on member point (X, Y)
+      el('circle', {
+        cx: basePt.x, cy: basePt.y, r: 7,
+        fill: '#facc15', stroke: '#0f172a', 'stroke-width': 2.2
+      }, g);
+
+      // Build floating HTML callout card positioned smartly inside container
+      const popup = document.createElement('div');
+      popup.className = 'pin-popup';
+
+      const fmtV = info.hasJumpV
+        ? `${fmt(info.V_left, 2)} → ${fmt(info.V_right, 2)} ${unit.force}`
+        : `${fmt(info.V, 2)} ${unit.force}`;
+      const fmtM = info.hasJumpM
+        ? `${fmt(info.M_left, 2)} → ${fmt(info.M_right, 2)} ${unit.moment}`
+        : `${fmt(info.M, 2)} ${unit.moment}`;
+
+      popup.innerHTML = `
+        <div class="pin-popup-hdr">
+          <span><strong>${mr.label}</strong> · s = ${fmt(info.s, 2)} ${unit.length}</span>
+          <button type="button" class="pin-close" title="Close">✕</button>
+        </div>
+        <div class="pin-popup-grid">
+          <div class="pin-row"><span>Coord X</span><strong>${fmt(info.x, 2)} ${unit.length}</strong></div>
+          <div class="pin-row"><span>Coord Y</span><strong>${fmt(info.y, 2)} ${unit.length}</strong></div>
+          <div class="pin-row"><span style="color:#38bdf8">Shear (V)</span><strong style="color:#38bdf8">${fmtV}</strong></div>
+          <div class="pin-row"><span style="color:#f97316">Moment (M)</span><strong style="color:#f97316">${fmtM}</strong></div>
+          <div class="pin-row"><span style="color:#22d3ee">Normal (N)</span><strong style="color:#22d3ee">${fmt(info.N, 2)} ${unit.force}</strong></div>
+          <div class="pin-row"><span>Defl (Δx, Δy)</span><strong>${fmt(info.dx_disp, 2)}, ${fmt(info.dy_disp, 2)} ${unit.disp}</strong></div>
+        </div>
+      `;
+
+      // Smart positioning so popup never clips outside viewport
+      const popW = 238;
+      const popH = 152;
+      let left = basePt.x + 16;
+      let top = basePt.y - popH - 14;
+      if (left + popW > W - 10) left = Math.max(10, basePt.x - popW - 16);
+      if (top < 10) top = Math.min(H - popH - 10, basePt.y + 18);
+
+      popup.style.left = `${Math.round(left)}px`;
+      popup.style.top = `${Math.round(top)}px`;
+
+      popup.querySelector('.pin-close').addEventListener('click', e => {
+        e.stopPropagation();
+        this.pinnedPoint = null;
+        if (this.lastModel) this.render(this.lastModel, this.lastResult, this.lastDisplay);
+      });
+
+      this.container.appendChild(popup);
+    }
+
+    _bindHoverAndClick(svg, W, H, model, result, toPx, toWorld, diagAmpPx, disp, showMember) {
+      const hoverDot = el('circle', {
+        cx: 0, cy: 0, r: 5.5,
+        fill: '#22d3ee', stroke: '#0f172a', 'stroke-width': 2,
+        style: 'display:none;pointer-events:none'
+      }, svg);
+
+      svg.addEventListener('mousemove', e => {
+        if (this.isPanning) return;
+        const rect = svg.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const world = toWorld(px, py);
+
+        const best = this._findHitOnMembers(px, py, result, toPx, diagAmpPx, disp, showMember);
+        if (best) {
+          hoverDot.style.display = '';
+          hoverDot.setAttribute('cx', best.screen.x.toFixed(1));
+          hoverDot.setAttribute('cy', best.screen.y.toFixed(1));
+          svg.style.cursor = 'crosshair';
+          if (this.onHover) this.onHover(best, world);
+        } else {
+          hoverDot.style.display = 'none';
+          svg.style.cursor = '';
+          if (this.onHover) this.onHover(null, world);
+        }
+      });
+
+      svg.addEventListener('click', e => {
+        if (this.didDrag) return;
+        const rect = svg.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+
+        const hit = this._findHitOnMembers(px, py, result, toPx, diagAmpPx, disp, showMember);
+        if (hit) {
+          this.pinnedPoint = { memberId: hit.memberId, s: hit.s };
+          this.render(this.lastModel, this.lastResult, this.lastDisplay);
+        } else if (this.pinnedPoint) {
+          this.pinnedPoint = null;
+          this.render(this.lastModel, this.lastResult, this.lastDisplay);
+        }
+      });
+
+      svg.addEventListener('mouseleave', () => {
+        hoverDot.style.display = 'none';
+        if (this.onHover) this.onHover(null, null);
+      });
+    }
+  }
+
+  global.Canvas2D = Canvas2D;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/**
+ * 2D Structural Analysis Tool — Application Controller
+ * Full 11-step workflow matching PermaLearn 2D-SAT:
+ *   Cross Section -> Member -> Support -> Hinge -> Joint Load -> Point Load ->
+ *   Linearly Distributed Load -> Temperature Change -> Fabrication Error ->
+ *   Support Settlement -> Solution
+ */
+(function () {
+  'use strict';
+
+  const { UNITS, extractJoints, estimateElementCount, solveStructure, roundClean } = window.FrameSolver2D;
+  const Canvas2D = window.Canvas2D;
+
+  const $ = id => document.getElementById(id);
+  let uidCounter = 1;
+  const uid = p => `${p}${uidCounter++}`;
+
+  // Built-in Demo Structures (including the exact inclined frame from the tutorial video!)
+  const DEMOS = [
+    {
+      id: 'video_frame',
+      name: '2D Inclined Frame (Tutorial Demo)',
+      desc: 'Fixed support at A(1,1), inclined leg to B(3,4), horizontal beam to Pinned C(6,4) with trapezoidal load.',
+      gridSize: 10,
+      meshSize: 1,
+      sections: [{ id: 'SEC1', name: 'Steel I-300', E: 200, A: 80, I: 15000, h: 300, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member 1', x1: 1, y1: 1, x2: 3, y2: 4, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member 2', x1: 3, y1: 4, x2: 6, y2: 4, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'fixed', x: 1, y: 1 },
+        { id: 'SP2', type: 'pinned', x: 6, y: 4 }
+      ],
+      hinges: [],
+      jointLoads: [],
+      pointLoads: [],
+      distLoads: [
+        { id: 'DL1', memberId: 'M2', start: 0, end: 3, w1: 10, w2: 18, direction: 'global_y' }
+      ],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'portal_frame',
+      name: '2D Portal Frame (Wind + Gravity UDL)',
+      desc: 'Fixed-base 6m × 4m portal frame with roof UDL (15 kN/m) and lateral wind load (25 kN).',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'W-Section Steel', E: 200, A: 95, I: 22000, h: 350, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member 1', x1: 2, y1: 0, x2: 2, y2: 4, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member 2', x1: 2, y1: 4, x2: 8, y2: 4, sectionId: 'SEC1' },
+        { id: 'M3', label: 'Member 3', x1: 8, y1: 4, x2: 8, y2: 0, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'fixed', x: 2, y: 0 },
+        { id: 'SP2', type: 'fixed', x: 8, y: 0 }
+      ],
+      hinges: [],
+      jointLoads: [{ id: 'JL1', x: 2, y: 4, fx: 25, fy: 0, mz: 0 }],
+      pointLoads: [],
+      distLoads: [{ id: 'DL1', memberId: 'M2', start: 0, end: 6, w1: 15, w2: 15, direction: 'global_y' }],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'simply_beam',
+      name: 'Simply Supported Beam (UDL + Point Load)',
+      desc: 'Classic 10 m beam with Pin(0,5) & Roller(10,5), partial UDL (12 kN/m), and 35 kN point load.',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Steel I-360', E: 200, A: 80.3, I: 17837, h: 360, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member 1', x1: 0, y1: 5, x2: 10, y2: 5, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'pinned', x: 0, y: 5 },
+        { id: 'SP2', type: 'roller', x: 10, y: 5 }
+      ],
+      hinges: [],
+      jointLoads: [],
+      pointLoads: [{ id: 'PL1', memberId: 'M1', distance: 7.5, magnitude: 35, moment: 0, direction: 'global_y' }],
+      distLoads: [{ id: 'DL1', memberId: 'M1', start: 0, end: 6, w1: 12, w2: 12, direction: 'global_y' }],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'arch_3hinge',
+      name: '3-Hinged Gable Arch Frame',
+      desc: 'Pinned bases at (1,0) & (9,0), crown internal hinge at (5,5), and apex point load 40 kN.',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Arch Steel', E: 200, A: 100, I: 20000, h: 350, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member 1', x1: 1, y1: 0, x2: 1, y2: 3, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member 2', x1: 1, y1: 3, x2: 5, y2: 5, sectionId: 'SEC1' },
+        { id: 'M3', label: 'Member 3', x1: 5, y1: 5, x2: 9, y2: 3, sectionId: 'SEC1' },
+        { id: 'M4', label: 'Member 4', x1: 9, y1: 3, x2: 9, y2: 0, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'pinned', x: 1, y: 0 },
+        { id: 'SP2', type: 'pinned', x: 9, y: 0 }
+      ],
+      hinges: [{ id: 'H1', scope: 'joint', x: 5, y: 5 }],
+      jointLoads: [{ id: 'JL1', x: 5, y: 5, fx: 0, fy: -40, mz: 0 }],
+      pointLoads: [],
+      distLoads: [],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'truss_roof',
+      name: '2D Pin-Jointed Truss',
+      desc: 'Classic triangular roof truss with internal hinges at all joints showing pure axial Normal Forces.',
+      gridSize: 10,
+      meshSize: 2,
+      sections: [{ id: 'SEC1', name: 'Truss Bar', E: 200, A: 40, I: 2000, h: 150, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member 1', x1: 1, y1: 2, x2: 5, y2: 2, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member 2', x1: 5, y1: 2, x2: 9, y2: 2, sectionId: 'SEC1' },
+        { id: 'M3', label: 'Member 3', x1: 1, y1: 2, x2: 5, y2: 6, sectionId: 'SEC1' },
+        { id: 'M4', label: 'Member 4', x1: 5, y1: 6, x2: 9, y2: 2, sectionId: 'SEC1' },
+        { id: 'M5', label: 'Member 5', x1: 5, y1: 2, x2: 5, y2: 6, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'pinned', x: 1, y: 2 },
+        { id: 'SP2', type: 'roller', x: 9, y: 2 }
+      ],
+      hinges: [
+        { id: 'H1', scope: 'joint', x: 1, y: 2 },
+        { id: 'H2', scope: 'joint', x: 5, y: 2 },
+        { id: 'H3', scope: 'joint', x: 9, y: 2 },
+        { id: 'H4', scope: 'joint', x: 5, y: 6 }
+      ],
+      jointLoads: [{ id: 'JL1', x: 5, y: 6, fx: 0, fy: -60, mz: 0 }],
+      pointLoads: [],
+      distLoads: [],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'thermal_settlement',
+      name: 'Indeterminate Beam (Settlement + Thermal)',
+      desc: '2-span continuous beam with -15 mm center support settlement and +35°C top-to-bottom thermal gradient.',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Steel I-300', E: 200, A: 80, I: 15000, h: 300, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member 1', x1: 0, y1: 5, x2: 5, y2: 5, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member 2', x1: 5, y1: 5, x2: 10, y2: 5, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'fixed', x: 0, y: 5 },
+        { id: 'SP2', type: 'roller', x: 5, y: 5 },
+        { id: 'SP3', type: 'roller', x: 10, y: 5 }
+      ],
+      hinges: [],
+      jointLoads: [],
+      pointLoads: [],
+      distLoads: [{ id: 'DL1', memberId: 'M1', start: 0, end: 5, w1: 10, w2: 10, direction: 'global_y' }],
+      tempLoads: [{ id: 'T1', memberId: 'M2', tTop: 35, tBot: 0 }],
+      fabErrors: [],
+      settlements: [{ id: 'ST1', x: 5, y: 5, dx: 0, dy: -15, dTheta: 0 }]
+    }
+  ];
+
+  // Application State
+  const state = {
+    activeStep: 'solution',
+    unitSystem: 'SI',
+    gridSize: 10,
+    meshSize: 1,
+    sections: [],
+    members: [],
+    supports: [],
+    hinges: [],
+    jointLoads: [],
+    pointLoads: [],
+    distLoads: [],
+    tempLoads: [],
+    fabErrors: [],
+    settlements: [],
+    display: {
+      members: true,
+      supports: true,
+      loads: true,
+      effects: true,
+      reactions: true,
+      normal: false,
+      shear: false,
+      moment: true,
+      momentRev: false,
+      deformation: false,
+      memberFilter: null // null = all
+    },
+    drawerOpen: false,
+    drawerTab: 'reactions',
+    lastResult: null
+  };
+
+  let canvas = null;
+
+  function defaultSectionFor(unitId) {
+    return unitId === 'US'
+      ? { id: 'SEC1', name: 'W14 Steel', E: 29000, A: 12, I: 400, h: 14, alpha: 6.5e-6 }
+      : { id: 'SEC1', name: 'Steel I-300', E: 200, A: 80, I: 15000, h: 300, alpha: 1.2e-5 };
+  }
+
+  function loadDemo(demoId) {
+    const d = DEMOS.find(x => x.id === demoId);
+    if (!d) return;
+    state.unitSystem = 'SI';
+    state.gridSize = d.gridSize || 10;
+    state.meshSize = d.meshSize || 1;
+    state.sections = d.sections.map(x => ({ ...x }));
+    state.members = d.members.map(x => ({ ...x }));
+    state.supports = d.supports.map(x => ({ ...x }));
+    state.hinges = d.hinges.map(x => ({ ...x }));
+    state.jointLoads = d.jointLoads.map(x => ({ ...x }));
+    state.pointLoads = d.pointLoads.map(x => ({ ...x }));
+    state.distLoads = d.distLoads.map(x => ({ ...x }));
+    state.tempLoads = d.tempLoads.map(x => ({ ...x }));
+    state.fabErrors = d.fabErrors.map(x => ({ ...x }));
+    state.settlements = d.settlements.map(x => ({ ...x }));
+    state.display.memberFilter = null;
+
+    // For Truss demo, auto-show Normal Forces; otherwise Bending Moments + Reactions
+    state.display.reactions = true;
+    state.display.normal = demoId === 'truss_roof';
+    state.display.shear = false;
+    state.display.moment = demoId !== 'truss_roof';
+    state.display.momentRev = false;
+    state.display.deformation = demoId === 'thermal_settlement';
+
+    $('gridSizeSelect').value = String(state.gridSize);
+    $('meshSizeInput').value = String(state.meshSize);
+    $('unitSystemSelect').value = state.unitSystem;
+    canvas.clearPin();
+    canvas.setGridSize(state.gridSize);
+
+    setStep('solution');
+  }
+
+  function clearAll() {
+    state.sections = [defaultSectionFor(state.unitSystem)];
+    state.members = [];
+    state.supports = [];
+    state.hinges = [];
+    state.jointLoads = [];
+    state.pointLoads = [];
+    state.distLoads = [];
+    state.tempLoads = [];
+    state.fabErrors = [];
+    state.settlements = [];
+    state.display.memberFilter = null;
+    state.lastResult = null;
+    canvas.clearPin();
+    setStep('member');
+  }
+
+  function setStep(step) {
+    state.activeStep = step;
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-step') === step);
+    });
+    renderContextPanel();
+    recomputeAndRenderCanvas();
+  }
+
+  function updateSidebarBadges() {
+    $('cnt-section').textContent = state.sections.length;
+    $('cnt-member').textContent = state.members.length;
+    $('cnt-support').textContent = state.supports.length;
+    $('cnt-hinge').textContent = state.hinges.length;
+    $('cnt-jointLoad').textContent = state.jointLoads.length;
+    $('cnt-pointLoad').textContent = state.pointLoads.length;
+    const dlGroups = new Set();
+    let dlCount = 0;
+    for (const l of state.distLoads) {
+      if (l.groupId) {
+        if (!dlGroups.has(l.groupId)) { dlGroups.add(l.groupId); dlCount++; }
+      } else {
+        dlCount++;
+      }
+    }
+    $('cnt-distLoad').textContent = dlCount;
+    $('cnt-temperature').textContent = state.tempLoads.length;
+    $('cnt-fabrication').textContent = state.fabErrors.length;
+    $('cnt-settlement').textContent = state.settlements.length;
+
+    // Lock Unit System if members exist (matching video behavior: "Enable Only After Clear All")
+    const hasModel = state.members.length > 0;
+    $('unitSystemSelect').disabled = hasModel;
+    $('unitLockNote').textContent = hasModel ? 'Enable Only After Clear All' : 'Select SI or US units';
+
+    const u = UNITS[state.unitSystem];
+    $('meshUnitTag').textContent = u.length;
+    $('meshMinUnit').textContent = u.length;
+    // Update grid dropdown unit labels
+    Array.from($('gridSizeSelect').options).forEach(opt => {
+      opt.textContent = `${opt.value} ${u.length} × ${opt.value} ${u.length}`;
+    });
+  }
+
+  function recomputeAndRenderCanvas() {
+    updateSidebarBadges();
+
+    const elemEst = estimateElementCount(state.members, state.meshSize);
+    $('elemCountInput').value = String(elemEst);
+
+    let result = null;
+    const alertEl = $('canvasAlert');
+
+    if (state.members.length > 0 && state.supports.length > 0) {
+      result = solveStructure(state);
+      if (result.valid) {
+        $('elemCountInput').value = String(result.elementCount);
+        alertEl.style.display = 'none';
+      } else if (state.activeStep === 'solution') {
+        alertEl.textContent = `⚠ ${result.error}`;
+        alertEl.style.display = '';
+      } else {
+        alertEl.style.display = 'none';
+      }
+    } else {
+      alertEl.style.display = 'none';
+    }
+
+    state.lastResult = result;
+
+    // When NOT in Solution step, show geometry + supports + loads + effects cleanly
+    const isSol = state.activeStep === 'solution';
+    const drawOpts = isSol
+      ? state.display
+      : {
+          members: true,
+          supports: true,
+          loads: true,
+          effects: true,
+          reactions: false,
+          normal: false,
+          shear: false,
+          moment: false,
+          momentRev: false,
+          deformation: false,
+          memberFilter: null
+        };
+
+    canvas.render(state, result, drawOpts);
+    renderResultsDrawer();
+  }
+
+  function onCanvasHover(hit, world) {
+    const hud = $('hoverHud');
+    const u = UNITS[state.unitSystem];
+    if (!world) {
+      hud.innerHTML = '<span>Hover or <strong>click any point</strong> on a Shear / Moment diagram or member to inspect X, Y, Shear (V), and Moment (M).</span>';
+      return;
+    }
+    if (hit && hit.type === 'sample') {
+      const s = hit.sample;
+      hud.innerHTML = `
+        <span><strong>${hit.memberLabel}</strong> (s=${roundClean(s.s, 2)} ${u.length})</span>
+        <span>(${roundClean(s.x, 2)}, ${roundClean(s.y, 2)})</span>
+        <span style="color:#22d3ee">N=${roundClean(s.N, 2)} ${u.force}</span>
+        <span style="color:#38bdf8">V=${roundClean(s.V, 2)} ${u.force}</span>
+        <span style="color:#f97316">M=${roundClean(s.M, 2)} ${u.moment}</span>
+        <span>Δ=(${roundClean(s.dx_disp, 3)}, ${roundClean(s.dy_disp, 3)}) ${u.disp}</span>
+      `;
+    } else {
+      hud.innerHTML = `<span>Cursor: <strong>X = ${roundClean(world.x, 2)} ${u.length}, Y = ${roundClean(world.y, 2)} ${u.length}</strong> · Scroll to zoom, drag to pan</span>`;
+    }
+  }
+
+  // =========================================================================
+  // RENDER EACH OF THE 11 CONTEXTUAL SIDEBAR PANELS
+  // =========================================================================
+  function renderContextPanel() {
+    const panel = $('contextPanel');
+    const u = UNITS[state.unitSystem];
+    const joints = extractJoints(state.members);
+    const step = state.activeStep;
+
+    if (step === 'section') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Cross Section</h2><p class="panel-sub">Define material &amp; section stiffness (E, A, I, h, α).</p></div>
+        <div class="field-stack">
+          <div class="field"><label>Section Name</label><input type="text" id="secName" placeholder="e.g. Section ${state.sections.length + 1}"></div>
+          <div class="field"><label>Quick Shape Helper</label>
+            <select id="secPresetShape">
+              <option value="custom">Custom E, A, I, h</option>
+              <option value="rect">Compute Rectangular (b × h)</option>
+              <option value="ibeam">Compute I-Beam (bf, h, tf, tw)</option>
+            </select>
+          </div>
+          <div id="secShapeDims"></div>
+          <div class="field-row">
+            <div class="field"><label>E (${u.E})</label><input type="number" id="secE" step="any" placeholder="${u.id === 'SI' ? '200' : '29000'}"></div>
+            <div class="field"><label>Area A (${u.A})</label><input type="number" id="secA" step="any" placeholder="${u.id === 'SI' ? '80' : '12'}"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Inertia I (${u.I})</label><input type="number" id="secI" step="any" placeholder="${u.id === 'SI' ? '15000' : '400'}"></div>
+            <div class="field"><label>Depth h (${u.depth})</label><input type="number" id="secH" step="any" placeholder="${u.id === 'SI' ? '300' : '12'}"></div>
+          </div>
+          <div class="field"><label>Thermal Coeff α (${u.alpha})</label><input type="number" id="secAlpha" step="any" placeholder="${u.id === 'SI' ? '0.000012' : '0.0000065'}"></div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddSec" class="btn btn-blue">Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>ID</th><th>Name</th><th>E</th><th>A</th><th>I</th><th></th></tr></thead>
+            <tbody>
+              ${state.sections.map((s, i) => `
+                <tr>
+                  <td class="num">${i + 1}</td>
+                  <td>${s.name}</td>
+                  <td class="num">${s.E}</td>
+                  <td class="num">${roundClean(s.A, 1)}</td>
+                  <td class="num">${roundClean(s.I, 0)}</td>
+                  <td>${state.sections.length > 1 ? `<button class="icon-act del" data-del-sec="${s.id}">🗑</button>` : ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('secPresetShape').addEventListener('change', e => {
+        const sh = e.target.value;
+        const box = $('secShapeDims');
+        if (sh === 'rect') {
+          box.innerHTML = `<div class="field-row"><div class="field"><label>Width b (${u.depth})</label><input type="number" id="shB" step="any" placeholder="${u.id === 'SI' ? '200' : '8'}"></div><div class="field"><label>Height h (${u.depth})</label><input type="number" id="shH" step="any" placeholder="${u.id === 'SI' ? '400' : '16'}"></div></div>`;
+          const recalc = () => {
+            const sc = u.id === 'SI' ? 0.1 : 1;
+            const b = parseFloat($('shB').value) * sc;
+            const h = parseFloat($('shH').value) * sc;
+            if (!Number.isFinite(b) || !Number.isFinite(h) || b <= 0 || h <= 0) return;
+            $('secA').value = roundClean(b * h, 2);
+            $('secI').value = roundClean((b * h * h * h) / 12, 1);
+            $('secH').value = $('shH').value;
+          };
+          $('shB').addEventListener('input', recalc);
+          $('shH').addEventListener('input', recalc);
+        } else if (sh === 'ibeam') {
+          box.innerHTML = `<div class="field-row"><div class="field"><label>bf (${u.depth})</label><input type="number" id="shBf" step="any" placeholder="${u.id === 'SI' ? '180' : '7'}"></div><div class="field"><label>h (${u.depth})</label><input type="number" id="shH" step="any" placeholder="${u.id === 'SI' ? '360' : '14'}"></div></div>
+            <div class="field-row" style="margin-top:6px"><div class="field"><label>tf (${u.depth})</label><input type="number" id="shTf" step="any" placeholder="${u.id === 'SI' ? '14' : '0.6'}"></div><div class="field"><label>tw (${u.depth})</label><input type="number" id="shTw" step="any" placeholder="${u.id === 'SI' ? '9' : '0.4'}"></div></div>`;
+          const recalc = () => {
+            const sc = u.id === 'SI' ? 0.1 : 1;
+            const bf = parseFloat($('shBf').value) * sc;
+            const h = parseFloat($('shH').value) * sc;
+            const tf = parseFloat($('shTf').value) * sc;
+            const tw = parseFloat($('shTw').value) * sc;
+            if (![bf, h, tf, tw].every(v => Number.isFinite(v) && v > 0)) return;
+            const hw = Math.max(0.1, h - 2 * tf);
+            $('secA').value = roundClean(2 * bf * tf + hw * tw, 2);
+            $('secI').value = roundClean((bf * Math.pow(h, 3) - (bf - tw) * Math.pow(hw, 3)) / 12, 1);
+            $('secH').value = $('shH').value;
+          };
+          ['shBf', 'shH', 'shTf', 'shTw'].forEach(id => $(id).addEventListener('input', recalc));
+        } else {
+          box.innerHTML = '';
+        }
+      });
+
+      $('btnAddSec').addEventListener('click', () => {
+        const E = parseFloat($('secE').value);
+        const A = parseFloat($('secA').value);
+        const I = parseFloat($('secI').value);
+        if (!Number.isFinite(E) || !Number.isFinite(A) || !Number.isFinite(I) || E <= 0 || A <= 0 || I <= 0) return;
+        state.sections.push({
+          id: uid('SEC'),
+          name: $('secName').value.trim() || `Section ${state.sections.length + 1}`,
+          E, A, I,
+          h: Math.max(0.1, parseFloat($('secH').value) || (u.id === 'SI' ? 300 : 12)),
+          alpha: parseFloat($('secAlpha').value) || (u.id === 'SI' ? 1.2e-5 : 6.5e-6)
+        });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-sec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-sec');
+          state.sections = state.sections.filter(s => s.id !== id);
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'member') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Member</h2><p class="panel-sub">Create beams, columns, or inclined frame members.</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Joint Coordinates (X , Y)</label>
+            <select id="memJointPick">
+              <option value="">-- Pick Existing Joint (optional) --</option>
+              ${joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>Begin X Coordinate (${u.length})</label>
+            <input type="number" id="memX1" step="any" placeholder="0">
+          </div>
+          <div class="field">
+            <label>Begin Y Coordinate (${u.length})</label>
+            <input type="number" id="memY1" step="any" placeholder="0">
+          </div>
+          <div class="field">
+            <label>Horizontal Distance from Begin (${u.length}, → +)</label>
+            <input type="number" id="memDx" step="any" placeholder="e.g. 3">
+          </div>
+          <div class="field">
+            <label>Vertical Distance from Begin (${u.length}, ↑ +)</label>
+            <input type="number" id="memDy" step="any" placeholder="0">
+          </div>
+          <div class="field">
+            <label>Cross Section</label>
+            <select id="memSec">
+              ${state.sections.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddMem" class="btn btn-blue">Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>ID</th><th>X1</th><th>Y1</th><th>X2</th><th>Y2</th><th>L</th><th>Remove</th></tr></thead>
+            <tbody>
+              ${state.members.length === 0 ? '<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:12px">No members yet</td></tr>' : ''}
+              ${state.members.map((m, i) => {
+                const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+                return `<tr>
+                  <td class="num">${i + 1}</td>
+                  <td class="num">${roundClean(m.x1, 2)}</td>
+                  <td class="num">${roundClean(m.y1, 2)}</td>
+                  <td class="num">${roundClean(m.x2, 2)}</td>
+                  <td class="num">${roundClean(m.y2, 2)}</td>
+                  <td class="num">${roundClean(L, 2)}</td>
+                  <td><button class="icon-act del" data-del-mem="${m.id}">🗑</button></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('memJointPick').addEventListener('change', e => {
+        if (!e.target.value) return;
+        const [x, y] = e.target.value.split(',').map(Number);
+        $('memX1').value = x;
+        $('memY1').value = y;
+      });
+
+      $('btnAddMem').addEventListener('click', () => {
+        const x1 = parseFloat($('memX1').value) || 0;
+        const y1 = parseFloat($('memY1').value) || 0;
+        const dx = parseFloat($('memDx').value) || 0;
+        const dy = parseFloat($('memDy').value) || 0;
+        if (Math.hypot(dx, dy) < 1e-4) return;
+        const idx = state.members.length + 1;
+        state.members.push({
+          id: uid('M'),
+          label: `Member ${idx}`,
+          x1, y1, x2: x1 + dx, y2: y1 + dy,
+          sectionId: $('memSec').value
+        });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-mem]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-mem');
+          state.members = state.members.filter(m => m.id !== id);
+          state.pointLoads = state.pointLoads.filter(l => l.memberId !== id);
+          state.distLoads = state.distLoads.filter(l => l.memberId !== id);
+          state.tempLoads = state.tempLoads.filter(l => l.memberId !== id);
+          state.fabErrors = state.fabErrors.filter(l => l.memberId !== id);
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'support') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Support</h2><p class="panel-sub">Assign boundary supports at structural joints.</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Joint Coordinates</label>
+            <select id="supJoint">
+              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label>Support Type</label>
+            <select id="supType">
+              <option value="fixed">Fixed (Rx, Ry, Mz)</option>
+              <option value="pinned">Pinned (Rx, Ry)</option>
+              <option value="roller">Roller — Horizontal (Ry)</option>
+              <option value="roller_v">Roller — Vertical (Rx)</option>
+            </select>
+          </div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddSup" class="btn btn-blue" ${joints.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>ID</th><th>X</th><th>Y</th><th>Support Type</th><th>Remove</th></tr></thead>
+            <tbody>
+              ${state.supports.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No supports yet</td></tr>' : ''}
+              ${state.supports.map((s, i) => `
+                <tr>
+                  <td class="num">${i + 1}</td>
+                  <td class="num">${roundClean(s.x, 2)}</td>
+                  <td class="num">${roundClean(s.y, 2)}</td>
+                  <td>${s.type === 'roller_v' ? 'Roller (V)' : s.type.charAt(0).toUpperCase() + s.type.slice(1)}</td>
+                  <td><button class="icon-act del" data-del-sup="${s.id}">🗑</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('btnAddSup')?.addEventListener('click', () => {
+        const val = $('supJoint').value;
+        if (!val) return;
+        const [x, y] = val.split(',').map(Number);
+        const type = $('supType').value;
+        // Replace existing support at same joint if present
+        state.supports = state.supports.filter(s => Math.hypot(s.x - x, s.y - y) > 1e-4);
+        state.supports.push({ id: uid('SP'), type, x, y });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-sup]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-sup');
+          state.supports = state.supports.filter(s => s.id !== id);
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'hinge') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Hinge</h2><p class="panel-sub">Add internal moment release (M = 0) at a joint, member end, or inside a member.</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Hinge Mode</label>
+            <select id="hingeScope">
+              <option value="joint">Joint Hinge (Release all members at joint)</option>
+              <option value="member_interior">Internal Hinge Along Member (at distance a)</option>
+              <option value="member_end">Member End Release (Start / End)</option>
+            </select>
+          </div>
+          <div id="hingeJointBox" class="field">
+            <label>Joint Coordinates</label>
+            <select id="hingeJoint">
+              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+            </select>
+          </div>
+          <div id="hingeIntBox" class="field-row" style="display:none">
+            <div class="field">
+              <label>Member</label>
+              <select id="hingeIntMem">${state.members.map(m => {
+                const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+                return `<option value="${m.id}">${m.label} (L=${roundClean(L, 2)})</option>`;
+              }).join('')}</select>
+            </div>
+            <div class="field">
+              <label>Distance a (${u.length})</label>
+              <input type="number" id="hingeIntDist" min="0" step="any" placeholder="e.g. 3">
+            </div>
+          </div>
+          <div id="hingeMemBox" class="field-row" style="display:none">
+            <div class="field">
+              <label>Member</label>
+              <select id="hingeMem">${state.members.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+            </div>
+            <div class="field">
+              <label>Released End</label>
+              <select id="hingeEnd"><option value="start">Start End</option><option value="end">End Point</option><option value="both">Both Ends</option></select>
+            </div>
+          </div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddHinge" class="btn btn-blue" ${joints.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>ID</th><th>Location</th><th>Remove</th></tr></thead>
+            <tbody>
+              ${state.hinges.length === 0 ? '<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:12px">No hinges added</td></tr>' : ''}
+              ${state.hinges.map((h, i) => {
+                let desc = `Joint (${roundClean(h.x, 2)}, ${roundClean(h.y, 2)})`;
+                if (h.scope === 'member_end') {
+                  desc = `${(state.members.find(m => m.id === h.memberId)?.label || h.memberId)} (${h.end})`;
+                } else if (h.scope === 'member_interior') {
+                  desc = `${(state.members.find(m => m.id === h.memberId)?.label || h.memberId)} @ a=${roundClean(h.distance, 2)}`;
+                }
+                return `<tr><td class="num">${i + 1}</td><td>${desc}</td><td><button class="icon-act del" data-del-h="${h.id}">🗑</button></td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('hingeScope').addEventListener('change', e => {
+        const sc = e.target.value;
+        $('hingeJointBox').style.display = sc === 'joint' ? '' : 'none';
+        $('hingeIntBox').style.display = sc === 'member_interior' ? '' : 'none';
+        $('hingeMemBox').style.display = sc === 'member_end' ? '' : 'none';
+      });
+
+      $('btnAddHinge')?.addEventListener('click', () => {
+        const scope = $('hingeScope').value;
+        if (scope === 'member_end') {
+          const memberId = $('hingeMem').value;
+          if (!memberId) return;
+          state.hinges.push({ id: uid('H'), scope: 'member_end', memberId, end: $('hingeEnd').value });
+        } else if (scope === 'member_interior') {
+          const memberId = $('hingeIntMem').value;
+          if (!memberId) return;
+          state.hinges.push({ id: uid('H'), scope: 'member_interior', memberId, distance: Math.max(0, parseFloat($('hingeIntDist').value) || 0) });
+        } else {
+          const val = $('hingeJoint').value;
+          if (!val) return;
+          const [x, y] = val.split(',').map(Number);
+          state.hinges.push({ id: uid('H'), scope: 'joint', x, y });
+        }
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-h]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-del-h');
+          state.hinges = state.hinges.filter(h => h.id !== id);
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'jointLoad') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Joint Load</h2><p class="panel-sub">Apply global forces Fx, Fy and moment Mz directly at a joint.</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Joint Coordinates</label>
+            <select id="jlJoint">
+              ${joints.length === 0 ? '<option value="">Add a Member first</option>' : joints.map(j => `<option value="${j.x},${j.y}">${j.label} (${roundClean(j.x, 2)} , ${roundClean(j.y, 2)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Horizontal Force Fx (${u.force}, → +)</label><input type="number" id="jlFx" step="any" placeholder="0"></div>
+          <div class="field"><label>Vertical Force Fy (${u.force}, ↑ + / ↓ −)</label><input type="number" id="jlFy" step="any" placeholder="e.g. -25"></div>
+          <div class="field"><label>Moment Mz (${u.moment}, ↺ CCW +)</label><input type="number" id="jlMz" step="any" placeholder="0"></div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddJL" class="btn btn-blue" ${joints.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Joint</th><th>Fx</th><th>Fy</th><th>Mz</th><th></th></tr></thead>
+            <tbody>
+              ${state.jointLoads.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No joint loads</td></tr>' : ''}
+              ${state.jointLoads.map(l => `
+                <tr>
+                  <td class="num">(${roundClean(l.x, 1)},${roundClean(l.y, 1)})</td>
+                  <td class="num">${roundClean(l.fx, 1)}</td>
+                  <td class="num">${roundClean(l.fy, 1)}</td>
+                  <td class="num">${roundClean(l.mz, 1)}</td>
+                  <td><button class="icon-act del" data-del-jl="${l.id}">🗑</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('btnAddJL')?.addEventListener('click', () => {
+        const val = $('jlJoint').value;
+        if (!val) return;
+        const [x, y] = val.split(',').map(Number);
+        const fx = parseFloat($('jlFx').value) || 0;
+        const fy = parseFloat($('jlFy').value) || 0;
+        const mz = parseFloat($('jlMz').value) || 0;
+        if (Math.abs(fx) < 1e-9 && Math.abs(fy) < 1e-9 && Math.abs(mz) < 1e-9) return;
+        state.jointLoads.push({ id: uid('JL'), x, y, fx, fy, mz });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-jl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.jointLoads = state.jointLoads.filter(l => l.id !== btn.getAttribute('data-del-jl'));
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'pointLoad') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Point Load</h2><p class="panel-sub">Apply a concentrated force or moment along a member.</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Member</label>
+            <select id="plMem">
+              ${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => {
+                const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+                return `<option value="${m.id}">${m.label} (L=${roundClean(L, 2)} ${u.length})</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Distance from Member Start (${u.length})</label><input type="number" id="plDist" min="0" step="any" placeholder="e.g. 1.5"></div>
+          <div class="field"><label>Load Direction</label>
+            <select id="plDir">
+              <option value="global_y">Global Vertical Downward (↓)</option>
+              <option value="global_y_up">Global Vertical Upward (↑)</option>
+              <option value="global_x">Global Horizontal (→ + / ← −)</option>
+              <option value="local_y">Perpendicular to Member</option>
+              <option value="angled">Custom Angle α (deg from +X)</option>
+            </select>
+          </div>
+          <div class="field" id="plAngRow" style="display:none"><label>Angle α (deg, -90° = ↓)</label><input type="number" id="plAngle" step="any" placeholder="-60"></div>
+          <div class="field-row">
+            <div class="field"><label>Force P (${u.force})</label><input type="number" id="plMag" step="any" placeholder="e.g. 5"></div>
+            <div class="field"><label>Moment M (${u.moment})</label><input type="number" id="plMom" step="any" placeholder="0"></div>
+          </div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddPL" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Mem</th><th>a</th><th>P</th><th>M</th><th></th></tr></thead>
+            <tbody>
+              ${state.pointLoads.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No point loads</td></tr>' : ''}
+              ${state.pointLoads.map(l => {
+                const ml = state.members.find(m => m.id === l.memberId)?.label || l.memberId;
+                return `<tr>
+                  <td>${ml.replace('Member ', 'M')}</td>
+                  <td class="num">${roundClean(l.distance, 2)}</td>
+                  <td class="num">${roundClean(l.magnitude, 1)}</td>
+                  <td class="num">${roundClean(l.moment || 0, 1)}</td>
+                  <td><button class="icon-act del" data-del-pl="${l.id}">🗑</button></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('plDir').addEventListener('change', e => {
+        $('plAngRow').style.display = e.target.value === 'angled' ? '' : 'none';
+      });
+
+      $('btnAddPL')?.addEventListener('click', () => {
+        const memberId = $('plMem').value;
+        if (!memberId) return;
+        const mag = parseFloat($('plMag').value) || 0;
+        const mom = parseFloat($('plMom').value) || 0;
+        if (Math.abs(mag) < 1e-9 && Math.abs(mom) < 1e-9) return;
+        state.pointLoads.push({
+          id: uid('PL'),
+          memberId,
+          distance: Math.max(0, parseFloat($('plDist').value) || 0),
+          magnitude: mag,
+          moment: mom,
+          direction: $('plDir').value,
+          angle: parseFloat($('plAngle')?.value) || -90
+        });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-pl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.pointLoads = state.pointLoads.filter(l => l.id !== btn.getAttribute('data-del-pl'));
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'distLoad') {
+      // Group linked multi-member loads cleanly for display in the table
+      const groupedRows = [];
+      const seenGroups = new Set();
+      for (const l of state.distLoads) {
+        if (l.groupId) {
+          if (seenGroups.has(l.groupId)) continue;
+          seenGroups.add(l.groupId);
+          groupedRows.push({
+            delKey: `grp:${l.groupId}`,
+            memText: l.groupLabel || 'Combined',
+            rangeText: `[${roundClean(l.groupStart, 1)},${roundClean(l.groupEnd, 1)}]`,
+            wText: `${roundClean(l.groupW1, 1)}→${roundClean(l.groupW2, 1)}`
+          });
+        } else {
+          const ml = state.members.find(m => m.id === l.memberId)?.label || l.memberId;
+          groupedRows.push({
+            delKey: `id:${l.id}`,
+            memText: ml.replace('Member ', 'M'),
+            rangeText: `[${roundClean(l.start, 1)},${roundClean(l.end, 1)}]`,
+            wText: `${roundClean(l.w1, 1)}→${roundClean(l.w2, 1)}`
+          });
+        }
+      }
+
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Linearly Distributed Load</h2><p class="panel-sub">Select one or combine multiple members into one continuous load span.</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Select Member(s) to Combine</label>
+            ${state.members.length === 0
+              ? '<div class="helper-note">Add a Member first</div>'
+              : `<div class="member-picker-box" id="dlMemberChecks">
+                  ${state.members.map((m, idx) => {
+                    const L = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+                    return `<label class="check-item" style="font-size:0.78rem">
+                      <input type="checkbox" class="dl-mem-chk" value="${m.id}" ${idx === 0 ? 'checked' : ''}>
+                      ${m.label} <span style="color:var(--text-muted);font-family:var(--font-mono)">(L=${roundClean(L, 2)} ${u.length})</span>
+                    </label>`;
+                  }).join('')}
+                </div>
+                <div class="combined-len-badge" id="dlCombinedLen"></div>`
+            }
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Start Dist a (${u.length})</label><input type="number" id="dlStart" min="0" step="any" placeholder="0 (full start)"></div>
+            <div class="field"><label>End Dist b (${u.length})</label><input type="number" id="dlEnd" min="0" step="any" placeholder="Full length"></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Start w1 (${u.distLoad})</label><input type="number" id="dlW1" step="any" placeholder="e.g. 3"></div>
+            <div class="field"><label>End w2 (${u.distLoad})</label><input type="number" id="dlW2" step="any" placeholder="Same as w1"></div>
+          </div>
+          <div class="field"><label>Direction</label>
+            <select id="dlDir">
+              <option value="global_y">Global Vertical Downward (↓)</option>
+              <option value="projected_y">Projected Vertical Gravity (↓)</option>
+              <option value="local_y">Perpendicular to Member</option>
+              <option value="global_x">Global Horizontal (→ + / ← −)</option>
+              <option value="global_y_up">Global Vertical Upward (↑)</option>
+            </select>
+          </div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddDL" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Mem</th><th>[a,b]</th><th>w1→w2</th><th></th></tr></thead>
+            <tbody>
+              ${groupedRows.length === 0 ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:12px">No distributed loads</td></tr>' : ''}
+              ${groupedRows.map(r => `
+                <tr>
+                  <td>${r.memText}</td>
+                  <td class="num">${r.rangeText}</td>
+                  <td class="num">${r.wText}</td>
+                  <td><button class="icon-act del" data-del-dl="${r.delKey}">🗑</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      const getSelectedMembers = () => {
+        const ids = Array.from(panel.querySelectorAll('.dl-mem-chk'))
+          .filter(c => c.checked)
+          .map(c => c.value);
+        return ids.map(id => state.members.find(m => m.id === id)).filter(Boolean);
+      };
+
+      const updateCombinedInfo = () => {
+        const sel = getSelectedMembers();
+        const badge = $('dlCombinedLen');
+        if (!badge) return;
+        const totalL = sel.reduce((acc, m) => acc + Math.hypot(m.x2 - m.x1, m.y2 - m.y1), 0);
+        badge.textContent = sel.length > 0
+          ? `Combined Span: ${roundClean(totalL, 2)} ${u.length} (${sel.length} member${sel.length > 1 ? 's' : ''})`
+          : 'Select at least 1 member';
+        if ($('dlEnd')) $('dlEnd').placeholder = totalL > 0 ? `${roundClean(totalL, 2)} (full)` : 'Full length';
+      };
+
+      panel.querySelectorAll('.dl-mem-chk').forEach(chk => chk.addEventListener('change', updateCombinedInfo));
+      updateCombinedInfo();
+
+      $('btnAddDL')?.addEventListener('click', () => {
+        const sel = getSelectedMembers();
+        if (sel.length === 0) return;
+
+        const w1Raw = parseFloat($('dlW1').value);
+        const w2Raw = parseFloat($('dlW2').value);
+        if (!Number.isFinite(w1Raw) && !Number.isFinite(w2Raw)) return;
+        const w1 = Number.isFinite(w1Raw) ? w1Raw : w2Raw;
+        const w2 = Number.isFinite(w2Raw) ? w2Raw : w1Raw;
+
+        const totalL = sel.reduce((acc, m) => acc + Math.hypot(m.x2 - m.x1, m.y2 - m.y1), 0);
+        const startRaw = parseFloat($('dlStart').value);
+        const endRaw = parseFloat($('dlEnd').value);
+        const a = Number.isFinite(startRaw) ? Math.max(0, Math.min(totalL, startRaw)) : 0;
+        const b = Number.isFinite(endRaw) ? Math.max(0, Math.min(totalL, endRaw)) : totalL;
+        const spanA = Math.min(a, b);
+        const spanB = Math.max(a, b);
+        if (spanB - spanA < 1e-4) return;
+
+        const dir = $('dlDir').value;
+
+        if (sel.length === 1) {
+          state.distLoads.push({
+            id: uid('DL'),
+            memberId: sel[0].id,
+            start: spanA,
+            end: spanB,
+            w1, w2,
+            direction: dir
+          });
+        } else {
+          // Combine across multiple members cleanly with exact linear interpolation!
+          const groupId = uid('DLG');
+          const groupLabel = sel.map(m => m.label.replace('Member ', 'M')).join('+');
+          let cursor = 0;
+          for (const m of sel) {
+            const Lm = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+            const segStart = cursor;
+            const segEnd = cursor + Lm;
+            const o1 = Math.max(spanA, segStart);
+            const o2 = Math.min(spanB, segEnd);
+            if (o2 - o1 > 1e-4) {
+              const t1 = (o1 - spanA) / (spanB - spanA);
+              const t2 = (o2 - spanA) / (spanB - spanA);
+              state.distLoads.push({
+                id: uid('DL'),
+                groupId,
+                groupLabel,
+                groupStart: spanA,
+                groupEnd: spanB,
+                groupW1: w1,
+                groupW2: w2,
+                memberId: m.id,
+                start: o1 - segStart,
+                end: o2 - segStart,
+                w1: w1 + (w2 - w1) * t1,
+                w2: w1 + (w2 - w1) * t2,
+                direction: dir
+              });
+            }
+            cursor = segEnd;
+          }
+        }
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-dl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-del-dl');
+          if (key.startsWith('grp:')) {
+            const gid = key.slice(4);
+            state.distLoads = state.distLoads.filter(l => l.groupId !== gid);
+          } else {
+            const id = key.slice(3);
+            state.distLoads = state.distLoads.filter(l => l.id !== id);
+          }
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'temperature') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Temperature Change</h2><p class="panel-sub">Apply uniform ΔT (T_top = T_bot) or thermal gradient (T_top ≠ T_bot).</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Member</label>
+            <select id="tMem">${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Top Fiber ΔT (${u.temp})</label><input type="number" id="tTop" step="any" placeholder="e.g. 30"></div>
+            <div class="field"><label>Bottom Fiber ΔT (${u.temp})</label><input type="number" id="tBot" step="any" placeholder="e.g. 10"></div>
+          </div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddTemp" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Mem</th><th>ΔT top</th><th>ΔT bot</th><th></th></tr></thead>
+            <tbody>
+              ${state.tempLoads.length === 0 ? '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:12px">No temperature effects</td></tr>' : ''}
+              ${state.tempLoads.map(t => {
+                const ml = state.members.find(m => m.id === t.memberId)?.label || t.memberId;
+                return `<tr><td>${ml.replace('Member ', 'M')}</td><td class="num">${t.tTop}${u.temp}</td><td class="num">${t.tBot}${u.temp}</td><td><button class="icon-act del" data-del-t="${t.id}">🗑</button></td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('btnAddTemp')?.addEventListener('click', () => {
+        const memberId = $('tMem').value;
+        if (!memberId) return;
+        const tTop = parseFloat($('tTop').value) || 0;
+        const tBot = parseFloat($('tBot').value) || 0;
+        if (Math.abs(tTop) < 1e-9 && Math.abs(tBot) < 1e-9) return;
+        state.tempLoads.push({ id: uid('T'), memberId, tTop, tBot });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-t]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tempLoads = state.tempLoads.filter(t => t.id !== btn.getAttribute('data-del-t'));
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'fabrication') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Fabrication Error</h2><p class="panel-sub">Apply initial length error ΔL (+ too long, − too short).</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Member</label>
+            <select id="fabMem">${state.members.length === 0 ? '<option value="">Add a Member first</option>' : state.members.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+          </div>
+          <div class="field"><label>Length Error ΔL (${u.disp})</label><input type="number" id="fabDL" step="any" placeholder="e.g. 5"></div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddFab" class="btn btn-blue" ${state.members.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Mem</th><th>ΔL (${u.disp})</th><th></th></tr></thead>
+            <tbody>
+              ${state.fabErrors.length === 0 ? '<tr><td colspan="3" style="text-align:center;color:var(--text-muted);padding:12px">No fabrication errors</td></tr>' : ''}
+              ${state.fabErrors.map(f => {
+                const ml = state.members.find(m => m.id === f.memberId)?.label || f.memberId;
+                return `<tr><td>${ml.replace('Member ', 'M')}</td><td class="num">${f.deltaL >= 0 ? '+' : ''}${f.deltaL}</td><td><button class="icon-act del" data-del-f="${f.id}">🗑</button></td></tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('btnAddFab')?.addEventListener('click', () => {
+        const memberId = $('fabMem').value;
+        if (!memberId) return;
+        const deltaL = parseFloat($('fabDL').value) || 0;
+        if (Math.abs(deltaL) < 1e-9) return;
+        state.fabErrors.push({ id: uid('F'), memberId, deltaL });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-f]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fabErrors = state.fabErrors.filter(f => f.id !== btn.getAttribute('data-del-f'));
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    if (step === 'settlement') {
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Support Settlement</h2><p class="panel-sub">Prescribe support displacements (Δx, Δy) or rotation (Δθ).</p></div>
+        <div class="field-stack">
+          <div class="field">
+            <label>Supported Joint</label>
+            <select id="stJoint">
+              ${state.supports.length === 0 ? '<option value="">Add a Support first</option>' : state.supports.map(s => {
+                const j = joints.find(jj => Math.hypot(jj.x - s.x, jj.y - s.y) < 1e-4);
+                return `<option value="${s.x},${s.y}">${j ? j.label : 'J'} (${roundClean(s.x, 2)}, ${roundClean(s.y, 2)}) — ${s.type}</option>`;
+              }).join('')}
+            </select>
+          </div>
+          <div class="field"><label>Horizontal Settlement Δx (${u.disp}, → +)</label><input type="number" id="stDx" step="any" placeholder="0"></div>
+          <div class="field"><label>Vertical Settlement Δy (${u.disp}, ↓ −)</label><input type="number" id="stDy" step="any" placeholder="e.g. -10"></div>
+          <div class="field"><label>Support Rotation Δθ (${u.rot}, ↺ +)</label><input type="number" id="stDt" step="any" placeholder="0"></div>
+          <div class="btn-center-wrap"><button type="button" id="btnAddSt" class="btn btn-blue" ${state.supports.length === 0 ? 'disabled' : ''}>Add</button></div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Joint</th><th>Δx</th><th>Δy</th><th>Δθ</th><th></th></tr></thead>
+            <tbody>
+              ${state.settlements.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:12px">No settlements</td></tr>' : ''}
+              ${state.settlements.map(s => `
+                <tr>
+                  <td class="num">(${roundClean(s.x, 1)},${roundClean(s.y, 1)})</td>
+                  <td class="num">${s.dx}</td>
+                  <td class="num">${s.dy}</td>
+                  <td class="num">${s.dTheta}</td>
+                  <td><button class="icon-act del" data-del-st="${s.id}">🗑</button></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      $('btnAddSt')?.addEventListener('click', () => {
+        const val = $('stJoint').value;
+        if (!val) return;
+        const [x, y] = val.split(',').map(Number);
+        const dx = parseFloat($('stDx').value) || 0;
+        const dy = parseFloat($('stDy').value) || 0;
+        const dTheta = parseFloat($('stDt').value) || 0;
+        if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9 && Math.abs(dTheta) < 1e-9) return;
+        state.settlements.push({ id: uid('ST'), x, y, dx, dy, dTheta });
+        renderContextPanel();
+        recomputeAndRenderCanvas();
+      });
+
+      panel.querySelectorAll('[data-del-st]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settlements = state.settlements.filter(s => s.id !== btn.getAttribute('data-del-st'));
+          renderContextPanel();
+          recomputeAndRenderCanvas();
+        });
+      });
+      return;
+    }
+
+    // STEP 11: SOLUTION PANEL (Matching exact Display Options + Members filter from video!)
+    if (step === 'solution') {
+      const d = state.display;
+      const mf = d.memberFilter;
+      panel.innerHTML = `
+        <div><h2 class="panel-heading">Display Options</h2></div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" id="chkMembers" ${d.members ? 'checked' : ''}> Members</label>
+          <label class="check-item"><input type="checkbox" id="chkSupports" ${d.supports ? 'checked' : ''}> Supports</label>
+          <label class="check-item"><input type="checkbox" id="chkLoads" ${d.loads ? 'checked' : ''}> Loads</label>
+          <label class="check-item"><input type="checkbox" id="chkEffects" ${d.effects ? 'checked' : ''}> External Effects</label>
+          <label class="check-item"><input type="checkbox" id="chkReactions" ${d.reactions ? 'checked' : ''}> Reaction Forces</label>
+          <label class="check-item"><input type="checkbox" id="chkNormal" ${d.normal ? 'checked' : ''}> Normal Forces</label>
+          <label class="check-item"><input type="checkbox" id="chkShear" ${d.shear ? 'checked' : ''}> Shear Forces</label>
+          <label class="check-item"><input type="checkbox" id="chkMoment" ${d.moment ? 'checked' : ''}> Bending Moments</label>
+          <label class="check-item"><input type="checkbox" id="chkMomentRev" ${d.momentRev ? 'checked' : ''}> Bending Moments (Reverse)</label>
+          <label class="check-item"><input type="checkbox" id="chkDeform" ${d.deformation ? 'checked' : ''}> Deformation</label>
+        </div>
+        <div class="btn-center-wrap"><button type="button" id="btnDisplayOpts" class="btn btn-blue">Display</button></div>
+
+        <hr class="section-sep" />
+
+        <div><h2 class="panel-heading">Members</h2></div>
+        <div class="check-group">
+          ${state.members.length === 0 ? '<div class="helper-note">No members defined yet.</div>' : state.members.map(m => `
+            <label class="check-item">
+              <input type="checkbox" class="chk-member-filter" value="${m.id}" ${!mf || mf.has(m.id) ? 'checked' : ''}>
+              ${m.label}
+            </label>
+          `).join('')}
+        </div>
+        <div class="btn-center-wrap">
+          <button type="button" id="btnDisplayMembers" class="btn btn-muted">Display</button>
+          <button type="button" id="btnOpenTables" class="btn btn-muted">Tables ▲</button>
+        </div>
+      `;
+
+      const applyDisplay = () => {
+        state.display.members = $('chkMembers').checked;
+        state.display.supports = $('chkSupports').checked;
+        state.display.loads = $('chkLoads').checked;
+        state.display.effects = $('chkEffects').checked;
+        state.display.reactions = $('chkReactions').checked;
+        state.display.normal = $('chkNormal').checked;
+        state.display.shear = $('chkShear').checked;
+        state.display.moment = $('chkMoment').checked;
+        state.display.momentRev = $('chkMomentRev').checked;
+        state.display.deformation = $('chkDeform').checked;
+
+        const checkedMems = Array.from(panel.querySelectorAll('.chk-member-filter'))
+          .filter(c => c.checked)
+          .map(c => c.value);
+        state.display.memberFilter = checkedMems.length === state.members.length ? null : new Set(checkedMems);
+
+        recomputeAndRenderCanvas();
+      };
+
+      // Instant checkbox feedback + Display button (so both click-checkbox and click-Display work!)
+      panel.querySelectorAll('input[type="checkbox"]').forEach(chk => {
+        chk.addEventListener('change', () => {
+          // Mutually exclusive Moment vs Moment Reverse for cleanliness
+          if (chk.id === 'chkMoment' && chk.checked) $('chkMomentRev').checked = false;
+          if (chk.id === 'chkMomentRev' && chk.checked) $('chkMoment').checked = false;
+          applyDisplay();
+        });
+      });
+      $('btnDisplayOpts').addEventListener('click', applyDisplay);
+      $('btnDisplayMembers').addEventListener('click', applyDisplay);
+      $('btnOpenTables').addEventListener('click', () => {
+        state.drawerOpen = true;
+        $('resultsDrawer').classList.add('open');
+        $('drawerArrow').textContent = '▼';
+        renderResultsDrawer();
+      });
+    }
+  }
+
+  // =========================================================================
+  // BOTTOM EXPANDABLE RESULTS TABLES DRAWER
+  // =========================================================================
+  function renderResultsDrawer() {
+    const body = $('drawerBody');
+    const res = state.lastResult;
+    const u = UNITS[state.unitSystem];
+
+    if (!res || !res.valid) {
+      body.innerHTML = `<div class="helper-note" style="padding:8px">Add members and supports to compute reactions, member end forces, and joint displacements.</div>`;
+      return;
+    }
+
+    if (state.drawerTab === 'reactions') {
+      body.innerHTML = `
+        <table class="mini-table">
+          <thead><tr><th>Joint</th><th>Support</th><th>Coord</th><th>Rx (${u.force})</th><th>Ry (${u.force})</th><th>Mz (${u.moment})</th></tr></thead>
+          <tbody>
+            ${res.reactions.map(r => `
+              <tr>
+                <td><strong>${r.jointLabel}</strong></td>
+                <td>${r.type}</td>
+                <td class="num">(${roundClean(r.x, 2)}, ${roundClean(r.y, 2)})</td>
+                <td class="num" style="color:#f87171">${roundClean(r.Rx, 3)}</td>
+                <td class="num" style="color:#f87171"><strong>${roundClean(r.Ry, 3)}</strong></td>
+                <td class="num" style="color:#f87171">${roundClean(r.Mz, 3)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else if (state.drawerTab === 'members') {
+      body.innerHTML = `
+        <table class="mini-table">
+          <thead><tr><th>Member</th><th>L (${u.length})</th><th>N start/end (${u.force})</th><th>V start/end (${u.force})</th><th>M start/end (${u.moment})</th><th>Max |M| (${u.moment})</th></tr></thead>
+          <tbody>
+            ${res.memberResults.map(m => `
+              <tr>
+                <td><strong>${m.label}</strong></td>
+                <td class="num">${roundClean(m.L, 2)}</td>
+                <td class="num" style="color:#22d3ee">${roundClean(m.endForces.N_start, 2)} / ${roundClean(m.endForces.N_end, 2)}</td>
+                <td class="num" style="color:#38bdf8">${roundClean(m.endForces.V_start, 2)} / ${roundClean(m.endForces.V_end, 2)}</td>
+                <td class="num" style="color:#f97316">${roundClean(m.endForces.M_start, 2)} / ${roundClean(m.endForces.M_end, 2)}</td>
+                <td class="num"><strong>${roundClean(m.maxM, 2)}</strong></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else if (state.drawerTab === 'joints') {
+      body.innerHTML = `
+        <table class="mini-table">
+          <thead><tr><th>Joint</th><th>Coord (${u.length})</th><th>ux (${u.disp})</th><th>uy (${u.disp})</th><th>θ (${u.rot})</th></tr></thead>
+          <tbody>
+            ${res.jointResults.map(j => `
+              <tr>
+                <td><strong>${j.label}</strong></td>
+                <td class="num">(${roundClean(j.x, 2)}, ${roundClean(j.y, 2)})</td>
+                <td class="num">${roundClean(j.ux, 4)}</td>
+                <td class="num">${roundClean(j.uy, 4)}</td>
+                <td class="num">${roundClean(j.theta, 4)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  // =========================================================================
+  // MODALS & GLOBAL CONTROLS
+  // =========================================================================
+  function openModal(id) { $(id).classList.add('open'); }
+  function closeModal(id) { $(id).classList.remove('open'); }
+
+  function updateForceCalc() {
+    const P = parseFloat($('calcP').value) || 0;
+    const mode = $('calcMode').value;
+    let fx = 0, fy = 0;
+    if (mode === 'angle') {
+      const rad = ((parseFloat($('calcAngle').value) || 0) * Math.PI) / 180;
+      fx = P * Math.cos(rad);
+      fy = P * Math.sin(rad);
+    } else {
+      const dx = parseFloat($('calcDx').value) || 0;
+      const dy = parseFloat($('calcDy').value) || 0;
+      const hyp = Math.hypot(dx, dy) || 1;
+      fx = P * (dx / hyp);
+      fy = P * (dy / hyp);
+    }
+    $('calcResFx').textContent = roundClean(fx, 3);
+    $('calcResFy').textContent = roundClean(fy, 3);
+  }
+
+  function downloadBlob(text, name, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCsv() {
+    const res = state.lastResult;
+    if (!res || !res.valid) return alert('Solve a valid structure first before exporting CSV.');
+    const u = res.unit;
+    const lines = [[`Member`, `s (${u.length})`, `X (${u.length})`, `Y (${u.length})`, `Normal N (${u.force})`, `Shear V (${u.force})`, `Moment M (${u.moment})`, `dx (${u.disp})`, `dy (${u.disp})`]];
+    for (const m of res.memberResults) {
+      for (const s of m.samples) {
+        lines.push([m.label, s.s.toFixed(4), s.x.toFixed(4), s.y.toFixed(4), s.N.toFixed(4), s.V.toFixed(4), s.M.toFixed(4), s.dx_disp.toFixed(4), s.dy_disp.toFixed(4)]);
+      }
+    }
+    downloadBlob(lines.map(r => r.join(',')).join('\n'), '2d-sat-results.csv', 'text/csv;charset=utf-8');
+  }
+
+  function bindGlobalEvents() {
+    // Left 11-step navigation
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => setStep(btn.getAttribute('data-step')));
+    });
+
+    // Hamburger toggle
+    $('btnToggleNav').addEventListener('click', () => {
+      $('workspace').classList.toggle('sidebar-collapsed');
+      setTimeout(() => recomputeAndRenderCanvas(), 200);
+    });
+
+    // Light / Dark Mode toggle
+    $('btnTheme').addEventListener('click', () => {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      document.documentElement.setAttribute('data-theme', isLight ? 'dark' : 'light');
+      $('btnTheme').textContent = isLight ? '☀ Light Mode' : '🌙 Dark Mode';
+      recomputeAndRenderCanvas();
+    });
+
+    // Canvas Zoom & Reset
+    $('btnZoomIn').addEventListener('click', () => {
+      canvas.zoom = Math.min(6, canvas.zoom * 1.2);
+      recomputeAndRenderCanvas();
+    });
+    $('btnZoomOut').addEventListener('click', () => {
+      canvas.zoom = Math.max(0.45, canvas.zoom / 1.2);
+      recomputeAndRenderCanvas();
+    });
+    $('btnResetView').addEventListener('click', () => canvas.resetView());
+
+    // Bottom Results Drawer
+    $('drawerHeader').addEventListener('click', e => {
+      if (e.target.closest('.dtab')) return;
+      state.drawerOpen = !state.drawerOpen;
+      $('resultsDrawer').classList.toggle('open', state.drawerOpen);
+      $('drawerArrow').textContent = state.drawerOpen ? '▼' : '▲';
+      renderResultsDrawer();
+    });
+    document.querySelectorAll('.dtab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        state.drawerTab = tab.getAttribute('data-dtab');
+        state.drawerOpen = true;
+        $('resultsDrawer').classList.add('open');
+        $('drawerArrow').textContent = '▼';
+        document.querySelectorAll('.dtab').forEach(t => t.classList.toggle('active', t === tab));
+        renderResultsDrawer();
+      });
+    });
+
+    // Right Settings Panel
+    $('gridSizeSelect').addEventListener('change', e => {
+      state.gridSize = Number(e.target.value) || 10;
+      canvas.setGridSize(state.gridSize);
+      recomputeAndRenderCanvas();
+    });
+
+    $('meshSizeInput').addEventListener('input', e => {
+      const v = parseFloat(e.target.value);
+      if (Number.isFinite(v) && v >= 0.1) {
+        state.meshSize = v;
+        recomputeAndRenderCanvas();
+      }
+    });
+
+    $('unitSystemSelect').addEventListener('change', e => {
+      if (state.members.length > 0) return;
+      state.unitSystem = e.target.value;
+      state.sections = [defaultSectionFor(state.unitSystem)];
+      renderContextPanel();
+      recomputeAndRenderCanvas();
+    });
+
+    $('btnClearAll').addEventListener('click', clearAll);
+    $('btnSaveOption').addEventListener('click', () => openModal('modalSave'));
+
+    // Force Component Calculator Modal
+    $('btnForceCalc').addEventListener('click', () => { updateForceCalc(); openModal('modalCalc'); });
+    $('calcMode').addEventListener('change', e => {
+      const isAngle = e.target.value === 'angle';
+      $('calcAngleRow').style.display = isAngle ? '' : 'none';
+      $('calcSlopeRow').style.display = isAngle ? 'none' : '';
+      updateForceCalc();
+    });
+    ['calcP', 'calcAngle', 'calcDx', 'calcDy'].forEach(id => $(id).addEventListener('input', updateForceCalc));
+
+    // Demo Modal
+    $('demoList').innerHTML = DEMOS.map(d => `
+      <button type="button" class="demo-card" data-demo="${d.id}">
+        <strong>${d.name}</strong>
+        <span>${d.desc}</span>
+      </button>
+    `).join('');
+    $('demoList').querySelectorAll('[data-demo]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        loadDemo(btn.getAttribute('data-demo'));
+        closeModal('modalDemo');
+      });
+    });
+    $('btnDemo').addEventListener('click', () => openModal('modalDemo'));
+
+    // Help & About Modals
+    $('btnHelp').addEventListener('click', () => {
+      $('helpModalTitle').textContent = 'How to Use — 2D Structural Analysis Tool';
+      $('helpModalBody').innerHTML = `
+        <p style="margin:0">Follow the 11 steps down the left sidebar to model any 2D beam, frame, arch, or truss:</p>
+        <ol style="margin:0;padding-left:18px;line-height:1.6">
+          <li><strong>Cross Section:</strong> Define material modulus <code>E</code>, area <code>A</code>, moment of inertia <code>I</code>, depth <code>h</code>, and thermal coefficient <code>α</code>.</li>
+          <li><strong>Member:</strong> Enter Start <code>(X1, Y1)</code> and horizontal/vertical distances <code>(ΔX, ΔY)</code> — or pick an existing joint from the dropdown to chain connected members.</li>
+          <li><strong>Support:</strong> Place <code>Fixed</code>, <code>Pinned</code>, or <code>Roller</code> supports at joints.</li>
+          <li><strong>Hinge (Optional):</strong> Release bending moment (<code>M = 0</code>) at a joint or specific member end.</li>
+          <li><strong>Loads &amp; Effects:</strong> Apply Joint Loads, Member Point Loads, Linearly Distributed Loads, Temperature Change, Fabrication Error, or Support Settlement.</li>
+          <li><strong>Solution:</strong> Toggle <em>Reaction Forces</em>, <em>Normal Forces</em>, <em>Shear Forces</em>, <em>Bending Moments</em>, <em>Bending Moments (Reverse)</em>, and <em>Deformation</em> on the 2D canvas, and open <strong>Detailed Engineering Tables</strong> at the bottom for exact numerical values.</li>
+        </ol>
+      `;
+      openModal('modalHelp');
+    });
+
+    $('btnAbout').addEventListener('click', () => {
+      $('helpModalTitle').textContent = 'About — 2D Structural Analysis Tool';
+      $('helpModalBody').innerHTML = `
+        <p style="margin:0"><strong>2D Structural Analysis Tool</strong> solves arbitrary 2D planar beams, frames, arches, and trusses using the exact <strong>Direct Stiffness Method (DSM)</strong> with Euler-Bernoulli frame elements.</p>
+        <p style="margin:0">Includes exact consistent nodal loads for distributed forces, thermal axial/gradient bending, fabrication length errors, prescribed support settlements, internal hinges, and live canvas inspection.</p>
+        <p style="margin:0"><a href="tests.html" style="color:#60a5fa;font-weight:700">Run 18 Analytical Verification Benchmarks →</a></p>
+      `;
+      openModal('modalHelp');
+    });
+
+    // Save/Load/Export Modal buttons
+    $('btnDownloadJson').addEventListener('click', () => {
+      const payload = {
+        unitSystem: state.unitSystem, gridSize: state.gridSize, meshSize: state.meshSize,
+        sections: state.sections, members: state.members, supports: state.supports,
+        hinges: state.hinges, jointLoads: state.jointLoads, pointLoads: state.pointLoads,
+        distLoads: state.distLoads, tempLoads: state.tempLoads, fabErrors: state.fabErrors,
+        settlements: state.settlements
+      };
+      downloadBlob(JSON.stringify(payload, null, 2), '2d-structure.json', 'application/json');
+      closeModal('modalSave');
+    });
+
+    $('btnUploadJson').addEventListener('click', () => $('fileImportJson').click());
+    $('fileImportJson').addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const d = JSON.parse(reader.result);
+          state.unitSystem = d.unitSystem === 'US' ? 'US' : 'SI';
+          state.gridSize = Number(d.gridSize) || 10;
+          state.meshSize = Number(d.meshSize) || 1;
+          state.sections = d.sections?.length ? d.sections : [defaultSectionFor(state.unitSystem)];
+          state.members = d.members || [];
+          state.supports = d.supports || [];
+          state.hinges = d.hinges || [];
+          state.jointLoads = d.jointLoads || [];
+          state.pointLoads = d.pointLoads || [];
+          state.distLoads = d.distLoads || [];
+          state.tempLoads = d.tempLoads || [];
+          state.fabErrors = d.fabErrors || [];
+          state.settlements = d.settlements || [];
+          $('gridSizeSelect').value = String(state.gridSize);
+          $('meshSizeInput').value = String(state.meshSize);
+          $('unitSystemSelect').value = state.unitSystem;
+          canvas.setGridSize(state.gridSize);
+          closeModal('modalSave');
+          setStep('solution');
+        } catch (err) {
+          alert('Invalid JSON file: ' + err.message);
+        }
+      };
+      reader.readAsText(f);
+      e.target.value = '';
+    });
+
+    $('btnExportCsv').addEventListener('click', () => { exportCsv(); closeModal('modalSave'); });
+    $('btnPrintReport').addEventListener('click', () => { closeModal('modalSave'); window.print(); });
+
+    // Close modals
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach(bg => {
+      bg.addEventListener('click', e => { if (e.target === bg) bg.classList.remove('open'); });
+    });
+
+    window.addEventListener('resize', () => recomputeAndRenderCanvas());
+  }
+
+  // Initialize Canvas & Start with a Clean Blank New Draft (Demos available via ▶ Demo button)
+  canvas = new Canvas2D($('canvasViewport'), onCanvasHover);
+  bindGlobalEvents();
+  clearAll();
+})();
+
+</script>
+</body>
+</html>
