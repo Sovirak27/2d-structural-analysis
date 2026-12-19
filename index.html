@@ -6145,11 +6145,45 @@ CRITICAL ENGINEERING RULES:
 7. Joint loads ("jointLoads"): fx right (+), fy up (+) so downward joint force is negative fy, mz CCW (+).
 8. Double-check every number carefully against the labels in the image. Return pure JSON only.`;
 
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    // Dynamically discover active Gemini models (future-proof across Gemini 2.5 / 3.0 / newer!)
+    let modelsToTry = ['gemini-3.0-flash', 'gemini-2.5-flash', 'gemini-flash-latest'];
+    try {
+      const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+      if (listResp.ok) {
+        const listJson = await listResp.json();
+        const available = (listJson.models || [])
+          .filter(m =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            /gemini/i.test(m.name || '') &&
+            !/embedding|tts|imagen|veo|audio|aqa|bisheng|robotics|computer-use|lite-preview-02/i.test(m.name || '')
+          )
+          .map(m => String(m.name).replace(/^models\//, ''));
+
+        if (available.length > 0) {
+          // Prioritize newest stable Flash models first, then other Flash, then Pro
+          const scoreModel = name => {
+            let s = 0;
+            if (/flash/i.test(name)) s += 100;
+            if (/lite/i.test(name)) s -= 15;
+            if (/thinking|exp|preview/i.test(name)) s -= 5;
+            const ver = name.match(/gemini-(\d+(?:\.\d+)?)/i);
+            if (ver) s += parseFloat(ver[1]) * 20;
+            if (/latest/i.test(name)) s += 5;
+            return s;
+          };
+          available.sort((a, b) => scoreModel(b) - scoreModel(a));
+          modelsToTry = Array.from(new Set([...available.slice(0, 6), ...modelsToTry]));
+        }
+      }
+    } catch (e) {
+      // Fallback to default candidate list if model listing fails
+    }
+
     let lastErr = null;
 
     for (const modelName of modelsToTry) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(key)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -6170,11 +6204,11 @@ CRITICAL ENGINEERING RULES:
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         const msg = json?.error?.message || `HTTP ${resp.status}`;
-        if (resp.status === 404 || msg.toLowerCase().includes('not found')) {
+        if (resp.status === 404 || /not found|no longer available|deprecated|not supported/i.test(msg)) {
           lastErr = new Error(msg);
-          continue; // try fallback model
+          continue; // try next active model automatically
         }
-        throw new Error(`Gemini API Error: ${msg}`);
+        throw new Error(`Gemini API Error (${modelName}): ${msg}`);
       }
 
       const text = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
