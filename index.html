@@ -1402,6 +1402,251 @@ html, body {
   .calc-card-hdr { background: #f1f5f9; color: #0f172a; }
 }
 
+
+/* =========================================================================
+   STRUCTURAL ANALYSIS LECTURE SOLVER (AI + PRETTY MATH + AUTO-SKETCHER)
+   ========================================================================= */
+.lecture-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 28px 22px;
+  background: var(--bg-canvas, #0b1120);
+}
+.ls-sheet, .ls-welcome {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ls-card {
+  background: var(--bg-panel, #111827);
+  border: 1px solid var(--border, #263244);
+  border-radius: 13px;
+  padding: 16px 18px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.ls-card-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-main, #f1f5f9);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ls-muted {
+  font-size: 13px;
+  color: var(--text-muted, #94a3b8);
+  line-height: 1.55;
+  margin-bottom: 10px;
+}
+.ls-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+.ls-badge.green { background: rgba(52, 211, 153, 0.16); color: #34d399; }
+.ls-badge.amber { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.ls-badge.red { background: rgba(251, 113, 133, 0.18); color: #fb7185; }
+
+.ls-feat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+@media (max-width: 820px) { .ls-feat-grid { grid-template-columns: 1fr; } }
+.ls-feat {
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid var(--border, #263244);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+body.light-mode .ls-feat { background: #f8fafc; }
+.ls-feat strong { display: block; font-size: 12.5px; color: #38bdf8; margin-bottom: 4px; }
+body.light-mode .ls-feat strong { color: #0284c7; }
+.ls-feat span { font-size: 11.8px; color: var(--text-muted, #94a3b8); line-height: 1.45; }
+
+.ls-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+.ls-kpi {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid var(--border, #263244);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+body.light-mode .ls-kpi { background: #f1f5f9; }
+.ls-kpi-lbl { font-size: 11px; color: var(--text-muted, #94a3b8); font-weight: 600; }
+.ls-kpi-val { font-size: 17px; font-weight: 800; color: #34d399; margin-top: 2px; }
+body.light-mode .ls-kpi-val { color: #059669; }
+.ls-kpi-val small { font-size: 12px; font-weight: 600; opacity: 0.85; }
+
+/* Determinacy / Stability Classification Cards */
+.ls-class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+.ls-class-card {
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid var(--border, #263244);
+  border-left: 4px solid #34d399;
+  border-radius: 0 10px 10px 0;
+  padding: 11px 14px;
+}
+body.light-mode .ls-class-card { background: #f8fafc; }
+.ls-class-card.amber { border-left-color: #f59e0b; }
+.ls-class-card.red { border-left-color: #fb7185; }
+.ls-class-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+  font-size: 13.5px;
+}
+.ls-class-reason {
+  font-size: 12.6px;
+  color: var(--text-main, #e2e8f0);
+  line-height: 1.55;
+  margin: 4px 0 0 0;
+}
+
+/* Sketches */
+.ls-sketch-block + .ls-sketch-block { margin-top: 14px; }
+.ls-sketch-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.ls-sketch-box {
+  background: #0f172a;
+  border: 1px solid var(--border, #334155);
+  border-radius: 10px;
+  padding: 8px;
+  overflow: hidden;
+}
+.ls-svg { width: 100%; height: auto; display: block; }
+
+/* Step-by-step & Textbook Pretty Math (Matches MechMat Studio!) */
+.ls-given-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-bottom: 12px;
+}
+.ls-given-table th, .ls-given-table td {
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border, #263244);
+}
+.ls-given-table th { color: var(--text-muted, #94a3b8); font-size: 11.5px; }
+
+.ls-steps-list { display: flex; flex-direction: column; gap: 11px; }
+.ls-step-card {
+  background: rgba(30, 41, 59, 0.55);
+  border-left: 3.5px solid #38bdf8;
+  border-radius: 0 10px 10px 0;
+  padding: 11px 14px;
+}
+body.light-mode .ls-step-card { background: #f8fafc; }
+.ls-step-card h4 { font-size: 13.2px; font-weight: 700; margin: 0 0 5px 0; color: var(--text-main, #f1f5f9); }
+.ls-step-exp { font-size: 12.3px; color: var(--text-muted, #94a3b8); margin: 0 0 7px 0; line-height: 1.5; }
+
+.formula-line {
+  font-family: 'Cambria Math', 'STIX Two Math', 'Georgia', 'Segoe UI', serif;
+  font-size: 14.5px;
+  line-height: 2.05;
+  color: #f1f5f9;
+  background: rgba(15, 23, 42, 0.82);
+  padding: 8px 12px;
+  border-radius: 8px;
+  margin-top: 6px;
+  display: block;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+body.light-mode .formula-line {
+  color: #0f172a;
+  background: #eef2f6;
+  border: 1px solid #cbd5e1;
+}
+.m-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 2px 5px;
+  line-height: 1.25;
+}
+.m-num { padding: 0 5px 2px 5px; border-bottom: 1.4px solid currentColor; text-align: center; }
+.m-den { padding: 2px 5px 0 5px; text-align: center; }
+.m-sqrt { display: inline-flex; align-items: baseline; margin: 0 3px; }
+.m-rad { font-size: 1.15em; margin-right: 1px; }
+.m-rad-body { border-top: 1.3px solid currentColor; padding: 1px 4px 0 3px; }
+.m-bar { display: inline-block; border-top: 1.3px solid currentColor; line-height: 1.05; padding-top: 1px; }
+.m-text { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 12.6px; color: #cbd5e1; }
+body.light-mode .m-text { color: #334155; }
+.formula-line sub, .formula-line sup { font-size: 0.74em; line-height: 0; position: relative; }
+.formula-line sub { bottom: -0.25em; }
+.formula-line sup { top: -0.45em; }
+
+/* Left Context Panel Dropzone & Demos */
+.ls-dropzone {
+  border: 2px dashed var(--border, #334155);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+  cursor: pointer;
+  background: rgba(15, 23, 42, 0.45);
+  transition: border-color 0.15s;
+}
+.ls-dropzone:hover, .ls-dropzone.dragover { border-color: #a78bfa; }
+.ls-dropzone img {
+  max-width: 100%;
+  max-height: 165px;
+  border-radius: 7px;
+  margin-top: 8px;
+  object-fit: contain;
+  border: 1px solid var(--border, #334155);
+}
+.ls-demo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ls-demo-btn {
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 7px;
+  border: 1px solid var(--border, #334155);
+  background: rgba(30, 41, 59, 0.7);
+  color: var(--text-main, #e2e8f0);
+  cursor: pointer;
+  text-align: left;
+}
+body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
+.ls-demo-btn:hover { border-color: #a78bfa; color: #a78bfa; }
+
 </style>
 </head>
 <body>
@@ -1466,6 +1711,9 @@ html, body {
         <button type="button" class="nav-item" data-step="scanner">
           <span class="nav-ico" style="color:#22d3ee">📷</span> Building Scanner
         </button>
+        <button type="button" class="nav-item" data-step="lectureSolver">
+          <span class="nav-ico" style="color:#a78bfa">🎓</span> Lecture Solver (AI)
+        </button>
       </nav>
 
       <!-- COLUMN 2: CONTEXTUAL INPUT / SOLUTION PANEL -->
@@ -1489,7 +1737,9 @@ html, body {
         <div class="canvas-viewport" id="canvasViewport"></div>
         <div class="calc-viewport" id="calcViewport" style="display:none"></div>
         <div class="scanner-viewport" id="scannerViewport" style="display:none"></div>
+        <div class="lecture-viewport" id="lectureViewport" style="display:none"></div>
         <input type="file" id="scannerFileInput" accept="image/*" style="display:none" />
+        <input type="file" id="lectureFileInput" accept="image/*" style="display:none" />
 
         <!-- Expandable Bottom Results Tables Drawer -->
         <section class="results-drawer" id="resultsDrawer">
@@ -1632,7 +1882,7 @@ html, body {
     </div>
   </div>
 
-  <script>
+<script>
 /**
  * 2D Structural Analysis Tool — Exact 2D Frame Finite Element (DSM) Solver
  * Supports:
@@ -2638,7 +2888,7 @@ html, body {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-  <script>
+<script>
 /**
  * 2D Structural Analysis Tool — Interactive 2D Cartesian SVG Canvas & Diagram Renderer
  * Plots 2D members, joints, supports, hinges, loads, external effects, and exact
@@ -4306,7 +4556,7 @@ html, body {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-  <script>
+<script>
 /**
  * 2D STT — Step-by-Step Calculation Method & Section-Cut FBD Sketch Generator
  * Produces textbook-style structural engineering derivations:
@@ -5010,7 +5260,7 @@ html, body {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-  <script>
+<script>
 /**
  * 2D STT — Building & Exercise Photo Scanner Module
  * Mode 1: Photo / Blueprint / Exercise Sketch Scanner
@@ -6449,7 +6699,1125 @@ CRITICAL ENGINEERING RULES:
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-  <script>
+<script>
+/**
+ * 2D STT — Structural Analysis Lecture Exercise Solver (AI + Pretty Math + Auto-Sketcher)
+ * Modular registry built for Structural Analysis Lectures 1–4 (and easily expandable for Lecture 5+):
+ *   - Lecture 1: Introduction, Structural Classification, Tributary Areas & Load Paths
+ *   - Lecture 2: Statically Determinate Structures — Determinacy, Indeterminacy, Stability & Reactions
+ *   - Lecture 3: Statically Determinate Trusses — Zero-Force Members, Method of Joints & Method of Sections
+ *   - Lecture 4: Internal Loadings (N, V, M Cut-Section FBD, V-M Equations & Graphical Diagrams)
+ */
+(function (global) {
+  'use strict';
+
+  const KEY_STORAGE = '2dstt_gemini_api_key';
+  const FALLBACK_KEY_STORAGE = 'mechmat_gemini_api_key';
+
+  const LECTURES = [
+    { id: 'auto', num: 'All', title: 'Auto-Detect Lecture (Lectures 1–4+)', topics: 'Automatically detects lecture topic, theory & sketches' },
+    { id: 'lec1', num: 'Lec 1', title: 'Introduction & Tributary Loads', topics: 'Structural types, one-way/two-way slabs, tributary areas, beam/girder loads' },
+    { id: 'lec2', num: 'Lec 2', title: 'Determinacy, Stability & Reactions', topics: 'SD / SID / Unstable (r vs 3n), concurrent/parallel reactions, hinges, FBD reactions' },
+    { id: 'lec3', num: 'Lec 3', title: 'Trusses: Joints & Sections', topics: 'Truss stability (b+r vs 2j), zero-force members, Method of Joints & Method of Sections' },
+    { id: 'lec4', num: 'Lec 4', title: 'Internal Loadings (N, V, M)', topics: 'Cut-section FBD for N, V, M at points, shear/moment equations & diagrams' }
+  ];
+
+  function getSavedApiKey() {
+    try {
+      return localStorage.getItem(KEY_STORAGE) || localStorage.getItem(FALLBACK_KEY_STORAGE) || '';
+    } catch (e) { return ''; }
+  }
+
+  function saveApiKey(key) {
+    try {
+      if (key && key.trim()) localStorage.setItem(KEY_STORAGE, key.trim());
+      else localStorage.removeItem(KEY_STORAGE);
+    } catch (e) {}
+  }
+
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmt(v, d) {
+    if (!Number.isFinite(Number(v))) return String(v ?? '');
+    const n = Number(v);
+    if (Math.abs(n) < 1e-6) return '0';
+    return Number(n.toFixed(d !== undefined ? d : 2)).toString();
+  }
+
+  // =========================================================================
+  // 1. ZERO-DEPENDENCY TEXTBOOK PRETTY MATH RENDERER (Same as MechMat Studio)
+  // =========================================================================
+  function renderPrettyMath(raw) {
+    let s = String(raw ?? '').trim();
+    if (!s) return '';
+    s = s.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').replace(/^\\\[|\\\]$/g, '').trim();
+
+    function readBraced(str, pos) {
+      if (str[pos] !== '{') return null;
+      let depth = 0;
+      for (let i = pos; i < str.length; i++) {
+        if (str[i] === '{') depth++;
+        else if (str[i] === '}') {
+          depth--;
+          if (depth === 0) return { inner: str.slice(pos + 1, i), end: i + 1 };
+        }
+      }
+      return { inner: str.slice(pos + 1), end: str.length };
+    }
+
+    const SYMBOLS = {
+      sigma: 'σ', Sigma: 'Σ', sum: 'Σ', tau: 'τ', varepsilon: 'ε', epsilon: 'ε',
+      gamma: 'γ', theta: 'θ', alpha: 'α', beta: 'β', delta: 'δ', Delta: 'Δ',
+      rho: 'ρ', nu: 'ν', pi: 'π', mu: 'μ', phi: 'φ', omega: 'ω', lambda: 'λ',
+      times: '×', cdot: '·', pm: '±', mp: '∓', le: '≤', leq: '≤', ge: '≥', geq: '≥',
+      neq: '≠', approx: '≈', infty: '∞', in: '∈', deg: '°', circ: '°', angle: '∠',
+      rightarrow: '→', to: '→', Rightarrow: '⇒', leftarrow: '←', uparrow: '↑', downarrow: '↓',
+      quad: '&nbsp;&nbsp;', qquad: '&nbsp;&nbsp;&nbsp;&nbsp;', ',': '&thinsp;', ';': '&ensp;',
+      sin: 'sin', cos: 'cos', tan: 'tan', arctan: 'tan⁻¹', ln: 'ln', log: 'log', max: 'max', min: 'min',
+      left: '', right: '', big: '', Big: '', bigg: '', Bigg: ''
+    };
+
+    function parseExpr(str) {
+      let out = '';
+      let i = 0;
+      while (i < str.length) {
+        const ch = str[i];
+        if (ch === '\\') {
+          let j = i + 1;
+          if (j < str.length && !/[a-zA-Z]/.test(str[j])) {
+            const sym = str[j];
+            if (SYMBOLS[sym] !== undefined) out += SYMBOLS[sym];
+            else if (sym === ' ') out += '&nbsp;';
+            else out += escHtml(sym);
+            i = j + 1;
+            continue;
+          }
+          while (j < str.length && /[a-zA-Z]/.test(str[j])) j++;
+          const cmd = str.slice(i + 1, j);
+          i = j;
+          const skipSp = () => { while (i < str.length && str[i] === ' ') i++; };
+
+          if (cmd === 'frac' || cmd === 'dfrac' || cmd === 'tfrac') {
+            skipSp();
+            const numB = readBraced(str, i);
+            if (numB) {
+              i = numB.end; skipSp();
+              const denB = readBraced(str, i);
+              if (denB) {
+                i = denB.end;
+                out += `<span class="m-frac"><span class="m-num">${parseExpr(numB.inner)}</span><span class="m-den">${parseExpr(denB.inner)}</span></span>`;
+                continue;
+              }
+            }
+          } else if (cmd === 'sqrt') {
+            skipSp();
+            const b = readBraced(str, i);
+            if (b) {
+              i = b.end;
+              out += `<span class="m-sqrt"><span class="m-rad">√</span><span class="m-rad-body">${parseExpr(b.inner)}</span></span>`;
+              continue;
+            }
+          } else if (cmd === 'bar' || cmd === 'overline') {
+            skipSp();
+            const b = readBraced(str, i);
+            if (b) {
+              i = b.end;
+              out += `<span class="m-bar">${parseExpr(b.inner)}</span>`;
+              continue;
+            }
+          } else if (cmd === 'text' || cmd === 'mathrm' || cmd === 'mathbf' || cmd === 'textbf' || cmd === 'operatorname') {
+            skipSp();
+            const b = readBraced(str, i);
+            if (b) {
+              i = b.end;
+              const innerHtml = escHtml(b.inner);
+              out += (cmd === 'mathbf' || cmd === 'textbf')
+                ? `<strong class="m-text">${innerHtml}</strong>`
+                : `<span class="m-text">${innerHtml}</span>`;
+              continue;
+            }
+          } else if (SYMBOLS[cmd] !== undefined) {
+            out += SYMBOLS[cmd];
+            continue;
+          } else {
+            out += escHtml(cmd);
+            continue;
+          }
+        }
+
+        if (ch === '_') {
+          i++;
+          if (str[i] === '{') {
+            const b = readBraced(str, i);
+            i = b.end;
+            out += `<sub>${parseExpr(b.inner)}</sub>`;
+          } else {
+            let k = i;
+            while (k < str.length && /[a-zA-Z0-9,']/.test(str[k])) k++;
+            if (k > i) { out += `<sub>${escHtml(str.slice(i, k))}</sub>`; i = k; }
+            else out += '_';
+          }
+          continue;
+        }
+
+        if (ch === '^') {
+          i++;
+          if (str[i] === '{') {
+            const b = readBraced(str, i);
+            i = b.end;
+            out += `<sup>${parseExpr(b.inner)}</sup>`;
+          } else if (i < str.length) {
+            out += `<sup>${escHtml(str[i])}</sup>`;
+            i++;
+          }
+          continue;
+        }
+
+        if (ch === '{' || ch === '}') { i++; continue; }
+        if (ch === '-' && str[i - 1] === ' ' && str[i + 1] === ' ') { out += '−'; i++; continue; }
+
+        out += escHtml(ch);
+        i++;
+      }
+      return out;
+    }
+
+    return parseExpr(s);
+  }
+
+  // =========================================================================
+  // 2. UNIVERSAL STRUCTURAL ENGINEERING SVG SKETCHERS
+  // =========================================================================
+  let uidCounter = 1;
+  function nextUid() { return 'ls' + (uidCounter++); }
+
+  function svgDefs(uid) {
+    return `<defs>
+      <marker id="la-blue-${uid}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#38bdf8"/>
+      </marker>
+      <marker id="la-red-${uid}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#fb7185"/>
+      </marker>
+      <marker id="la-amber-${uid}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#f59e0b"/>
+      </marker>
+      <marker id="la-green-${uid}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#34d399"/>
+      </marker>
+      <marker id="la-purple-${uid}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+        <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#a78bfa"/>
+      </marker>
+    </defs>`;
+  }
+
+  /**
+   * Universal 2D Structural Sketch Renderer (handles Stability/Concurrent Lines,
+   * Full Truss + Member Forces, Method of Sections Cut Diagram, Internal Cut FBD,
+   * and General Structural FBDs cleanly with automatic bounding-box scaling!).
+   */
+  function renderStructuralSketch(sk) {
+    if (!sk) return '';
+    if (sk.type === 'joint_fbd') return renderJointFbdSketch(sk);
+    if (sk.type === 'tributary_plan') return renderTributarySketch(sk);
+
+    const uid = nextUid();
+    const W = 680, H = 350;
+    const nodes = Array.isArray(sk.nodes) ? sk.nodes : [];
+    const members = Array.isArray(sk.members) ? sk.members : [];
+    const supports = Array.isArray(sk.supports) ? sk.supports : [];
+    const hinges = Array.isArray(sk.hinges) ? sk.hinges : [];
+    const forces = Array.isArray(sk.forces) ? sk.forces : [];
+    const cutLine = sk.cutLine || null; // { x1, y1, x2, y2, label }
+    const reactionLines = Array.isArray(sk.reactionLines) ? sk.reactionLines : []; // [{ x1,y1,x2,y2,label }]
+    const highlightPoint = sk.highlightPoint || null; // { x, y, label }
+    const dims = Array.isArray(sk.dims) ? sk.dims : []; // [{ x1,y1,x2,y2,label }]
+
+    const nodeMap = new Map();
+    for (const n of nodes) nodeMap.set(String(n.id), { id: String(n.id), x: Number(n.x) || 0, y: Number(n.y) || 0, label: n.label || String(n.id) });
+
+    // Compute coordinate bounding box (include highlightPoint & reactionLines!)
+    const pts = [];
+    for (const n of nodeMap.values()) pts.push({ x: n.x, y: n.y });
+    if (highlightPoint) pts.push({ x: Number(highlightPoint.x) || 0, y: Number(highlightPoint.y) || 0 });
+    for (const rl of reactionLines) {
+      pts.push({ x: Number(rl.x1) || 0, y: Number(rl.y1) || 0 });
+      pts.push({ x: Number(rl.x2) || 0, y: Number(rl.y2) || 0 });
+    }
+    if (pts.length === 0) return '';
+
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const p of pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const spanX = Math.max(maxX - minX, 1);
+    const spanY = Math.max(maxY - minY, 1);
+    const padL = 88, padR = 88, padT = 64, padB = 64;
+    const sc = Math.min((W - padL - padR) / spanX, (H - padT - padB) / spanY);
+    const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+    const toX = x => W / 2 + (x - midX) * sc;
+    const toY = y => H / 2 + 4 - (y - midY) * sc;
+
+    let bodySvg = '';
+
+    // 1. Reaction lines of action (for Stability / Concurrent / Parallel checks)
+    for (const rl of reactionLines) {
+      const x1 = toX(Number(rl.x1) || 0), y1 = toY(Number(rl.y1) || 0);
+      const x2 = toX(Number(rl.x2) || 0), y2 = toY(Number(rl.y2) || 0);
+      bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,4"/>`;
+      if (rl.label) {
+        bodySvg += `<text x="${((x1 + x2) / 2 + 6).toFixed(1)}" y="${((y1 + y2) / 2 - 4).toFixed(1)}" fill="#fbbf24" font-size="10.5" font-weight="700">${escHtml(rl.label)}</text>`;
+      }
+    }
+
+    // 2. Members (supports T=blue, C=red, 0=zero-force dashed gray, cut=dashed amber, normal=slate)
+    for (const m of members) {
+      const a = nodeMap.get(String(m.from));
+      const b = nodeMap.get(String(m.to));
+      if (!a || !b) continue;
+      const x1 = toX(a.x), y1 = toY(a.y), x2 = toX(b.x), y2 = toY(b.y);
+      const st = String(m.state || '').toUpperCase();
+      let stroke = '#94a3b8', sw = 4, dash = '';
+      if (st === 'T' || st === 'TENSION') { stroke = '#38bdf8'; sw = 4.5; }
+      else if (st === 'C' || st === 'COMPRESSION') { stroke = '#fb7185'; sw = 4.5; }
+      else if (st === '0' || st === 'ZERO') { stroke = '#64748b'; sw = 2.6; dash = '6,4'; }
+      else if (st === 'CUT') { stroke = '#f59e0b'; sw = 3.2; dash = '5,4'; }
+      else if (st === 'RIGID' || st === 'BEAM') { stroke = '#60a5fa'; sw = 6; }
+
+      bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>`;
+
+      if (m.label) {
+        const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+        const dx = x2 - x1, dy = y2 - y1;
+        const len = Math.hypot(dx, dy) || 1;
+        let nx = -dy / len * 15, ny = dx / len * 15;
+        if (st === 'CUT') { nx += 24; } // keep CUT member labels cleanly clear of the vertical Section cut line
+        bodySvg += `<rect x="${(mx + nx - 28).toFixed(1)}" y="${(my + ny - 10).toFixed(1)}" width="56" height="16" rx="4" fill="rgba(15,23,42,0.88)"/>`;
+        bodySvg += `<text x="${(mx + nx).toFixed(1)}" y="${(my + ny + 2).toFixed(1)}" text-anchor="middle" fill="${st === 'T' ? '#38bdf8' : (st === 'C' ? '#fb7185' : '#fbbf24')}" font-size="10.2" font-weight="700">${escHtml(m.label)}</text>`;
+      }
+    }
+
+    // 3. Supports (pin, roller, rocker, fixed, roller_angled)
+    for (const sp of supports) {
+      const n = nodeMap.get(String(sp.node));
+      const sx = n ? toX(n.x) : toX(Number(sp.x) || 0);
+      const sy = n ? toY(n.y) : toY(Number(sp.y) || 0);
+      const tp = String(sp.type || 'pin').toLowerCase();
+      const ang = Number(sp.angle) || 0; // degrees rotation for inclined/wall supports
+      bodySvg += `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${(-ang).toFixed(1)})">`;
+      if (tp === 'pin' || tp === 'pinned') {
+        bodySvg += `<polygon points="0,3 -11,20 11,20" fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="2"/>`;
+        bodySvg += `<line x1="-15" y1="21" x2="15" y2="21" stroke="#34d399" stroke-width="2"/>`;
+      } else if (tp === 'roller' || tp === 'rocker') {
+        bodySvg += `<circle cx="0" cy="11" r="7.5" fill="rgba(52,211,153,0.25)" stroke="#34d399" stroke-width="2"/>`;
+        bodySvg += `<line x1="-13" y1="20" x2="13" y2="20" stroke="#34d399" stroke-width="2"/>`;
+      } else if (tp === 'fixed') {
+        bodySvg += `<rect x="-12" y="-14" width="12" height="28" fill="#334155" stroke="#34d399" stroke-width="2"/>`;
+      }
+      bodySvg += `</g>`;
+      if (sp.label) {
+        bodySvg += `<text x="${sx.toFixed(1)}" y="${(sy + 35).toFixed(1)}" text-anchor="middle" fill="#34d399" font-size="10.2" font-weight="700">${escHtml(sp.label)}</text>`;
+      }
+    }
+
+    // 4. Nodes & Hinges
+    for (const n of nodeMap.values()) {
+      const nx = toX(n.x), ny = toY(n.y);
+      bodySvg += `<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="4.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.6"/>`;
+      bodySvg += `<text x="${(nx + 9).toFixed(1)}" y="${(ny - 8).toFixed(1)}" fill="#f8fafc" font-size="11.5" font-weight="800">${escHtml(n.label)}</text>`;
+    }
+    for (const h of hinges) {
+      const n = nodeMap.get(String(h.node));
+      const hx = n ? toX(n.x) : toX(Number(h.x) || 0);
+      const hy = n ? toY(n.y) : toY(Number(h.y) || 0);
+      bodySvg += `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="6" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5"/>`;
+      if (h.label) bodySvg += `<text x="${hx.toFixed(1)}" y="${(hy - 11).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">${escHtml(h.label)}</text>`;
+    }
+
+    // 5. Section Cut Line (for Method of Sections or Internal Cut!)
+    if (cutLine) {
+      const cx1 = toX(Number(cutLine.x1) || 0), cy1 = toY(Number(cutLine.y1) || 0);
+      const cx2 = toX(Number(cutLine.x2) || 0), cy2 = toY(Number(cutLine.y2) || 0);
+      bodySvg += `<line x1="${cx1.toFixed(1)}" y1="${cy1.toFixed(1)}" x2="${cx2.toFixed(1)}" y2="${cy2.toFixed(1)}" stroke="#f43f5e" stroke-width="2.6" stroke-dasharray="8,5"/>`;
+      bodySvg += `<text x="${cx1.toFixed(1)}" y="${(Math.min(cy1, cy2) - 8).toFixed(1)}" text-anchor="middle" fill="#fb7185" font-size="11.5" font-weight="800">${escHtml(cutLine.label || 'Section a–a')}</text>`;
+    }
+
+    // 6. Force / Reaction / Cut Member / Moment Arrows
+    for (const f of forces) {
+      const n = f.node ? nodeMap.get(String(f.node)) : null;
+      const fx = n ? toX(n.x) : toX(Number(f.x) || 0);
+      const fy = n ? toY(n.y) : toY(Number(f.y) || 0);
+      const kind = String(f.kind || 'load').toLowerCase(); // load | reaction | cut_force | internal | moment
+
+      if (kind === 'moment') {
+        // Curved CCW/CW internal or applied moment arrow
+        bodySvg += `<path d="M ${(fx + 14).toFixed(1)} ${(fy + 16).toFixed(1)} A 20 20 0 1 0 ${(fx + 14).toFixed(1)} ${(fy - 16).toFixed(1)}" fill="none" stroke="#a78bfa" stroke-width="2.5" marker-end="url(#la-purple-${uid})"/>`;
+        if (f.label) {
+          bodySvg += `<text x="${(fx + 24).toFixed(1)}" y="${(fy - 22).toFixed(1)}" text-anchor="start" fill="#c4b5fd" font-size="11" font-weight="800">${escHtml(f.label)}</text>`;
+        }
+        continue;
+      }
+
+      const angDeg = Number(f.angle) !== undefined && !isNaN(Number(f.angle)) ? Number(f.angle) : -90;
+      const rad = angDeg * Math.PI / 180;
+      const cosA = Math.cos(rad), sinA = Math.sin(rad);
+      const len = 46;
+      const col = kind === 'reaction' ? '#34d399' : (kind === 'cut_force' || kind === 'internal' ? '#f59e0b' : '#fb7185');
+      const mk = kind === 'reaction' ? `la-green-${uid}` : (kind === 'cut_force' || kind === 'internal' ? `la-amber-${uid}` : `la-red-${uid}`);
+
+      let x1, y1, x2, y2, lx, ly, anchor = 'middle';
+      if (kind === 'cut_force' || kind === 'internal') {
+        const off = 10;
+        x1 = fx + off * cosA; y1 = fy - off * sinA;
+        x2 = fx + (len + off) * cosA; y2 = fy - (len + off) * sinA;
+        lx = fx + (len + off + 10) * cosA; ly = fy - (len + off + 12) * sinA;
+        if (cosA > 0.5) anchor = 'start';
+        else if (cosA < -0.5) anchor = 'end';
+        else if (sinA < -0.5) { lx += 10; anchor = 'start'; } // vertical down at cut face: place cleanly to right of cut line
+      } else {
+        x2 = fx - 6 * cosA; y2 = fy + 6 * sinA;
+        x1 = x2 - len * cosA; y1 = y2 + len * sinA;
+        lx = x1 - 10 * cosA; ly = y1 + 10 * sinA;
+      }
+      bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="2.5" marker-end="url(#${mk})"/>`;
+      if (f.label) {
+        bodySvg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anchor}" fill="${col}" font-size="11" font-weight="800">${escHtml(f.label)}</text>`;
+      }
+    }
+
+    // 7. Highlight Point (e.g. Concurrent Point O or Moment Center O!)
+    if (highlightPoint) {
+      const ox = toX(Number(highlightPoint.x) || 0);
+      const oy = toY(Number(highlightPoint.y) || 0);
+      bodySvg += `<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="10" fill="rgba(244,63,94,0.22)" stroke="#f43f5e" stroke-width="2.2"/>`;
+      bodySvg += `<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="3.5" fill="#f43f5e"/>`;
+      bodySvg += `<text x="${(ox + 14).toFixed(1)}" y="${(oy + 5).toFixed(1)}" fill="#fb7185" font-size="12" font-weight="800">${escHtml(highlightPoint.label || 'Point O')}</text>`;
+    }
+
+    // 8. Dimension lines
+    for (const d of dims) {
+      const dx1 = toX(Number(d.x1) || 0), dy1 = toY(Number(d.y1) || 0) + 34;
+      const dx2 = toX(Number(d.x2) || 0), dy2 = toY(Number(d.y2) || 0) + 34;
+      bodySvg += `<line x1="${dx1.toFixed(1)}" y1="${dy1.toFixed(1)}" x2="${dx2.toFixed(1)}" y2="${dy2.toFixed(1)}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,2"/>`;
+      bodySvg += `<text x="${((dx1 + dx2) / 2).toFixed(1)}" y="${((dy1 + dy2) / 2 + 13).toFixed(1)}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${escHtml(d.label || '')}</text>`;
+    }
+
+    const footerNote = sk.note || (sk.type === 'truss_full'
+      ? 'Blue = Tension (T) | Red = Compression (C) | Dashed Gray = Zero-Force Member (0)'
+      : 'Auto-Generated Structural Analysis Sketch');
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
+      ${svgDefs(uid)}
+      <text x="${W / 2}" y="22" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="700">${escHtml(sk.title || 'Structural Sketch')}</text>
+      ${bodySvg}
+      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="10.8">${escHtml(footerNote)}</text>
+    </svg>`;
+  }
+
+  /**
+   * Isolated Joint Free-Body Diagram Sketcher (for Lecture 3 Method of Joints!)
+   * sk = { title, jointName, vectors: [{ label, angle, kind: 'member'|'load'|'reaction', state: 'T'|'C'|'?' }] }
+   */
+  function renderJointFbdSketch(sk) {
+    const uid = nextUid();
+    const W = 480, H = 310;
+    const cx = W / 2 - 20, cy = H / 2 + 12;
+    const vecs = Array.isArray(sk.vectors) ? sk.vectors : [];
+
+    let vSvg = '';
+    for (const v of vecs) {
+      const ang = Number(v.angle) || 0;
+      const rad = ang * Math.PI / 180;
+      const cosA = Math.cos(rad), sinA = Math.sin(rad);
+      const len = 76;
+      const kind = String(v.kind || 'member').toLowerCase();
+      const st = String(v.state || '').toUpperCase();
+      const isComp = st === 'C' || st === 'COMPRESSION';
+      const col = kind === 'load' ? '#fb7185' : (kind === 'reaction' ? '#34d399' : (isComp ? '#fb7185' : '#38bdf8'));
+      const mk = kind === 'load' ? `la-red-${uid}` : (kind === 'reaction' ? `la-green-${uid}` : (isComp ? `la-red-${uid}` : `la-blue-${uid}`));
+
+      let x1, y1, x2, y2;
+      if (isComp) {
+        x1 = cx + (len + 12) * cosA; y1 = cy - (len + 12) * sinA;
+        x2 = cx + 12 * cosA; y2 = cy - 12 * sinA;
+      } else {
+        x1 = cx + 12 * cosA; y1 = cy - 12 * sinA;
+        x2 = cx + (len + 12) * cosA; y2 = cy - (len + 12) * sinA;
+      }
+
+      // Smart label placement cleanly outside arrowhead with zero overlap
+      let lx = cx + (len + 24) * cosA;
+      let ly = cy - (len + 24) * sinA;
+      let anchor = 'middle';
+      if (cosA > 0.45) { anchor = 'start'; lx = cx + (len + 20) * cosA; }
+      else if (cosA < -0.45) { anchor = 'end'; lx = cx + (len + 20) * cosA; }
+      else if (sinA > 0.5) { ly = cy - (len + 22); }
+      else { ly = cy + (len + 28); }
+
+      vSvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="2.8" marker-end="url(#${mk})"/>`;
+      const mod90 = Math.abs(((ang % 90) + 90) % 90);
+      if (mod90 > 2 && mod90 < 88) {
+        const ax = cx + 38 * Math.cos(rad * 0.5);
+        const ay = cy - 38 * Math.sin(rad * 0.5);
+        vSvg += `<text x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" fill="#fbbf24" font-size="10.5" font-weight="700">${fmt(Math.abs(ang), 1)}°</text>`;
+      }
+      vSvg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anchor}" fill="${col}" font-size="11.5" font-weight="800">${escHtml(v.label || '')}</text>`;
+    }
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
+      ${svgDefs(uid)}
+      <text x="${W / 2}" y="22" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">${escHtml(sk.title || ('Method of Joints — FBD of Joint ' + (sk.jointName || '')))}</text>
+
+      <!-- x-y reference axes -->
+      <line x1="36" y1="${cy}" x2="${W - 36}" y2="${cy}" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,4"/>
+      <line x1="${cx}" y1="42" x2="${cx}" y2="${H - 30}" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,4"/>
+      <text x="${W - 24}" y="${cy + 4}" fill="#64748b" font-size="11">+x</text>
+      <text x="${cx + 12}" y="48" fill="#64748b" font-size="11">+y</text>
+
+      ${vSvg}
+
+      <!-- Joint Pin -->
+      <circle cx="${cx}" cy="${cy}" r="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2.6"/>
+      <text x="${cx - 14}" y="${cy - 12}" text-anchor="end" fill="#fbbf24" font-size="12" font-weight="800">${escHtml(sk.jointName || 'J')}</text>
+
+      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="10.5">Away from pin = Tension (T) | Toward pin = Compression (C)</text>
+    </svg>`;
+  }
+
+  /**
+   * Lecture 1 Floor Framing Tributary Area Plan Sketch (One-Way / Two-Way Slab)
+   */
+  function renderTributarySketch(sk) {
+    const uid = nextUid();
+    const W = 540, H = 290;
+    const L1 = Math.max(1, Number(sk.L1) || 4); // shorter span
+    const L2 = Math.max(1, Number(sk.L2) || 10); // longer span
+    const ratio = L2 / L1;
+    const isOneWay = sk.slabType ? String(sk.slabType).toLowerCase().includes('one') : (ratio >= 2);
+    const padX = 75, padY = 58;
+    const bw = W - 2 * padX, bh = H - padY - 56;
+    const x0 = padX, y0 = padY;
+
+    let patSvg = '';
+    if (isOneWay) {
+      // One-way: shaded half-span tributary strip along the middle beam
+      patSvg += `<rect x="${x0}" y="${y0}" width="${bw}" height="${bh / 2}" fill="rgba(56,189,248,0.2)" stroke="#38bdf8" stroke-width="1.8"/>`;
+      patSvg += `<line x1="${x0}" y1="${y0 + bh / 2}" x2="${x0 + bw}" y2="${y0 + bh / 2}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,4"/>`;
+      patSvg += `<text x="${x0 + bw / 2}" y="${y0 + bh / 4 + 4}" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">One-Way Tributary Strip (width = L₁/2 = ${fmt(L1 / 2, 2)} m)</text>`;
+    } else {
+      // Two-way: 45-degree trapezoidal & triangular regions
+      const inset = Math.min(bw / 2, bh / 2);
+      patSvg += `<polygon points="${x0},${y0} ${x0 + bw},${y0} ${x0 + bw - inset},${y0 + bh / 2} ${x0 + inset},${y0 + bh / 2}" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.8"/>`;
+      patSvg += `<polygon points="${x0},${y0} ${x0 + inset},${y0 + bh / 2} ${x0},${y0 + bh}" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.8"/>`;
+      patSvg += `<polygon points="${x0 + bw},${y0} ${x0 + bw - inset},${y0 + bh / 2} ${x0 + bw},${y0 + bh}" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.8"/>`;
+      patSvg += `<text x="${x0 + bw / 2}" y="${y0 + bh / 4 + 4}" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="700">Two-Way Trapezoidal Load (45°)</text>`;
+    }
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
+      ${svgDefs(uid)}
+      <text x="${W / 2}" y="22" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">${escHtml(sk.title || 'Slab Tributary Area & Load Path')}</text>
+      <rect x="${x0}" y="${y0}" width="${bw}" height="${bh}" fill="rgba(30,41,59,0.75)" stroke="#94a3b8" stroke-width="2.4"/>
+      ${patSvg}
+      <text x="${W / 2}" y="${y0 + bh + 22}" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-weight="700">L₂ = ${fmt(L2, 2)} m | L₁ = ${fmt(L1, 2)} m | L₂ / L₁ = ${fmt(ratio, 2)} ${isOneWay ? '≥ 2 (One-Way Slab)' : '< 2 (Two-Way Slab)'}</text>
+      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${escHtml(sk.note || 'Tributary Load Transfer Diagram')}</text>
+    </svg>`;
+  }
+
+  // =========================================================================
+  // 3. AI STRUCTURAL ANALYSIS LECTURE SOLVER (Gemini Vision + Auto-Fallback)
+  // =========================================================================
+  function buildPrompt(lectureFilter, userNote) {
+    const filterNote = lectureFilter && lectureFilter !== 'auto'
+      ? `The student selected focus: ${LECTURES.find(l => l.id === lectureFilter)?.title || lectureFilter}.`
+      : 'Auto-detect which Structural Analysis Lecture (1, 2, 3, 4, or advanced) the problem belongs to.';
+
+    return `You are an expert university Structural Analysis professor (R.C. Hibbeler, "Structural Analysis", SI Units) helping an engineering student solve their lecture exercises clearly.
+${filterNote}
+
+SUPPORTED STRUCTURAL ANALYSIS LECTURES:
+- Lecture 1: Introduction to Structural Analysis — structural types, tributary areas, one-way (L2/L1 >= 2) vs two-way (L2/L1 < 2) slab load distribution, dead/live/wind load transfer onto beams, girders & columns.
+- Lecture 2: Analysis of Statically Determinate Structures — idealization, equations of equilibrium, support reactions, compound beams/frames with internal hinges, AND Determinacy, Indeterminacy & Stability classification:
+  * Beams/Frames: compare total unknowns r vs 3n (where n = number of rigid members separated by internal hinges/pins) OR external reactions r_ext vs 3 + e_c (where e_c = number of condition equations from hinges/rollers).
+  * CRITICAL GEOMETRIC STABILITY CHECK (NEVER SKIP!): Even if r >= 3n, a structure is UNSTABLE (US) if:
+    1) All reaction lines of action are CONCURRENT (intersect at a single common point O -> cannot resist moment about O!),
+    2) All reaction lines of action are PARALLEL (cannot resist force perpendicular to them!),
+    3) Partial / improper constraint (e.g. 3 collinear hinges forming a collapse mechanism, a rocker-pin link with zero lateral restraint, or an unstable sub-part even if another part is over-constrained!).
+  * If the uploaded image contains MULTIPLE sub-problems (like Q4 with parts a, b, c, d, e, f!), SOLVE EVERY SINGLE SUB-PROBLEM COMPLETELY and list each one clearly!
+- Lecture 3: Analysis of Statically Determinate Trusses —
+  * Truss determinacy & stability: compare (b + r) vs 2j (b = bars/members, r = external reactions, j = joints), PLUS internal/external geometric stability check (non-triangulated panel, concurrent/parallel reactions).
+  * Zero-Force Members (state both exact Hibbeler rules!).
+  * Method of Joints (solve joint-by-joint with ΣFx = 0, ΣFy = 0, clearly labeling Tension (T) or Compression (C) and sketching isolated joint FBDs!).
+  * Method of Sections (choose the exact cut passing through <= 3 unknown members, state which side Left/Right is isolated, choose smart moment center O to eliminate 2 unknowns, show full ΣM_O = 0, ΣFy = 0, ΣFx = 0, and sketch BOTH the cut line on the truss AND the isolated cut-section FBD!).
+- Lecture 4: Internal Loadings Developed in Structural Members — cut the beam/frame at the specified point, sketch the isolated cut Free-Body Diagram showing N, V, M using Hibbeler sign convention, compute exact N, V, M, and derive Shear/Moment functions V(x), M(x).
+
+Output ONLY a single valid JSON object matching this exact schema:
+{
+  "lecture": "Lecture 2 — Determinacy, Stability & Reactions" (or Lecture 1 / 3 / 4 / etc.),
+  "problemTitle": "Concise title (e.g. Q4: Classification of Determinacy & Stability (6 Structures))",
+  "problemSummary": "1–2 sentences summarizing what the exercise asks",
+  "classifications": [
+    {
+      "item": "Structure (a) / 1",
+      "verdict": "Unstable (US)" | "Statically Determinate (SD) & Stable" | "Statically Indeterminate (SID) — Degree 1 & Stable",
+      "status": "unstable" | "sd" | "sid",
+      "formulaCheck": "r = 3, n = 1  ⇒  r = 3n (3 = 3)",
+      "reason": "Exact theoretical & geometric reason (e.g. All three roller reaction lines of action are concurrent and intersect at a single point O, so the structure cannot resist a moment about O → Geometrically Unstable!)"
+    }
+  ],
+  "givenData": [
+    { "symbol": "b, r, j", "value": "9, 3, 6", "unit": "", "note": "bars, reactions, joints" }
+  ],
+  "finalAnswers": [
+    { "label": "Member Force F_BC", "value": "45.0 (C)", "unit": "kN" }
+  ],
+  "steps": [
+    {
+      "title": "Step 1 — Support Reactions (Global Equilibrium)",
+      "explanation": "Clear explanation of the method, FBD, or theory rule applied",
+      "equations": [
+        "\\Sigma M_A = 0: \\quad R_B(6\\text{ m}) - (20\\text{ kN})(3\\text{ m}) = 0 \\Rightarrow R_B = \\frac{60}{6} = 10\\text{ kN} \\uparrow"
+      ]
+    }
+  ],
+  "sketches": [
+    {
+      "type": "stability_diagram" | "truss_full" | "truss_section" | "joint_fbd" | "internal_cut" | "tributary_plan" | "general_fbd",
+      "title": "Clear sketch title (e.g. Structure (a): Concurrent Reaction Lines Meeting at Point O)",
+      "note": "Short explanatory caption below sketch",
+      "nodes": [{ "id": "A", "x": 0, "y": 0, "label": "A" }],
+      "members": [{ "from": "A", "to": "B", "state": "T" | "C" | "0" | "CUT" | "RIGID" | "", "label": "45 kN (C)" }],
+      "supports": [{ "node": "A", "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "label": "R_A" }],
+      "hinges": [{ "node": "C", "label": "Hinge" }],
+      "forces": [{ "node": "B", "angle": -90, "kind": "load" | "reaction" | "cut_force" | "internal", "label": "20 kN" }],
+      "cutLine": { "x1": 2.5, "y1": 3.5, "x2": 2.5, "y2": -0.5, "label": "Section a–a" },
+      "reactionLines": [{ "x1": 0, "y1": 0, "x2": 3, "y2": -2, "label": "Line of R_A" }],
+      "highlightPoint": { "x": 3, "y": -2, "label": "Concurrent Point O" },
+      "dims": [{ "x1": 0, "y1": 0, "x2": 4, "y2": 0, "label": "4 m" }],
+      "jointName": "A",
+      "vectors": [{ "label": "F_AB = 25 kN (C)", "angle": 53.1, "kind": "member", "state": "C" }],
+      "L1": 4, "L2": 10, "slabType": "one-way"
+    }
+  ]
+}
+
+CRITICAL QUALITY RULES:
+1. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, and ④ Final answer with units and (T)/(C) or direction arrow!
+2. Use clean standard LaTeX inside "equations" (like \\frac{A}{B}, \\sqrt{...}, \\Sigma M_A = 0, \\theta, \\text{ kN}) — our app renders all fractions, roots, and symbols into crisp textbook math!
+3. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill the "classifications" array (one card per structure in the picture!) with exact r, n, b, j, e_c counts AND exact geometric/theoretical reasons, AND include a "stability_diagram" sketch illustrating any concurrent point O, parallel reactions, or unstable mechanism!
+4. If the exercise is Method of Joints: include a "truss_full" sketch (color-coded T/C/0) PLUS 1–2 "joint_fbd" sketches showing the key isolated joint FBDs with angles!
+5. If the exercise is Method of Sections: include BOTH a "truss_section" sketch (showing the red dashed cut line "Section a–a" on the truss) AND a second "internal_cut" / "truss_section" sketch showing ONLY the isolated left or right cut FBD with the exposed cut member arrows and moment center O!
+6. If the exercise is Lecture 4 Internal Loadings (N, V, M): include an "internal_cut" sketch of the cut beam/frame segment with reactions, loads, and N_C, V_C, M_C arrows at the cut!
+7. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
+  }
+
+  async function analyzeLecturePhoto(dataUrl, lectureFilter, userNote, apiKey, onStatus) {
+    const key = (apiKey || '').trim();
+    if (!key) throw new Error('Please paste your free Google Gemini API key first (click "Get Free Key").');
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
+    if (!match) throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
+
+    const mimeType = match[1];
+    const base64Data = match[2];
+    const promptText = buildPrompt(lectureFilter, userNote);
+
+    let modelsToTry = ['gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
+    try {
+      const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+      if (listResp.ok) {
+        const listJson = await listResp.json();
+        const available = (listJson.models || [])
+          .filter(m =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            /gemini/i.test(m.name || '') &&
+            !/embedding|tts|imagen|veo|audio|aqa|bisheng|robotics|computer-use|lite-preview-02/i.test(m.name || '')
+          )
+          .map(m => String(m.name).replace(/^models\//, ''));
+        if (available.length > 0) {
+          const scoreModel = name => {
+            let s = 0;
+            if (/flash/i.test(name)) s += 100;
+            if (/pro/i.test(name)) s += 90;
+            if (/lite/i.test(name)) s -= 15;
+            if (/thinking|exp|preview/i.test(name)) s -= 8;
+            const ver = name.match(/gemini-(\d+(?:\.\d+)?)/i);
+            if (ver) s += parseFloat(ver[1]) * 20;
+            if (/latest/i.test(name)) s += 5;
+            return s;
+          };
+          available.sort((a, b) => scoreModel(b) - scoreModel(a));
+          modelsToTry = Array.from(new Set([...available.slice(0, 8), ...modelsToTry]));
+        }
+      }
+    } catch (e) {}
+
+    const sleep = ms => new Promise(res => setTimeout(res, ms));
+
+    const tryModel = async modelName => {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: mimeType, data: base64Data } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const msg = json?.error?.message || `HTTP ${resp.status}`;
+        const isAuthError = (resp.status === 400 || resp.status === 401 || resp.status === 403) &&
+          /api key|invalid|permission|denied|unauthorized|forbidden/i.test(msg);
+        if (isAuthError) throw new Error(`Gemini API Key Error: ${msg}`);
+        const isRetryable = resp.status === 404 || resp.status === 429 || resp.status >= 500 ||
+          /not found|no longer available|deprecated|not supported|high demand|overloaded|unavailable|resource_exhausted|quota|try again/i.test(msg);
+        return { ok: false, retryable: isRetryable, status: resp.status, msg };
+      }
+
+      const text = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+      if (!text.trim()) return { ok: false, retryable: true, status: 200, msg: 'Empty AI response' };
+
+      const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch (e) {
+        const fb = cleaned.indexOf('{'), lb = cleaned.lastIndexOf('}');
+        if (fb >= 0 && lb > fb) parsed = JSON.parse(cleaned.slice(fb, lb + 1));
+        else return { ok: false, retryable: true, status: 200, msg: 'Non-JSON AI response' };
+      }
+      return { ok: true, data: parsed, modelUsed: modelName };
+    };
+
+    let lastErr = null;
+    const busyModels = [];
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const modelName = modelsToTry[i];
+      if (onStatus) {
+        onStatus(i === 0
+          ? `🤖 Solving Structural Analysis exercise with ${modelName}…`
+          : `⏳ Previous model busy — automatically switching to ${modelName}…`);
+      }
+      const res = await tryModel(modelName);
+      if (res.ok) return res;
+      lastErr = new Error(`Gemini API Error (${modelName}): ${res.msg}`);
+      if (res.status === 429 || res.status >= 500 || /high demand|overloaded|unavailable/i.test(res.msg)) busyModels.push(modelName);
+      if (!res.retryable) throw lastErr;
+    }
+    if (busyModels.length > 0) {
+      if (onStatus) onStatus('⏳ Google AI servers busy — retrying in 2 seconds…');
+      await sleep(1500);
+      for (const modelName of busyModels.slice(0, 2)) {
+        if (onStatus) onStatus(`🔄 Retrying with ${modelName}…`);
+        const res = await tryModel(modelName);
+        if (res.ok) return res;
+        lastErr = new Error(`Gemini API Error (${modelName}): ${res.msg}`);
+      }
+    }
+    throw lastErr || new Error('Google Gemini servers are temporarily busy. Please try again in a few seconds.');
+  }
+
+  // =========================================================================
+  // 4. BUILT-IN INSTANT TEXTBOOK DEMOS (Lectures 1, 2, 3 & 4 — Work Offline!)
+  // =========================================================================
+  const OFFLINE_DEMOS = {
+    lec2_stability: {
+      lecture: 'Lecture 2 — Determinacy, Indeterminacy & Stability',
+      problemTitle: 'Q4 Demo: Classify Determinacy & Geometric Stability (Concurrent Reactions & Hinges)',
+      problemSummary: 'Classify three classic Lecture 2 structures as Statically Determinate (SD), Statically Indeterminate (SID with degree), or Unstable (US) using both equation counts (r vs 3n) and geometric stability theory.',
+      classifications: [
+        {
+          item: 'Structure (a) — 3-Roller Arch Frame',
+          verdict: 'Unstable (US) — Concurrent Reactions',
+          status: 'unstable',
+          formulaCheck: 'r = 3, n = 1  ⇒  r = 3n (3 = 3), BUT Geometrically Unstable',
+          reason: 'Even though r = 3n = 3, extending the lines of action of all 3 roller reactions shows they all intersect at one common concurrent point O. Under any load creating a moment about O, ΣM_O cannot be resisted → Unstable!'
+        },
+        {
+          item: 'Structure (d) — Three-Hinged Portal Frame',
+          verdict: 'Statically Determinate (SD) & Stable',
+          status: 'sd',
+          formulaCheck: 'r_ext = 4, e_c = 1  ⇒  r_ext = 3 + e_c (4 = 4)  [or r = 6 = 3n for n = 2]',
+          reason: 'The 2 base pins provide 4 external reactions and the top internal hinge supplies 1 condition equation (ΣM_hinge = 0). Because the 3 hinges are NOT collinear, the frame is properly constrained → SD & Stable.'
+        },
+        {
+          item: 'Structure (e) — Compound Beam-Column Frame',
+          verdict: 'Statically Indeterminate (SID) to 1st Degree & Stable',
+          status: 'sid',
+          formulaCheck: 'r_ext = 5, e_c = 1  ⇒  r_ext > 3 + e_c  ⇒  Degree i = 5 − 4 = 1',
+          reason: 'Wall pin (2) + middle roller (1) + base pin (2) = 5 external reactions vs. 4 available equations (3 global + 1 internal hinge). Properly constrained → SID to 1st degree & Stable.'
+        }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Governing Equations for Beams & Frames (Lecture 2 Theory)',
+          explanation: 'Always check BOTH the numerical count (necessary condition) AND the geometric arrangement of supports/hinges (sufficient condition).',
+          equations: [
+            '\\text{External + Internal Method: } r < 3n \\Rightarrow \\text{Unstable}, \\quad r = 3n \\Rightarrow \\text{SD}, \\quad r > 3n \\Rightarrow \\text{SID (degree } i = r - 3n\\text{)}',
+            '\\text{Equivalently with hinges } (e_c): \\quad r_{\\text{ext}} = 3 + e_c \\text{ (SD)}, \\quad i = r_{\\text{ext}} - (3 + e_c)'
+          ]
+        },
+        {
+          title: 'Step 2 — Structure (a): Why Concurrent Reactions Cause Instability',
+          explanation: 'Check the line of action perpendicular to each roller surface.',
+          equations: [
+            'r = 1 + 1 + 1 = 3, \\quad n = 1 \\Rightarrow r = 3n \\text{ (numerical count alone looks OK!)}',
+            '\\text{Geometric check: Lines of action of } R_1, R_2, R_3 \\text{ all meet at point } O \\Rightarrow \\Sigma M_O \\neq 0 \\Rightarrow \\text{UNSTABLE (US)}'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'stability_diagram',
+          title: 'Structure (a): Concurrent Roller Reaction Lines Intersecting at Point O → UNSTABLE',
+          note: 'All 3 reaction lines (dashed amber) pass through a single point O — cannot resist rotation about O!',
+          nodes: [
+            { id: 'L', x: 0, y: 2, label: 'R₁' },
+            { id: 'T', x: 2, y: 4, label: 'R₂' },
+            { id: 'R', x: 4, y: 2, label: 'R₃' }
+          ],
+          members: [
+            { from: 'L', to: 'T', state: 'RIGID' },
+            { from: 'T', to: 'R', state: 'RIGID' }
+          ],
+          supports: [
+            { node: 'L', type: 'roller', angle: 45 },
+            { node: 'T', type: 'roller', angle: 180 },
+            { node: 'R', type: 'roller', angle: -45 }
+          ],
+          reactionLines: [
+            { x1: 0, y1: 2, x2: 2, y2: 0, label: 'Line R₁' },
+            { x1: 2, y1: 4, x2: 2, y2: 0, label: 'Line R₂' },
+            { x1: 4, y1: 2, x2: 2, y2: 0, label: 'Line R₃' }
+          ],
+          highlightPoint: { x: 2, y: 0, label: 'Concurrent Point O (Unstable!)' }
+        }
+      ]
+    },
+    lec3_sections: {
+      lecture: 'Lecture 3 — Analysis of Statically Determinate Trusses (Method of Sections)',
+      problemTitle: 'Lecture 3 Demo: Method of Sections & Joint FBD for Pratt Truss',
+      problemSummary: 'Determine the forces in members BC, BF, and GF of the simply supported 3-panel Pratt truss (span 12 m, height 3 m) carrying a 40 kN downward load at joint G, and verify determinacy.',
+      classifications: [
+        {
+          item: 'Truss Determinacy & Stability Check',
+          verdict: 'Statically Determinate (SD) & Stable',
+          status: 'sd',
+          formulaCheck: 'b = 9, r = 3, j = 6  ⇒  b + r = 2j  (9 + 3 = 12 = 2 × 6)',
+          reason: 'Built strictly from stable rigid triangles with non-concurrent, non-parallel external supports (Pin at A + Roller at E).'
+        }
+      ],
+      finalAnswers: [
+        { label: 'Reaction R_Ay / R_Ey', value: '26.67 / 13.33', unit: 'kN ↑' },
+        { label: 'Member F_BC (Top Chord)', value: '17.78 (C)', unit: 'kN' },
+        { label: 'Member F_BF (Diagonal)', value: '22.22 (C)', unit: 'kN' },
+        { label: 'Member F_GF (Bottom Chord)', value: '35.56 (T)', unit: 'kN' }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Support Reactions (Global Equilibrium)',
+          explanation: 'Take moments about Pin A (total span = 12 m, 40 kN load at x = 4 m).',
+          equations: [
+            '\\Sigma M_A = 0: \\quad R_{Ey}(12\\text{ m}) - (40\\text{ kN})(4\\text{ m}) = 0 \\Rightarrow R_{Ey} = \\frac{160}{12} = 13.33\\text{ kN} \\uparrow',
+            '\\Sigma F_y = 0: \\quad R_{Ay} + 13.33 - 40 = 0 \\Rightarrow R_{Ay} = 26.67\\text{ kN} \\uparrow, \\quad R_{Ax} = 0'
+          ]
+        },
+        {
+          title: 'Step 2 — Cut Section a–a & Isolate Left Segment',
+          explanation: 'Pass Section a–a through members BC, BF, and GF (3 unknowns). Diagonal BF has 4:3:5 slope (cos θ = 4/5, sin θ = 3/5).',
+          equations: [
+            '\\Sigma M_B = 0 \\text{ (eliminates } F_{BC} \\text{ & } F_{BF}\\text{)}: \\quad F_{GF}(3\\text{ m}) - (26.67\\text{ kN})(4\\text{ m}) = 0 \\Rightarrow F_{GF} = \\frac{106.67}{3} = 35.56\\text{ kN (T)}',
+            '\\Sigma M_F = 0 \\text{ (eliminates } F_{GF} \\text{ & } F_{BF}\\text{)}: \\quad -F_{BC}(3\\text{ m}) + (40\\text{ kN})(4\\text{ m}) - (26.67\\text{ kN})(8\\text{ m}) = 0 \\Rightarrow F_{BC} = -\\frac{53.33}{3} = 17.78\\text{ kN (C)}',
+            '\\Sigma F_y = 0: \\quad 26.67 - 40 - F_{BF}\\left(\\frac{3}{5}\\right) = 0 \\Rightarrow F_{BF} = -\\frac{13.33 \\times 5}{3} = -22.22\\text{ kN} = 22.22\\text{ kN (C)}'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'truss_section',
+          title: 'Full Truss Showing Section Cut a–a Through Members BC, BF & GF',
+          note: 'Red dashed line slices exactly 3 unknown members: BC (C), BF (C), and GF (T)',
+          nodes: [
+            { id: 'A', x: 0, y: 0, label: 'A' },
+            { id: 'G', x: 4, y: 0, label: 'G' },
+            { id: 'F', x: 8, y: 0, label: 'F' },
+            { id: 'E', x: 12, y: 0, label: 'E' },
+            { id: 'B', x: 4, y: 3, label: 'B' },
+            { id: 'C', x: 8, y: 3, label: 'C' }
+          ],
+          members: [
+            { from: 'A', to: 'G', state: 'T' },
+            { from: 'G', to: 'F', state: 'CUT', label: 'F_GF' },
+            { from: 'F', to: 'E', state: 'T' },
+            { from: 'A', to: 'B', state: 'C' },
+            { from: 'B', to: 'C', state: 'CUT', label: 'F_BC' },
+            { from: 'C', to: 'E', state: 'C' },
+            { from: 'B', to: 'G', state: 'T' },
+            { from: 'B', to: 'F', state: 'CUT', label: 'F_BF' },
+            { from: 'C', to: 'F', state: '0', label: '0' }
+          ],
+          supports: [
+            { node: 'A', type: 'pin', label: 'R_Ay=26.7' },
+            { node: 'E', type: 'roller', label: 'R_Ey=13.3' }
+          ],
+          forces: [{ node: 'G', angle: -90, kind: 'load', label: '40 kN' }],
+          cutLine: { x1: 5.5, y1: 3.8, x2: 5.5, y2: -0.7, label: 'Section a–a' }
+        },
+        {
+          type: 'joint_fbd',
+          title: 'Method of Joints — Isolated FBD of Joint A (3-4-5 Triangle)',
+          jointName: 'A',
+          vectors: [
+            { label: 'R_Ay = 26.67 kN', angle: 90, kind: 'reaction', state: 'T' },
+            { label: 'F_AB = 44.44 kN (C)', angle: 36.9, kind: 'member', state: 'C' },
+            { label: 'F_AG = 35.56 kN (T)', angle: 0, kind: 'member', state: 'T' }
+          ]
+        }
+      ]
+    },
+    lec4_internal: {
+      lecture: 'Lecture 4 — Internal Loadings Developed in Structural Members',
+      problemTitle: 'Lecture 4 Demo: Internal Normal (N), Shear (V) & Moment (M) at Point C',
+      problemSummary: 'Determine the internal normal force N_C, shear force V_C, and bending moment M_C at point C (x = 3 m) of a 6 m simply supported beam carrying a 24 kN downward load at x = 2 m.',
+      finalAnswers: [
+        { label: 'Internal Normal N_C', value: '0', unit: 'kN' },
+        { label: 'Internal Shear V_C', value: '−8.0', unit: 'kN' },
+        { label: 'Internal Moment M_C', value: '+24.0', unit: 'kN·m' }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Support Reactions (Global Equilibrium)',
+          explanation: 'Find reaction R_A at left pin support before cutting the beam.',
+          equations: [
+            '\\Sigma M_B = 0: \\quad -R_{Ay}(6\\text{ m}) + (24\\text{ kN})(4\\text{ m}) = 0 \\Rightarrow R_{Ay} = \\frac{96}{6} = 16\\text{ kN} \\uparrow'
+          ]
+        },
+        {
+          title: 'Step 2 — Cut Section at C (x = 3 m) & Apply Equilibrium to Left Segment',
+          explanation: 'Draw the left segment AC (length 3 m) with positive internal sign conventions: N_C right, V_C down, M_C counter-clockwise.',
+          equations: [
+            '\\Sigma F_x = 0 \\Rightarrow N_C = 0\\text{ kN}',
+            '\\Sigma F_y = 0: \\quad 16 - 24 - V_C = 0 \\Rightarrow V_C = -8.0\\text{ kN}',
+            '\\Sigma M_C = 0: \\quad M_C + (24\\text{ kN})(1\\text{ m}) - (16\\text{ kN})(3\\text{ m}) = 0 \\Rightarrow M_C = 48 - 24 = +24.0\\text{ kN}\\cdot\\text{m}'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'internal_cut',
+          title: 'Isolated Left Cut-Section FBD (Segment A–C, x = 0 to 3 m)',
+          note: 'Cut at C exposes internal normal N_C = 0, shear V_C = −8 kN, and moment M_C = +24 kN·m',
+          nodes: [
+            { id: 'A', x: 0, y: 0, label: 'A (x=0)' },
+            { id: 'P', x: 2, y: 0, label: 'x=2m' },
+            { id: 'C', x: 3, y: 0, label: 'Cut C (x=3m)' }
+          ],
+          members: [
+            { from: 'A', to: 'P', state: 'RIGID' },
+            { from: 'P', to: 'C', state: 'RIGID' }
+          ],
+          supports: [{ node: 'A', type: 'pin', label: 'R_Ay=16 kN' }],
+          forces: [
+            { node: 'P', angle: -90, kind: 'load', label: '24 kN' },
+            { node: 'C', angle: 0, kind: 'internal', label: 'N_C = 0' },
+            { node: 'C', angle: -90, kind: 'internal', label: 'V_C = −8 kN' },
+            { node: 'C', kind: 'moment', label: 'M_C = +24 kN·m' }
+          ],
+          cutLine: { x1: 3, y1: 1.2, x2: 3, y2: -1.2, label: 'Cut at C' }
+        }
+      ]
+    },
+    lec1_tributary: {
+      lecture: 'Lecture 1 — Introduction & Tributary Load Transfer',
+      problemTitle: 'Lecture 1 Demo: One-Way Floor Slab Load Path to Interior Beam',
+      problemSummary: 'A floor slab (span L₁ = 4 m, beam length L₂ = 10 m) supports a total factored surface load q = 8 kN/m². Determine whether it acts as one-way or two-way and compute the line load w on an interior beam.',
+      finalAnswers: [
+        { label: 'Slab Action (L₂ / L₁)', value: '2.50 ≥ 2 (One-Way)', unit: '' },
+        { label: 'Interior Beam Line Load w', value: '32.0', unit: 'kN/m' }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Check One-Way vs. Two-Way Slab Ratio',
+          explanation: 'Compare the longer span L₂ to the shorter span L₁.',
+          equations: [
+            '\\frac{L_2}{L_1} = \\frac{10\\text{ m}}{4\\text{ m}} = 2.50 \\ge 2 \\Rightarrow \\text{One-Way Slab (load transfers along short span } L_1\\text{)}'
+          ]
+        },
+        {
+          title: 'Step 2 — Tributary Width & Distributed Beam Load',
+          explanation: 'An interior beam carries half of each adjacent bay (L₁/2 + L₁/2 = L₁).',
+          equations: [
+            'b_{\\text{trib}} = \\frac{L_1}{2} + \\frac{L_1}{2} = 2 + 2 = 4.0\\text{ m}',
+            'w = q \\cdot b_{\\text{trib}} = (8\\text{ kN/m}^2)(4.0\\text{ m}) = 32.0\\text{ kN/m}'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'tributary_plan',
+          title: 'Floor Slab Tributary Width Plan (One-Way Action, L₂/L₁ = 2.50)',
+          L1: 4, L2: 10, slabType: 'one-way',
+          note: 'Interior beam collects L₁/2 = 2 m from each side → w = 8 × 4 = 32 kN/m'
+        }
+      ]
+    }
+  };
+
+  // =========================================================================
+  // 5. RENDER RESULT HTML FOR CENTER STAGE (MechMat Studio Style!)
+  // =========================================================================
+  function buildResultHtml(data, modelUsed) {
+    if (!data) {
+      return `
+        <div class="ls-welcome">
+          <div class="ls-card">
+            <div class="ls-card-title">
+              <span>🎓 Structural Analysis Lecture Solver (Lectures 1–4 &amp; Expandable)</span>
+              <span class="ls-badge green">AI + Pretty Math + Auto-Sketch</span>
+            </div>
+            <p class="ls-muted">
+              Upload, drag-and-drop, or press <kbd>Ctrl + V</kbd> to paste <strong>any</strong> Structural Analysis lecture exercise picture on the left panel.
+              2D STT automatically identifies the lecture, writes the <strong>full unabridged calculation in clean textbook math</strong>, and <strong>auto-sketches</strong> every diagram you need:
+            </p>
+            <div class="ls-feat-grid">
+              <div class="ls-feat">
+                <strong>📐 Lecture 1 · Load Paths &amp; Tributary Areas</strong>
+                <span>One-way vs two-way slab ratio check (L₂ / L₁), tributary strips &amp; beam/girder line loads.</span>
+              </div>
+              <div class="ls-feat">
+                <strong>⚖️ Lecture 2 · Determinacy, Stability &amp; Reactions</strong>
+                <span>Exact SD / SID (degree) / Unstable verdict with formula count (r vs 3n) + geometric proof (concurrent point O, parallel rollers, collinear hinges!).</span>
+              </div>
+              <div class="ls-feat">
+                <strong>🔺 Lecture 3 · Trusses (Joints &amp; Sections)</strong>
+                <span>Truss stability (b+r vs 2j), zero-force members, isolated Joint FBDs &amp; Method of Sections cut-line + cut-segment sketches!</span>
+              </div>
+              <div class="ls-feat">
+                <strong>✂️ Lecture 4 · Internal Loadings (N, V, M)</strong>
+                <span>Cut-section Free-Body Diagrams showing N, V, M at any point + full shear &amp; moment equations.</span>
+              </div>
+            </div>
+            <div style="margin-top:14px;font-size:12px;color:#94a3b8;">
+              💡 <strong>Tip:</strong> Try one of the 4 instant offline Lecture Demos in the left panel right now, or paste your own lecture screenshot with <kbd>Ctrl + V</kbd>!
+            </div>
+          </div>
+        </div>`;
+    }
+
+    const classCards = (data.classifications || []).map(c => {
+      const st = String(c.status || '').toLowerCase();
+      const cls = st === 'unstable' ? 'red' : (st === 'sid' ? 'amber' : 'green');
+      return `
+        <div class="ls-class-card ${cls}">
+          <div class="ls-class-hdr">
+            <strong>${escHtml(c.item || 'Structure')}</strong>
+            <span class="ls-badge ${cls}">${escHtml(c.verdict || '')}</span>
+          </div>
+          ${c.formulaCheck ? `<div class="formula-line" style="margin:6px 0;">${renderPrettyMath(c.formulaCheck)}</div>` : ''}
+          <p class="ls-class-reason">${escHtml(c.reason || '')}</p>
+        </div>`;
+    }).join('');
+
+    const ansCards = (data.finalAnswers || []).map(a => `
+      <div class="ls-kpi">
+        <div class="ls-kpi-lbl">${escHtml(a.label)}</div>
+        <div class="ls-kpi-val">${escHtml(a.value)} <small>${escHtml(a.unit || '')}</small></div>
+      </div>`).join('');
+
+    const givenRows = (data.givenData || []).map(g => `
+      <tr>
+        <td><strong>${renderPrettyMath(g.symbol)}</strong></td>
+        <td>${escHtml(g.value)} ${escHtml(g.unit || '')}</td>
+        <td style="opacity:0.78;">${escHtml(g.note || '')}</td>
+      </tr>`).join('');
+
+    const sketchesHtml = (data.sketches || []).map((sk, idx) => {
+      const svg = renderStructuralSketch(sk);
+      if (!svg) return '';
+      const skId = `ls_sk_${idx}`;
+      return `
+        <div class="ls-sketch-block">
+          <div class="ls-sketch-hdr">
+            <span>✏️ ${escHtml(sk.title || 'Engineering Sketch')}</span>
+            <button type="button" class="btn btn-muted btn-sm" data-ls-dl="${skId}">⬇ Download SVG</button>
+          </div>
+          <div class="ls-sketch-box" id="${skId}">${svg}</div>
+        </div>`;
+    }).join('');
+
+    const stepsHtml = (data.steps || []).map(st => `
+      <div class="ls-step-card">
+        <h4>${escHtml(st.title)}</h4>
+        ${st.explanation ? `<p class="ls-step-exp">${escHtml(st.explanation)}</p>` : ''}
+        ${(st.equations || st.formulas || []).map(eq => `<div class="formula-line">${renderPrettyMath(eq)}</div>`).join('')}
+      </div>`).join('');
+
+    return `
+      <div class="ls-sheet">
+        <div class="ls-card">
+          <div class="ls-card-title">
+            <span>${escHtml(data.problemTitle || 'Solved Structural Analysis Exercise')}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="ls-badge">${escHtml(data.lecture || 'Structural Analysis')}</span>
+              ${modelUsed ? `<span class="ls-badge green">${escHtml(modelUsed)}</span>` : ''}
+              <button type="button" class="btn btn-muted btn-sm" id="btnLsPrint">🖨 Print / PDF</button>
+            </div>
+          </div>
+          <p class="ls-muted">${escHtml(data.problemSummary || '')}</p>
+          ${ansCards ? `<div class="ls-kpi-grid">${ansCards}</div>` : ''}
+          ${classCards ? `<div class="ls-class-list">${classCards}</div>` : ''}
+        </div>
+
+        ${sketchesHtml ? `
+          <div class="ls-card">
+            <div class="ls-card-title"><span>📐 Auto-Generated Engineering Sketches &amp; Cut Diagrams</span><span class="ls-badge amber">Vector SVG</span></div>
+            ${sketchesHtml}
+          </div>` : ''}
+
+        <div class="ls-card">
+          <div class="ls-card-title"><span>📝 Complete Step-by-Step Calculation Method (Full Derivation)</span></div>
+          ${givenRows ? `
+            <table class="ls-given-table">
+              <thead><tr><th>Symbol</th><th>Given Value</th><th>Notes</th></tr></thead>
+              <tbody>${givenRows}</tbody>
+            </table>` : ''}
+          <div class="ls-steps-list">${stepsHtml}</div>
+        </div>
+      </div>`;
+  }
+
+  global.LectureSolver = {
+    LECTURES,
+    OFFLINE_DEMOS,
+    getSavedApiKey,
+    saveApiKey,
+    renderPrettyMath,
+    renderStructuralSketch,
+    analyzeLecturePhoto,
+    buildResultHtml
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /**
  * 2D Structural Analysis Tool — Application Controller
  * Full 11-step workflow matching PermaLearn 2D-SAT:
@@ -6658,6 +8026,12 @@ CRITICAL ENGINEERING RULES:
     scannerMode: 'photo', // 'photo' | 'building'
     aiStatus: null,       // { type: 'busy'|'ok'|'err', text }
     aiBanner: null,       // banner text shown in Solution after AI import
+    lectureFilter: 'auto',
+    lectureImg: '',
+    lectureNote: '',
+    lectureStatus: null,  // { type: 'busy'|'ok'|'err', text }
+    lectureResult: null,
+    lectureModel: '',
     buildingCfg: {
       stories: 3, bays: 2, storyH: 3.5, bayW: 5,
       baseType: 'fixed', floorUDL: 18, roofUDL: 12,
@@ -6975,15 +8349,17 @@ CRITICAL ENGINEERING RULES:
 
     state.lastResult = result;
 
-    // Toggle between 2D Interactive Canvas, Calculation Method Sheet, and Building Scanner
+    // Toggle between 2D Interactive Canvas, Calculation Method Sheet, Building Scanner, and Lecture Solver
     const isCalc = state.activeStep === 'calcMethod';
     const isScan = state.activeStep === 'scanner';
-    $('canvasViewport').style.display = (isCalc || isScan) ? 'none' : '';
+    const isLec = state.activeStep === 'lectureSolver';
+    $('canvasViewport').style.display = (isCalc || isScan || isLec) ? 'none' : '';
     $('calcViewport').style.display = isCalc ? '' : 'none';
     $('scannerViewport').style.display = isScan ? '' : 'none';
+    if ($('lectureViewport')) $('lectureViewport').style.display = isLec ? '' : 'none';
     const statusBar = document.querySelector('.canvas-status-bar');
-    if (statusBar) statusBar.style.display = (isCalc || isScan) ? 'none' : '';
-    $('resultsDrawer').style.display = (isCalc || isScan) ? 'none' : '';
+    if (statusBar) statusBar.style.display = (isCalc || isScan || isLec) ? 'none' : '';
+    $('resultsDrawer').style.display = (isCalc || isScan || isLec) ? 'none' : '';
 
     if (isCalc) {
       renderCalcSheet();
@@ -6991,6 +8367,10 @@ CRITICAL ENGINEERING RULES:
     }
     if (isScan) {
       renderScannerStage();
+      return;
+    }
+    if (isLec) {
+      renderLectureStage();
       return;
     }
 
@@ -7102,6 +8482,32 @@ CRITICAL ENGINEERING RULES:
         if (f && f.type.startsWith('image/')) photoScanner.loadImageFromFile(f);
       });
     }
+  }
+
+  function renderLectureStage() {
+    const vp = $('lectureViewport');
+    if (!vp || !window.LectureSolver) return;
+    vp.innerHTML = window.LectureSolver.buildResultHtml(state.lectureResult, state.lectureModel);
+    $('btnLsPrint')?.addEventListener('click', () => window.print());
+    vp.querySelectorAll('button[data-ls-dl]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const box = $(btn.getAttribute('data-ls-dl'));
+        const svg = box?.querySelector('svg');
+        if (!svg) return;
+        downloadBlob(svg.outerHTML, `${btn.getAttribute('data-ls-dl')}.svg`, 'image/svg+xml;charset=utf-8');
+      });
+    });
+  }
+
+  function loadLectureImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.lectureImg = reader.result;
+      state.lectureStatus = { type: 'ok', text: '✅ Exercise picture loaded! Click "Solve Lecture Exercise & Auto-Sketch" below.' };
+      if (state.activeStep === 'lectureSolver') renderContextPanel();
+    };
+    reader.readAsDataURL(file);
   }
 
   function onCanvasHover(hit, world) {
@@ -8703,6 +10109,115 @@ CRITICAL ENGINEERING RULES:
           importGeneratedModel(bModel, true);
         });
       }
+      return;
+    }
+
+    // STEP 14: STRUCTURAL ANALYSIS LECTURE SOLVER (AI + Pretty Math + Auto-Sketcher)
+    if (step === 'lectureSolver' && window.LectureSolver) {
+      const LS = window.LectureSolver;
+      const savedKey = LS.getSavedApiKey();
+      const lecOpts = LS.LECTURES.map(l => `<option value="${l.id}" ${state.lectureFilter === l.id ? 'selected' : ''}>${l.num}: ${l.title}</option>`).join('');
+      const st = state.lectureStatus;
+      const statusHtml = st
+        ? `<div class="ai-status ${st.type === 'err' ? 'err' : (st.type === 'ok' ? 'ok' : 'busy')}" style="margin-top:8px;font-size:11.5px;padding:7px 9px;border-radius:7px;background:${st.type === 'err' ? 'rgba(244,63,94,0.16)' : (st.type === 'ok' ? 'rgba(52,211,153,0.15)' : 'rgba(56,189,248,0.15)')};color:${st.type === 'err' ? '#fb7185' : (st.type === 'ok' ? '#34d399' : '#38bdf8')};">${st.text}</div>`
+        : '';
+
+      panel.innerHTML = `
+        <div>
+          <h2 class="panel-heading">🎓 Lecture Solver (AI)</h2>
+          <p class="panel-sub">Upload any Structural Analysis exercise picture (Lectures 1–4+) for full textbook math &amp; auto-sketches.</p>
+        </div>
+
+        <div class="field">
+          <label for="lsLectureSelect">Lecture Topic Filter</label>
+          <select id="lsLectureSelect">${lecOpts}</select>
+        </div>
+
+        <div class="ls-dropzone" id="lsDropzone">
+          <div style="font-size:22px;">📸</div>
+          <div style="font-weight:700;font-size:12px;">Click, Drag Photo, or Press <kbd>Ctrl + V</kbd></div>
+          <div style="font-size:10.5px;opacity:0.75;margin-top:2px;">Determinacy Qs, Method of Joints/Sections, Internal N/V/M</div>
+          ${state.lectureImg ? `<img src="${state.lectureImg}" alt="Uploaded Exercise" />` : ''}
+        </div>
+
+        <div class="field" style="margin-top:10px;">
+          <label for="lsUserNote">Optional Note / Specific Question</label>
+          <textarea id="lsUserNote" rows="2" placeholder="e.g. Classify all structures (SD/SID/US) and explain why, or solve by Method of Sections..." style="width:100%;border-radius:7px;padding:7px;font-size:12px;background:var(--bg-input,#0f172a);color:var(--text-main,#f1f5f9);border:1px solid var(--border,#334155);resize:vertical;">${state.lectureNote || ''}</textarea>
+        </div>
+
+        <div class="field">
+          <label for="lsApiKey" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>Gemini API Key ${savedKey ? '(Saved ✓)' : ''}</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#38bdf8;font-size:10.5px;text-decoration:none;">Get Free Key ↗</a>
+          </label>
+          <input type="password" id="lsApiKey" value="${savedKey}" placeholder="Paste free AIza... key" />
+        </div>
+
+        <button type="button" id="btnLsSolve" class="btn btn-blue" style="width:100%;background:linear-gradient(135deg,#7c3aed,#2563eb);font-weight:700;padding:10px;">✨ Solve Lecture Exercise &amp; Auto-Sketch</button>
+        ${statusHtml}
+
+        <div style="margin-top:14px;padding-top:11px;border-top:1px solid var(--border,#263244);">
+          <div style="font-size:11px;font-weight:700;color:var(--text-muted,#94a3b8);margin-bottom:6px;">Instant Offline Lecture Demos:</div>
+          <div class="ls-demo-grid">
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec1_tributary">Lec 1 · Tributary Slab</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec2_stability">Lec 2 · Stability Q4</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_sections">Lec 3 · Truss Sections</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal">Lec 4 · Cut N, V, M</button>
+          </div>
+        </div>
+      `;
+
+      $('lsLectureSelect').addEventListener('change', e => { state.lectureFilter = e.target.value; });
+      $('lsUserNote').addEventListener('input', e => { state.lectureNote = e.target.value; });
+      $('lsApiKey').addEventListener('change', e => LS.saveApiKey(e.target.value));
+
+      const dz = $('lsDropzone');
+      dz.addEventListener('click', () => $('lectureFileInput').click());
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', e => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        loadLectureImageFile(e.dataTransfer.files?.[0]);
+      });
+
+      $('btnLsSolve').addEventListener('click', async () => {
+        const key = $('lsApiKey').value.trim();
+        LS.saveApiKey(key);
+        const btn = $('btnLsSolve');
+        btn.disabled = true;
+        state.lectureStatus = { type: 'busy', text: '🤖 Reading Structural Analysis picture…' };
+        renderContextPanel();
+        try {
+          const res = await LS.analyzeLecturePhoto(state.lectureImg, state.lectureFilter, state.lectureNote, key, msg => {
+            state.lectureStatus = { type: 'busy', text: msg };
+            const el = panel.querySelector('.ai-status');
+            if (el) el.textContent = msg;
+          });
+          state.lectureResult = res.data;
+          state.lectureModel = res.modelUsed;
+          state.lectureStatus = { type: 'ok', text: `✅ Solved with ${res.modelUsed}! View full math & sketches on the right.` };
+          renderLectureStage();
+          renderContextPanel();
+        } catch (err) {
+          state.lectureStatus = { type: 'err', text: `⚠ ${err.message}` };
+          renderContextPanel();
+        }
+      });
+
+      panel.querySelectorAll('button[data-ls-demo]').forEach(b => {
+        b.addEventListener('click', () => {
+          const d = LS.OFFLINE_DEMOS[b.getAttribute('data-ls-demo')];
+          if (!d) return;
+          state.lectureResult = d;
+          state.lectureModel = 'Built-in Lecture Demo';
+          state.lectureStatus = { type: 'ok', text: '✅ Loaded instant offline lecture demo!' };
+          renderLectureStage();
+          renderContextPanel();
+        });
+      });
+
+      return;
     }
   }
 
@@ -8834,9 +10349,24 @@ CRITICAL ENGINEERING RULES:
       photoScanner.loadImageFromFile(f);
       e.target.value = '';
     });
+    $('lectureFileInput')?.addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      loadLectureImageFile(f);
+      e.target.value = '';
+    });
     window.addEventListener('paste', e => {
-      if (state.activeStep !== 'scanner' || state.scannerMode !== 'photo') return;
       const items = e.clipboardData?.items || [];
+      if (state.activeStep === 'lectureSolver') {
+        for (const item of items) {
+          if (item.type && item.type.startsWith('image/')) {
+            const f = item.getAsFile();
+            if (f) { loadLectureImageFile(f); break; }
+          }
+        }
+        return;
+      }
+      if (state.activeStep !== 'scanner' || state.scannerMode !== 'photo') return;
       for (const item of items) {
         if (item.type && item.type.startsWith('image/')) {
           const f = item.getAsFile();
