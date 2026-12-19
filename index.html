@@ -1647,6 +1647,18 @@ body.light-mode .m-text { color: #334155; }
 body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
 .ls-demo-btn:hover { border-color: #a78bfa; color: #a78bfa; }
 
+.ls-spinner {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 4px solid rgba(56, 189, 248, 0.2);
+  border-top-color: #38bdf8;
+  border-right-color: #a78bfa;
+  animation: lsSpin 0.85s linear infinite;
+}
+@keyframes lsSpin { to { transform: rotate(360deg); } }
+
 </style>
 </head>
 <body>
@@ -6961,10 +6973,10 @@ CRITICAL ENGINEERING RULES:
     }
     const spanX = Math.max(maxX - minX, 1);
     const spanY = Math.max(maxY - minY, 1);
-    const padL = 88, padR = 88, padT = 64, padB = 64;
+    const padL = 88, padR = 152, padT = 64, padB = 64;
     const sc = Math.min((W - padL - padR) / spanX, (H - padT - padB) / spanY);
     const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
-    const toX = x => W / 2 + (x - midX) * sc;
+    const toX = x => padL + (W - padL - padR) / 2 + (x - midX) * sc;
     const toY = y => H / 2 + 4 - (y - midY) * sc;
 
     let bodySvg = '';
@@ -7032,8 +7044,9 @@ CRITICAL ENGINEERING RULES:
     // 4. Nodes & Hinges
     for (const n of nodeMap.values()) {
       const nx = toX(n.x), ny = toY(n.y);
+      const isRightEdge = Math.abs(n.x - maxX) < 1e-4 && forces.some(f => String(f.node) === n.id && (f.kind === 'internal' || f.kind === 'cut_force' || f.kind === 'moment'));
       bodySvg += `<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="4.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.6"/>`;
-      bodySvg += `<text x="${(nx + 9).toFixed(1)}" y="${(ny - 8).toFixed(1)}" fill="#f8fafc" font-size="11.5" font-weight="800">${escHtml(n.label)}</text>`;
+      bodySvg += `<text x="${(isRightEdge ? nx - 10 : nx + 9).toFixed(1)}" y="${(ny - 10).toFixed(1)}" text-anchor="${isRightEdge ? 'end' : 'start'}" fill="#f8fafc" font-size="11.5" font-weight="800">${escHtml(n.label)}</text>`;
     }
     for (const h of hinges) {
       const n = nodeMap.get(String(h.node));
@@ -7060,9 +7073,9 @@ CRITICAL ENGINEERING RULES:
 
       if (kind === 'moment') {
         // Curved CCW/CW internal or applied moment arrow
-        bodySvg += `<path d="M ${(fx + 14).toFixed(1)} ${(fy + 16).toFixed(1)} A 20 20 0 1 0 ${(fx + 14).toFixed(1)} ${(fy - 16).toFixed(1)}" fill="none" stroke="#a78bfa" stroke-width="2.5" marker-end="url(#la-purple-${uid})"/>`;
+        bodySvg += `<path d="M ${(fx + 14).toFixed(1)} ${(fy + 18).toFixed(1)} A 22 22 0 1 0 ${(fx + 14).toFixed(1)} ${(fy - 18).toFixed(1)}" fill="none" stroke="#a78bfa" stroke-width="2.5" marker-end="url(#la-purple-${uid})"/>`;
         if (f.label) {
-          bodySvg += `<text x="${(fx + 24).toFixed(1)}" y="${(fy - 22).toFixed(1)}" text-anchor="start" fill="#c4b5fd" font-size="11" font-weight="800">${escHtml(f.label)}</text>`;
+          bodySvg += `<text x="${(fx + 22).toFixed(1)}" y="${(fy - 26).toFixed(1)}" text-anchor="start" fill="#c4b5fd" font-size="11" font-weight="800">${escHtml(f.label)}</text>`;
         }
         continue;
       }
@@ -7364,22 +7377,36 @@ CRITICAL QUALITY RULES:
 
     const tryModel = async modelName => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: promptText },
-              { inline_data: { mime_type: mimeType, data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: 'application/json'
-          }
-        })
-      });
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 28000) : null;
+      let resp;
+      try {
+        resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 8192,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+      } catch (fetchErr) {
+        if (timer) clearTimeout(timer);
+        if (fetchErr && fetchErr.name === 'AbortError') {
+          return { ok: false, retryable: true, status: 504, msg: 'Timed out after 28s (model busy)' };
+        }
+        return { ok: false, retryable: true, status: 0, msg: fetchErr?.message || 'Network error' };
+      }
+      if (timer) clearTimeout(timer);
 
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok) {
@@ -7392,7 +7419,9 @@ CRITICAL QUALITY RULES:
         return { ok: false, retryable: isRetryable, status: resp.status, msg };
       }
 
-      const text = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+      const parts = json?.candidates?.[0]?.content?.parts || [];
+      const answerParts = parts.filter(p => !p.thought && typeof p.text === 'string');
+      const text = (answerParts.length > 0 ? answerParts : parts).map(p => p.text || '').join('\n');
       if (!text.trim()) return { ok: false, retryable: true, status: 200, msg: 'Empty AI response' };
 
       const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
@@ -7401,8 +7430,15 @@ CRITICAL QUALITY RULES:
         parsed = JSON.parse(cleaned);
       } catch (e) {
         const fb = cleaned.indexOf('{'), lb = cleaned.lastIndexOf('}');
-        if (fb >= 0 && lb > fb) parsed = JSON.parse(cleaned.slice(fb, lb + 1));
-        else return { ok: false, retryable: true, status: 200, msg: 'Non-JSON AI response' };
+        if (fb >= 0 && lb > fb) {
+          try {
+            parsed = JSON.parse(cleaned.slice(fb, lb + 1));
+          } catch (e2) {
+            return { ok: false, retryable: true, status: 200, msg: 'Malformed JSON AI response' };
+          }
+        } else {
+          return { ok: false, retryable: true, status: 200, msg: 'Non-JSON AI response' };
+        }
       }
       return { ok: true, data: parsed, modelUsed: modelName };
     };
@@ -7684,7 +7720,19 @@ CRITICAL QUALITY RULES:
   // =========================================================================
   // 5. RENDER RESULT HTML FOR CENTER STAGE (MechMat Studio Style!)
   // =========================================================================
-  function buildResultHtml(data, modelUsed) {
+  function buildResultHtml(data, modelUsed, solvingState) {
+    if (solvingState && solvingState.busy) {
+      return `
+        <div class="ls-welcome">
+          <div class="ls-card" style="text-align:center;padding:34px 22px;">
+            <div class="ls-spinner"></div>
+            <div style="font-size:16px;font-weight:800;margin-top:14px;color:var(--text-main,#f1f5f9);">Analyzing Your Structural Analysis Exercise…</div>
+            <div id="lsCenterStatusText" style="font-size:13px;color:#38bdf8;font-weight:600;margin-top:6px;">${escHtml(solvingState.text || 'Reading diagram & solving step-by-step…')}</div>
+            <div style="font-size:11.5px;color:var(--text-muted,#94a3b8);margin-top:6px;">If one Gemini model is busy, 2D STT automatically switches to the next fast model.</div>
+            ${solvingState.img ? `<img src="${solvingState.img}" alt="Analyzing exercise" style="max-width:420px;max-height:220px;border-radius:10px;border:1px solid var(--border,#334155);margin-top:16px;object-fit:contain;" />` : ''}
+          </div>
+        </div>`;
+    }
     if (!data) {
       return `
         <div class="ls-welcome">
@@ -8029,6 +8077,8 @@ CRITICAL QUALITY RULES:
     lectureFilter: 'auto',
     lectureImg: '',
     lectureNote: '',
+    lectureAutoSolve: true,
+    lectureSolving: false,
     lectureStatus: null,  // { type: 'busy'|'ok'|'err', text }
     lectureResult: null,
     lectureModel: '',
@@ -8487,7 +8537,10 @@ CRITICAL QUALITY RULES:
   function renderLectureStage() {
     const vp = $('lectureViewport');
     if (!vp || !window.LectureSolver) return;
-    vp.innerHTML = window.LectureSolver.buildResultHtml(state.lectureResult, state.lectureModel);
+    const solvingState = state.lectureSolving
+      ? { busy: true, text: state.lectureStatus?.text || 'Solving…', img: state.lectureImg }
+      : null;
+    vp.innerHTML = window.LectureSolver.buildResultHtml(state.lectureResult, state.lectureModel, solvingState);
     $('btnLsPrint')?.addEventListener('click', () => window.print());
     vp.querySelectorAll('button[data-ls-dl]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -8499,13 +8552,78 @@ CRITICAL QUALITY RULES:
     });
   }
 
+  let lectureTimerId = null;
+
+  async function runLectureSolve() {
+    if (!window.LectureSolver || state.lectureSolving) return;
+    const LS = window.LectureSolver;
+    const keyInput = $('lsApiKey');
+    const key = (keyInput ? keyInput.value : LS.getSavedApiKey()).trim();
+    if (key) LS.saveApiKey(key);
+    if (!state.lectureImg) {
+      state.lectureStatus = { type: 'err', text: '⚠ Please upload, drag, or paste (Ctrl+V) an exercise picture first.' };
+      if (state.activeStep === 'lectureSolver') renderContextPanel();
+      return;
+    }
+    if (!key) {
+      state.lectureStatus = { type: 'err', text: '⚠ Please paste your free Google Gemini API key first (click "Get Free Key").' };
+      if (state.activeStep === 'lectureSolver') renderContextPanel();
+      return;
+    }
+
+    state.lectureSolving = true;
+    const t0 = Date.now();
+    let baseMsg = '🤖 Reading Structural Analysis picture…';
+    const syncProgressText = () => {
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      const full = sec > 0 ? `${baseMsg} (${sec}s)` : baseMsg;
+      state.lectureStatus = { type: 'busy', text: full };
+      const leftEl = document.querySelector('#contextPanel .ai-status');
+      if (leftEl) leftEl.textContent = full;
+      const centerEl = $('lsCenterStatusText');
+      if (centerEl) centerEl.textContent = full;
+    };
+
+    state.lectureStatus = { type: 'busy', text: baseMsg };
+    if (state.activeStep === 'lectureSolver') {
+      renderContextPanel();
+      renderLectureStage();
+    }
+    if (lectureTimerId) clearInterval(lectureTimerId);
+    lectureTimerId = setInterval(syncProgressText, 1000);
+
+    try {
+      const res = await LS.analyzeLecturePhoto(state.lectureImg, state.lectureFilter, state.lectureNote, key, msg => {
+        baseMsg = msg;
+        syncProgressText();
+      });
+      state.lectureResult = res.data;
+      state.lectureModel = res.modelUsed;
+      state.lectureStatus = { type: 'ok', text: `✅ Solved in ${Math.max(1, Math.round((Date.now() - t0) / 1000))}s with ${res.modelUsed}!` };
+    } catch (err) {
+      state.lectureStatus = { type: 'err', text: `⚠ ${err.message}` };
+    } finally {
+      if (lectureTimerId) { clearInterval(lectureTimerId); lectureTimerId = null; }
+      state.lectureSolving = false;
+      if (state.activeStep === 'lectureSolver') {
+        renderLectureStage();
+        renderContextPanel();
+      }
+    }
+  }
+
   function loadLectureImageFile(file) {
     if (!file || !file.type.startsWith('image/')) return;
     const reader = new FileReader();
     reader.onload = () => {
       state.lectureImg = reader.result;
-      state.lectureStatus = { type: 'ok', text: '✅ Exercise picture loaded! Click "Solve Lecture Exercise & Auto-Sketch" below.' };
-      if (state.activeStep === 'lectureSolver') renderContextPanel();
+      const hasKey = Boolean(window.LectureSolver && window.LectureSolver.getSavedApiKey().trim());
+      if (state.lectureAutoSolve && hasKey) {
+        runLectureSolve();
+      } else {
+        state.lectureStatus = { type: 'ok', text: '✅ Exercise picture loaded! Click "Solve Lecture Exercise & Auto-Sketch" below.' };
+        if (state.activeStep === 'lectureSolver') renderContextPanel();
+      }
     };
     reader.readAsDataURL(file);
   }
@@ -10153,7 +10271,10 @@ CRITICAL QUALITY RULES:
           <input type="password" id="lsApiKey" value="${savedKey}" placeholder="Paste free AIza... key" />
         </div>
 
-        <button type="button" id="btnLsSolve" class="btn btn-blue" style="width:100%;background:linear-gradient(135deg,#7c3aed,#2563eb);font-weight:700;padding:10px;">✨ Solve Lecture Exercise &amp; Auto-Sketch</button>
+        <button type="button" id="btnLsSolve" class="btn btn-blue" ${state.lectureSolving ? 'disabled' : ''} style="width:100%;background:linear-gradient(135deg,#7c3aed,#2563eb);font-weight:700;padding:10px;${state.lectureSolving ? 'opacity:0.65;cursor:wait;' : ''}">${state.lectureSolving ? '⏳ Solving Exercise…' : '✨ Solve Lecture Exercise &amp; Auto-Sketch'}</button>
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#94a3b8);margin-top:6px;cursor:pointer;">
+          <input type="checkbox" id="lsAutoSolveChk" ${state.lectureAutoSolve ? 'checked' : ''} /> Auto-solve immediately on Paste / Upload
+        </label>
         ${statusHtml}
 
         <div style="margin-top:14px;padding-top:11px;border-top:1px solid var(--border,#263244);">
@@ -10181,29 +10302,8 @@ CRITICAL QUALITY RULES:
         loadLectureImageFile(e.dataTransfer.files?.[0]);
       });
 
-      $('btnLsSolve').addEventListener('click', async () => {
-        const key = $('lsApiKey').value.trim();
-        LS.saveApiKey(key);
-        const btn = $('btnLsSolve');
-        btn.disabled = true;
-        state.lectureStatus = { type: 'busy', text: '🤖 Reading Structural Analysis picture…' };
-        renderContextPanel();
-        try {
-          const res = await LS.analyzeLecturePhoto(state.lectureImg, state.lectureFilter, state.lectureNote, key, msg => {
-            state.lectureStatus = { type: 'busy', text: msg };
-            const el = panel.querySelector('.ai-status');
-            if (el) el.textContent = msg;
-          });
-          state.lectureResult = res.data;
-          state.lectureModel = res.modelUsed;
-          state.lectureStatus = { type: 'ok', text: `✅ Solved with ${res.modelUsed}! View full math & sketches on the right.` };
-          renderLectureStage();
-          renderContextPanel();
-        } catch (err) {
-          state.lectureStatus = { type: 'err', text: `⚠ ${err.message}` };
-          renderContextPanel();
-        }
-      });
+      $('lsAutoSolveChk').addEventListener('change', e => { state.lectureAutoSolve = e.target.checked; });
+      $('btnLsSolve').addEventListener('click', () => runLectureSolve());
 
       panel.querySelectorAll('button[data-ls-demo]').forEach(b => {
         b.addEventListener('click', () => {
