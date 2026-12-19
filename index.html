@@ -6725,6 +6725,60 @@ CRITICAL ENGINEERING RULES:
 
   const KEY_STORAGE = '2dstt_gemini_api_key';
   const FALLBACK_KEY_STORAGE = 'mechmat_gemini_api_key';
+  const PROVIDER_STORAGE = 'stt_ai_provider';
+
+  const PROVIDERS = [
+    {
+      id: 'mistral',
+      name: '🔥 Mistral AI Free (~2,000/day · Best Limit)',
+      short: 'Mistral AI',
+      keyStorage: 'stt_mistral_api_key',
+      keyUrl: 'https://console.mistral.ai/api-keys',
+      placeholder: 'Paste free Mistral API key',
+      endpoint: 'https://api.mistral.ai/v1/chat/completions',
+      models: ['mistral-small-latest', 'pixtral-12b-2409', 'pixtral-large-latest', 'mistral-medium-latest']
+    },
+    {
+      id: 'github',
+      name: '🐙 GitHub Models Free (GPT-4o · Your GitHub)',
+      short: 'GitHub Models',
+      keyStorage: 'stt_github_api_key',
+      keyUrl: 'https://github.com/settings/tokens',
+      placeholder: 'Paste GitHub token (ghp_... or github_pat_...)',
+      endpoint: 'https://models.inference.ai.azure.com/chat/completions',
+      models: ['gpt-4o-mini', 'gpt-4o', 'Llama-3.2-90B-Vision-Instruct']
+    },
+    {
+      id: 'openrouter',
+      name: '🌐 OpenRouter Free (50/day · Free Vision)',
+      short: 'OpenRouter',
+      keyStorage: 'stt_openrouter_api_key',
+      keyUrl: 'https://openrouter.ai/keys',
+      placeholder: 'Paste OpenRouter key (sk-or-...)',
+      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+      models: ['qwen/qwen2.5-vl-72b-instruct:free', 'google/gemma-3-27b-it:free', 'mistralai/mistral-small-3.1-24b-instruct:free', 'meta-llama/llama-4-scout:free']
+    },
+    {
+      id: 'gemini',
+      name: '✨ Google Gemini Free (20/day per model)',
+      short: 'Google Gemini',
+      keyStorage: KEY_STORAGE,
+      keyUrl: 'https://aistudio.google.com/apikey',
+      placeholder: 'Paste Gemini key (AIza...)',
+      endpoint: '',
+      models: ['gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']
+    },
+    {
+      id: 'groq',
+      name: '⚡ Groq Free (100/day · Ultra-Fast)',
+      short: 'Groq',
+      keyStorage: 'stt_groq_api_key',
+      keyUrl: 'https://console.groq.com/keys',
+      placeholder: 'Paste Groq key (gsk_...)',
+      endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      models: ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
+    }
+  ];
 
   const LECTURES = [
     { id: 'auto', num: 'All', title: 'Auto-Detect Lecture (Lectures 1–4+)', topics: 'Automatically detects lecture topic, theory & sketches' },
@@ -6734,17 +6788,52 @@ CRITICAL ENGINEERING RULES:
     { id: 'lec4', num: 'Lec 4', title: 'Internal Loadings (N, V, M)', topics: 'Cut-section FBD for N, V, M at points, shear/moment equations & diagrams' }
   ];
 
-  function getSavedApiKey() {
+  function detectProviderFromKey(key, fallbackId) {
+    const k = (key || '').trim();
+    if (/^AIza/i.test(k)) return 'gemini';
+    if (/^sk-or-/i.test(k)) return 'openrouter';
+    if (/^gsk_/i.test(k)) return 'groq';
+    if (/^(ghp_|github_pat_)/i.test(k)) return 'github';
+    return fallbackId || 'mistral';
+  }
+
+  function getSavedProvider() {
     try {
-      return localStorage.getItem(KEY_STORAGE) || localStorage.getItem(FALLBACK_KEY_STORAGE) || '';
+      const p = localStorage.getItem(PROVIDER_STORAGE);
+      if (p && PROVIDERS.some(x => x.id === p)) return p;
+      if (getSavedApiKey('gemini')) return 'gemini';
+      return 'mistral';
+    } catch (e) { return 'mistral'; }
+  }
+
+  function saveProvider(pid) {
+    try { localStorage.setItem(PROVIDER_STORAGE, pid); } catch (e) {}
+  }
+
+  function getSavedApiKey(providerId) {
+    const pid = providerId || getSavedProvider();
+    const prov = PROVIDERS.find(p => p.id === pid) || PROVIDERS[0];
+    try {
+      const val = localStorage.getItem(prov.keyStorage) || '';
+      if (val) return val;
+      if (pid === 'gemini') return localStorage.getItem(FALLBACK_KEY_STORAGE) || '';
+      return '';
     } catch (e) { return ''; }
   }
 
-  function saveApiKey(key) {
+  function saveApiKey(key, providerId) {
+    const k = (key || '').trim();
+    const pid = k ? detectProviderFromKey(k, providerId || getSavedProvider()) : (providerId || getSavedProvider());
+    const prov = PROVIDERS.find(p => p.id === pid) || PROVIDERS[0];
     try {
-      if (key && key.trim()) localStorage.setItem(KEY_STORAGE, key.trim());
-      else localStorage.removeItem(KEY_STORAGE);
+      if (k) {
+        localStorage.setItem(prov.keyStorage, k);
+        localStorage.setItem(PROVIDER_STORAGE, pid);
+      } else {
+        localStorage.removeItem(prov.keyStorage);
+      }
     } catch (e) {}
+    return pid;
   }
 
   function escHtml(str) {
@@ -7495,16 +7584,99 @@ CRITICAL QUALITY RULES:
 8. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
   }
 
-  async function analyzeLecturePhoto(dataUrl, lectureFilter, userNote, apiKey, onStatus) {
-    const key = (apiKey || '').trim();
-    if (!key) throw new Error('Please paste your free Google Gemini API key first (click "Get Free Key").');
-    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
-    if (!match) throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
+  function parseJsonFromAiText(text) {
+    const cleaned = String(text || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+    if (!cleaned) return null;
+    try { return JSON.parse(cleaned); } catch (e) {}
+    const fb = cleaned.indexOf('{'), lb = cleaned.lastIndexOf('}');
+    if (fb >= 0 && lb > fb) {
+      try { return JSON.parse(cleaned.slice(fb, lb + 1)); } catch (e2) {}
+    }
+    return null;
+  }
 
-    const mimeType = match[1];
-    const base64Data = match[2];
-    const promptText = buildPrompt(lectureFilter, userNote);
+  async function callOpenAiCompatibleVision(prov, key, promptText, dataUrl, onStatus) {
+    let modelsToTry = [...prov.models];
+    if (prov.id === 'openrouter') {
+      try {
+        const mr = await fetch('https://openrouter.ai/api/v1/models');
+        if (mr.ok) {
+          const mj = await mr.json();
+          const liveFree = (mj.data || [])
+            .filter(m => String(m.id || '').endsWith(':free') && Array.isArray(m.architecture?.input_modalities) && m.architecture.input_modalities.includes('image'))
+            .map(m => m.id);
+          if (liveFree.length > 0) modelsToTry = Array.from(new Set([...liveFree.slice(0, 6), ...modelsToTry]));
+        }
+      } catch (e) {}
+    }
 
+    let lastErr = null;
+    for (let i = 0; i < modelsToTry.length; i++) {
+      const modelName = modelsToTry[i];
+      if (onStatus) {
+        onStatus(i === 0
+          ? `🤖 Solving with ${prov.short} (${modelName})…`
+          : `⏳ Switching ${prov.short} model to ${modelName}…`);
+      }
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 32000) : null;
+      let resp;
+      try {
+        const headers = {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`
+        };
+        if (prov.id === 'openrouter') {
+          headers['HTTP-Referer'] = window.location.href;
+          headers['X-Title'] = '2D STT Structural Analysis';
+        }
+        const bodyObj = {
+          model: modelName,
+          temperature: 0.1,
+          max_tokens: 4096,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: promptText },
+              { type: 'image_url', image_url: { url: dataUrl } }
+            ]
+          }]
+        };
+        if (prov.id === 'mistral' || prov.id === 'github') {
+          bodyObj.response_format = { type: 'json_object' };
+        }
+        resp = await fetch(prov.endpoint, {
+          method: 'POST',
+          headers,
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify(bodyObj)
+        });
+      } catch (fetchErr) {
+        if (timer) clearTimeout(timer);
+        lastErr = new Error(`${prov.short} (${modelName}): ${fetchErr?.name === 'AbortError' ? 'Timed out (32s)' : (fetchErr?.message || 'Network error')}`);
+        continue;
+      }
+      if (timer) clearTimeout(timer);
+
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const msg = json?.error?.message || json?.message || `HTTP ${resp.status}`;
+        const isAuth = resp.status === 401 || (resp.status === 403 && /unauthorized|invalid|token|key/i.test(msg));
+        if (isAuth) throw new Error(`${prov.short} API Key Error: ${msg}`);
+        lastErr = new Error(`${prov.short} (${modelName}): ${msg}`);
+        continue;
+      }
+
+      const content = json?.choices?.[0]?.message?.content;
+      const text = Array.isArray(content) ? content.map(c => c.text || '').join('\n') : String(content || '');
+      const parsed = parseJsonFromAiText(text);
+      if (parsed) return { ok: true, data: parsed, modelUsed: `${prov.short} · ${modelName}` };
+      lastErr = new Error(`${prov.short} (${modelName}): Non-JSON response`);
+    }
+    throw lastErr || new Error(`${prov.short} could not complete this request. Try another free provider above.`);
+  }
+
+  async function callGeminiVision(key, promptText, mimeType, base64Data, onStatus) {
     let modelsToTry = ['gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
     try {
       const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
@@ -7531,13 +7703,12 @@ CRITICAL QUALITY RULES:
             return s;
           };
           available.sort((a, b) => scoreModel(b) - scoreModel(a));
-          modelsToTry = Array.from(new Set([...available.slice(0, 8), ...modelsToTry]));
+          modelsToTry = Array.from(new Set([...available, ...modelsToTry]));
         }
       }
     } catch (e) {}
 
     const sleep = ms => new Promise(res => setTimeout(res, ms));
-
     const tryModel = async modelName => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -7564,9 +7735,7 @@ CRITICAL QUALITY RULES:
         });
       } catch (fetchErr) {
         if (timer) clearTimeout(timer);
-        if (fetchErr && fetchErr.name === 'AbortError') {
-          return { ok: false, retryable: true, status: 504, msg: 'Timed out after 28s (model busy)' };
-        }
+        if (fetchErr && fetchErr.name === 'AbortError') return { ok: false, retryable: true, status: 504, msg: 'Timed out after 28s' };
         return { ok: false, retryable: true, status: 0, msg: fetchErr?.message || 'Network error' };
       }
       if (timer) clearTimeout(timer);
@@ -7585,53 +7754,78 @@ CRITICAL QUALITY RULES:
       const parts = json?.candidates?.[0]?.content?.parts || [];
       const answerParts = parts.filter(p => !p.thought && typeof p.text === 'string');
       const text = (answerParts.length > 0 ? answerParts : parts).map(p => p.text || '').join('\n');
-      if (!text.trim()) return { ok: false, retryable: true, status: 200, msg: 'Empty AI response' };
-
-      const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-      let parsed;
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch (e) {
-        const fb = cleaned.indexOf('{'), lb = cleaned.lastIndexOf('}');
-        if (fb >= 0 && lb > fb) {
-          try {
-            parsed = JSON.parse(cleaned.slice(fb, lb + 1));
-          } catch (e2) {
-            return { ok: false, retryable: true, status: 200, msg: 'Malformed JSON AI response' };
-          }
-        } else {
-          return { ok: false, retryable: true, status: 200, msg: 'Non-JSON AI response' };
-        }
-      }
-      return { ok: true, data: parsed, modelUsed: modelName };
+      const parsed = parseJsonFromAiText(text);
+      if (parsed) return { ok: true, data: parsed, modelUsed: `Gemini · ${modelName}` };
+      return { ok: false, retryable: true, status: 200, msg: 'Malformed JSON AI response' };
     };
 
     let lastErr = null;
     const busyModels = [];
+    let quotaHitCount = 0;
     for (let i = 0; i < modelsToTry.length; i++) {
       const modelName = modelsToTry[i];
       if (onStatus) {
         onStatus(i === 0
-          ? `🤖 Solving Structural Analysis exercise with ${modelName}…`
-          : `⏳ Previous model busy — automatically switching to ${modelName}…`);
+          ? `🤖 Solving with Gemini (${modelName})…`
+          : `⏳ Switching Gemini model to ${modelName} (${i + 1}/${modelsToTry.length})…`);
       }
       const res = await tryModel(modelName);
       if (res.ok) return res;
-      lastErr = new Error(`Gemini API Error (${modelName}): ${res.msg}`);
-      if (res.status === 429 || res.status >= 500 || /high demand|overloaded|unavailable/i.test(res.msg)) busyModels.push(modelName);
+      lastErr = new Error(`Gemini (${modelName}): ${res.msg}`);
+      if (/per day|daily|quota exceeded|resource_exhausted/i.test(res.msg || '')) quotaHitCount++;
+      else if (res.status === 429 || res.status >= 500 || /high demand|overloaded|unavailable/i.test(res.msg)) busyModels.push(modelName);
       if (!res.retryable) throw lastErr;
     }
     if (busyModels.length > 0) {
       if (onStatus) onStatus('⏳ Google AI servers busy — retrying in 2 seconds…');
       await sleep(1500);
       for (const modelName of busyModels.slice(0, 2)) {
-        if (onStatus) onStatus(`🔄 Retrying with ${modelName}…`);
         const res = await tryModel(modelName);
         if (res.ok) return res;
-        lastErr = new Error(`Gemini API Error (${modelName}): ${res.msg}`);
+        lastErr = new Error(`Gemini (${modelName}): ${res.msg}`);
       }
     }
-    throw lastErr || new Error('Google Gemini servers are temporarily busy. Please try again in a few seconds.');
+    if (quotaHitCount > 0 && busyModels.length === 0) {
+      throw new Error('Google Gemini free daily cap (20/day) reached! Switch AI Provider above to "Mistral AI Free (~2,000/day)", "GitHub Models Free (GPT-4o)", or "OpenRouter Free" for way more free exercises.');
+    }
+    throw lastErr || new Error('Google Gemini servers are temporarily busy.');
+  }
+
+  async function analyzeLecturePhoto(dataUrl, lectureFilter, userNote, apiKey, onStatus, providerId) {
+    const key = (apiKey || '').trim();
+    if (!key) throw new Error('Please paste your free API key first (Mistral ~2,000/day, GitHub Models, OpenRouter, or Gemini).');
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
+    if (!match) throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
+
+    const mimeType = match[1];
+    const base64Data = match[2];
+    const promptText = buildPrompt(lectureFilter, userNote);
+    const activePid = detectProviderFromKey(key, providerId || getSavedProvider());
+
+    const queue = [{ pid: activePid, key }];
+    for (const p of PROVIDERS) {
+      if (p.id === activePid) continue;
+      const otherKey = getSavedApiKey(p.id);
+      if (otherKey && otherKey.trim()) queue.push({ pid: p.id, key: otherKey.trim() });
+    }
+
+    let firstErr = null;
+    for (let q = 0; q < queue.length; q++) {
+      const item = queue[q];
+      const prov = PROVIDERS.find(p => p.id === item.pid) || PROVIDERS[0];
+      if (q > 0 && onStatus) {
+        onStatus(`🔄 Primary provider hit limit — automatically failing over to ${prov.short}…`);
+      }
+      try {
+        if (item.pid === 'gemini') {
+          return await callGeminiVision(item.key, promptText, mimeType, base64Data, onStatus);
+        }
+        return await callOpenAiCompatibleVision(prov, item.key, promptText, dataUrl, onStatus);
+      } catch (err) {
+        if (!firstErr) firstErr = err;
+      }
+    }
+    throw firstErr || new Error('Could not reach AI provider.');
   }
 
   // =========================================================================
@@ -8028,7 +8222,7 @@ CRITICAL QUALITY RULES:
     const stepsHtml = (data.steps || []).map(st => `
       <div class="ls-step-card">
         <h4>${escHtml(st.title)}</h4>
-        ${st.explanation ? `<p class="ls-step-exp">${escHtml(st.explanation)}</p>` : ''}
+        ${st.explanation ? `<p class="ls-step-exp">${renderPrettyMath(st.explanation)}</p>` : ''}
         ${(st.equations || st.formulas || []).map(eq => `<div class="formula-line">${renderPrettyMath(eq)}</div>`).join('')}
       </div>`).join('');
 
@@ -8068,7 +8262,11 @@ CRITICAL QUALITY RULES:
 
   global.LectureSolver = {
     LECTURES,
+    PROVIDERS,
     OFFLINE_DEMOS,
+    detectProviderFromKey,
+    getSavedProvider,
+    saveProvider,
     getSavedApiKey,
     saveApiKey,
     renderPrettyMath,
@@ -8771,16 +8969,19 @@ CRITICAL QUALITY RULES:
   async function runLectureSolve() {
     if (!window.LectureSolver || state.lectureSolving) return;
     const LS = window.LectureSolver;
+    const provSel = $('lsProviderSelect');
+    let pid = provSel ? provSel.value : LS.getSavedProvider();
     const keyInput = $('lsApiKey');
-    const key = (keyInput ? keyInput.value : LS.getSavedApiKey()).trim();
-    if (key) LS.saveApiKey(key);
+    const key = (keyInput ? keyInput.value : LS.getSavedApiKey(pid)).trim();
+    if (key) pid = LS.saveApiKey(key, pid);
     if (!state.lectureImg) {
       state.lectureStatus = { type: 'err', text: '⚠ Please upload, drag, or paste (Ctrl+V) an exercise picture first.' };
       if (state.activeStep === 'lectureSolver') renderContextPanel();
       return;
     }
     if (!key) {
-      state.lectureStatus = { type: 'err', text: '⚠ Please paste your free Google Gemini API key first (click "Get Free Key").' };
+      const provObj = LS.PROVIDERS.find(p => p.id === pid) || LS.PROVIDERS[0];
+      state.lectureStatus = { type: 'err', text: `⚠ Please paste your free ${provObj.short} API key first (click "Get Free Key ↗").` };
       if (state.activeStep === 'lectureSolver') renderContextPanel();
       return;
     }
@@ -8810,7 +9011,7 @@ CRITICAL QUALITY RULES:
       const res = await LS.analyzeLecturePhoto(state.lectureImg, state.lectureFilter, state.lectureNote, key, msg => {
         baseMsg = msg;
         syncProgressText();
-      });
+      }, pid);
       state.lectureResult = res.data;
       state.lectureModel = res.modelUsed;
       state.lectureStatus = { type: 'ok', text: `✅ Solved in ${Math.max(1, Math.round((Date.now() - t0) / 1000))}s with ${res.modelUsed}!` };
@@ -10447,7 +10648,11 @@ CRITICAL QUALITY RULES:
     // STEP 14: STRUCTURAL ANALYSIS LECTURE SOLVER (AI + Pretty Math + Auto-Sketcher)
     if (step === 'lectureSolver' && window.LectureSolver) {
       const LS = window.LectureSolver;
-      const savedKey = LS.getSavedApiKey();
+      const activeProvId = LS.getSavedProvider();
+      const activeProv = LS.PROVIDERS.find(p => p.id === activeProvId) || LS.PROVIDERS[0];
+      const savedKey = LS.getSavedApiKey(activeProvId);
+      const savedOthers = LS.PROVIDERS.filter(p => p.id !== activeProvId && LS.getSavedApiKey(p.id)).map(p => p.short);
+      const provOpts = LS.PROVIDERS.map(p => `<option value="${p.id}" ${activeProvId === p.id ? 'selected' : ''}>${p.name}${LS.getSavedApiKey(p.id) ? ' ✓' : ''}</option>`).join('');
       const lecOpts = LS.LECTURES.map(l => `<option value="${l.id}" ${state.lectureFilter === l.id ? 'selected' : ''}>${l.num}: ${l.title}</option>`).join('');
       const st = state.lectureStatus;
       const statusHtml = st
@@ -10468,7 +10673,7 @@ CRITICAL QUALITY RULES:
         <div class="ls-dropzone" id="lsDropzone">
           <div style="font-size:22px;">📸</div>
           <div style="font-weight:700;font-size:12px;">Click, Drag Photo, or Press <kbd>Ctrl + V</kbd></div>
-          <div style="font-size:10.5px;opacity:0.75;margin-top:2px;">Determinacy Qs, Method of Joints/Sections, Internal N/V/M</div>
+          <div style="font-size:10.5px;opacity:0.75;margin-top:2px;">Determinacy Qs, Method of Joints/Sections, Loading Diagrams</div>
           ${state.lectureImg ? `<img src="${state.lectureImg}" alt="Uploaded Exercise" />` : ''}
         </div>
 
@@ -10478,11 +10683,16 @@ CRITICAL QUALITY RULES:
         </div>
 
         <div class="field">
+          <label for="lsProviderSelect">Free AI Provider ${savedOthers.length ? `(Backup: ${savedOthers.join(', ')})` : ''}</label>
+          <select id="lsProviderSelect">${provOpts}</select>
+        </div>
+
+        <div class="field">
           <label for="lsApiKey" style="display:flex;justify-content:space-between;align-items:center;">
-            <span>Gemini API Key ${savedKey ? '(Saved ✓)' : ''}</span>
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#38bdf8;font-size:10.5px;text-decoration:none;">Get Free Key ↗</a>
+            <span>${activeProv.short} Key ${savedKey ? '(Saved ✓)' : ''}</span>
+            <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" style="color:#38bdf8;font-size:10.5px;text-decoration:none;">Get Free Key ↗</a>
           </label>
-          <input type="password" id="lsApiKey" value="${savedKey}" placeholder="Paste free AIza... key" />
+          <input type="password" id="lsApiKey" value="${savedKey}" placeholder="${activeProv.placeholder}" />
         </div>
 
         <button type="button" id="btnLsSolve" class="btn btn-blue" ${state.lectureSolving ? 'disabled' : ''} style="width:100%;background:linear-gradient(135deg,#7c3aed,#2563eb);font-weight:700;padding:10px;${state.lectureSolving ? 'opacity:0.65;cursor:wait;' : ''}">${state.lectureSolving ? '⏳ Solving Exercise…' : '✨ Solve Lecture Exercise &amp; Auto-Sketch'}</button>
@@ -10494,7 +10704,7 @@ CRITICAL QUALITY RULES:
         <div style="margin-top:14px;padding-top:11px;border-top:1px solid var(--border,#263244);">
           <div style="font-size:11px;font-weight:700;color:var(--text-muted,#94a3b8);margin-bottom:6px;">Instant Offline Lecture Demos:</div>
           <div class="ls-demo-grid">
-            <button type="button" class="ls-demo-btn" data-ls-demo="lec1_tributary">Lec 1 · Tributary Slab</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec1_tributary">Lec 1 · Q3 Loading</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec2_stability">Lec 2 · Stability Q4</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec3_sections">Lec 3 · Truss Sections</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal">Lec 4 · Cut N, V, M</button>
@@ -10504,7 +10714,14 @@ CRITICAL QUALITY RULES:
 
       $('lsLectureSelect').addEventListener('change', e => { state.lectureFilter = e.target.value; });
       $('lsUserNote').addEventListener('input', e => { state.lectureNote = e.target.value; });
-      $('lsApiKey').addEventListener('change', e => LS.saveApiKey(e.target.value));
+      $('lsProviderSelect').addEventListener('change', e => {
+        LS.saveProvider(e.target.value);
+        renderContextPanel();
+      });
+      $('lsApiKey').addEventListener('change', e => {
+        const detected = LS.saveApiKey(e.target.value, $('lsProviderSelect').value);
+        if (detected !== activeProvId) renderContextPanel();
+      });
 
       const dz = $('lsDropzone');
       dz.addEventListener('click', () => $('lectureFileInput').click());
