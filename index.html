@@ -6938,6 +6938,7 @@ CRITICAL ENGINEERING RULES:
     if (!sk) return '';
     if (sk.type === 'joint_fbd') return renderJointFbdSketch(sk);
     if (sk.type === 'tributary_plan') return renderTributarySketch(sk);
+    if (sk.type === 'beam_loading') return renderBeamLoadingSketch(sk);
 
     const uid = nextUid();
     const W = 680, H = 350;
@@ -7245,6 +7246,157 @@ CRITICAL ENGINEERING RULES:
     </svg>`;
   }
 
+  /**
+   * Textbook Beam / Joist / Girder Loading Diagram Sketcher (UDL, Triangular/Trapezoidal,
+   * Concentrated Point Loads, Pin/Roller/Fixed Supports, Gold Upward Reactions & Segment Dimensions)
+   * sk = {
+   *   type: 'beam_loading',
+   *   title: '1. LOADING ALONG JOIST BF',
+   *   subtitle: 'Span b = 9 m · Tributary width = 3 m',
+   *   L: 9,
+   *   joints: [{ x: 0, label: 'B' }, { x: 9, label: 'F' }],
+   *   supports: [{ x: 0, type: 'pin', reaction: '57.8 kN' }, { x: 9, type: 'roller', reaction: '57.8 kN' }],
+   *   distLoads: [{ x1: 0, x2: 9, w1: 12.84, w2: 12.84, label: 'w = 12.84 kN/m' }],
+   *   pointLoads: [{ x: 0, mag: 28.9, label: '28.9 kN' }, { x: 3, mag: 57.8, label: '57.8 kN' }],
+   *   segments: [{ x1: 0, x2: 9, label: 'b = 9 m' }]
+   * }
+   */
+  function renderBeamLoadingSketch(sk) {
+    const uid = nextUid();
+    const W = 720, H = 252;
+    const L = Math.max(0.1, Number(sk.L) || 6);
+    const padL = 86, padR = 86;
+    const spanPx = W - padL - padR;
+    const toX = x => padL + (Math.max(0, Math.min(L, Number(x) || 0)) / L) * spanPx;
+    const yBeam = 126;
+
+    const joints = Array.isArray(sk.joints) ? sk.joints : [];
+    const supports = Array.isArray(sk.supports) ? sk.supports : [];
+    const distLoads = Array.isArray(sk.distLoads) ? sk.distLoads : [];
+    const pointLoads = Array.isArray(sk.pointLoads) ? sk.pointLoads : [];
+    const segments = Array.isArray(sk.segments) ? sk.segments : [];
+
+    let svg = '';
+
+    // 1. Distributed loads (UDL / Triangular / Trapezoidal)
+    let maxW = 0;
+    for (const dl of distLoads) maxW = Math.max(maxW, Math.abs(Number(dl.w1) || 0), Math.abs(Number(dl.w2) || 0));
+    if (maxW < 1e-6) maxW = 1;
+
+    for (const dl of distLoads) {
+      const x1 = toX(dl.x1), x2 = toX(dl.x2 !== undefined ? dl.x2 : L);
+      if (Math.abs(x2 - x1) < 2) continue;
+      const w1 = Math.abs(Number(dl.w1) || 0);
+      const w2 = Math.abs(dl.w2 !== undefined ? Number(dl.w2) : w1);
+      const h1 = Math.max(4, (w1 / maxW) * 46);
+      const h2 = Math.max(4, (w2 / maxW) * 46);
+      const yTop1 = yBeam - 4 - h1;
+      const yTop2 = yBeam - 4 - h2;
+
+      svg += `<polygon points="${x1.toFixed(1)},${yBeam - 4} ${x1.toFixed(1)},${yTop1.toFixed(1)} ${x2.toFixed(1)},${yTop2.toFixed(1)} ${x2.toFixed(1)},${yBeam - 4}" fill="rgba(96,165,250,0.14)" stroke="#60a5fa" stroke-width="1.8"/>`;
+
+      const nArr = Math.max(5, Math.min(12, Math.round(Math.abs(x2 - x1) / 52)));
+      for (let i = 0; i <= nArr; i++) {
+        const t = i / nArr;
+        const ax = x1 + t * (x2 - x1);
+        const ayTop = yTop1 + t * (yTop2 - yTop1);
+        if (yBeam - 8 - ayTop > 8) {
+          svg += `<line x1="${ax.toFixed(1)}" y1="${ayTop.toFixed(1)}" x2="${ax.toFixed(1)}" y2="${yBeam - 7}" stroke="#60a5fa" stroke-width="1.6" marker-end="url(#la-blue-${uid})"/>`;
+        }
+      }
+      const lbl = dl.label || (Math.abs(w1 - w2) < 1e-3 ? `w = ${fmt(w1, 2)} kN/m` : `${fmt(w1, 1)} → ${fmt(w2, 1)} kN/m`);
+      const peakY = Math.min(yTop1, yTop2);
+      svg += `<text x="${((x1 + x2) / 2).toFixed(1)}" y="${(peakY - 12).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-size="13.5" font-weight="800">${escHtml(lbl)}</text>`;
+    }
+
+    // 2. Concentrated Point Loads (scaled proportionally to magnitude)
+    let maxP = 0;
+    for (const pl of pointLoads) maxP = Math.max(maxP, Math.abs(Number(pl.mag) || 1));
+    if (maxP < 1e-6) maxP = 1;
+
+    for (const pl of pointLoads) {
+      const px = toX(pl.x);
+      const mag = Number(pl.mag) || 0;
+      const absMag = Math.abs(mag);
+      const arrH = 26 + (absMag / maxP) * 32;
+      const isUp = mag < 0;
+      if (!isUp) {
+        const yTop = yBeam - 5 - arrH;
+        svg += `<line x1="${px.toFixed(1)}" y1="${yTop.toFixed(1)}" x2="${px.toFixed(1)}" y2="${yBeam - 7}" stroke="#60a5fa" stroke-width="2.6" marker-end="url(#la-blue-${uid})"/>`;
+        svg += `<text x="${px.toFixed(1)}" y="${(yTop - 10).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-size="12.5" font-weight="800">${escHtml(pl.label || (fmt(absMag, 1) + ' kN'))}</text>`;
+      } else {
+        const yBot = yBeam + 5 + arrH;
+        svg += `<line x1="${px.toFixed(1)}" y1="${yBot.toFixed(1)}" x2="${px.toFixed(1)}" y2="${yBeam + 7}" stroke="#60a5fa" stroke-width="2.6" marker-end="url(#la-blue-${uid})"/>`;
+        svg += `<text x="${px.toFixed(1)}" y="${(yBot + 15).toFixed(1)}" text-anchor="middle" fill="#60a5fa" font-size="12.5" font-weight="800">${escHtml(pl.label || (fmt(absMag, 1) + ' kN'))}</text>`;
+      }
+    }
+
+    // 3. Main Horizontal Beam Bar
+    svg += `<line x1="${toX(0).toFixed(1)}" y1="${yBeam}" x2="${toX(L).toFixed(1)}" y2="${yBeam}" stroke="#f8fafc" stroke-width="5.5" stroke-linecap="round"/>`;
+
+    // 4. Supports (Pin, Roller with 2 wheels, Fixed) & Gold Upward Reaction Arrows
+    for (const sp of supports) {
+      const sx = toX(sp.x);
+      const tp = String(sp.type || 'pin').toLowerCase();
+      if (tp === 'roller' || tp === 'rocker') {
+        svg += `<polygon points="${sx.toFixed(1)},${yBeam + 3} ${(sx - 12).toFixed(1)},${yBeam + 19} ${(sx + 12).toFixed(1)},${yBeam + 19}" fill="none" stroke="#f8fafc" stroke-width="2"/>`;
+        svg += `<circle cx="${(sx - 6).toFixed(1)}" cy="${yBeam + 23.5}" r="3.5" fill="none" stroke="#f8fafc" stroke-width="1.8"/>`;
+        svg += `<circle cx="${(sx + 6).toFixed(1)}" cy="${yBeam + 23.5}" r="3.5" fill="none" stroke="#f8fafc" stroke-width="1.8"/>`;
+        svg += `<line x1="${(sx - 16).toFixed(1)}" y1="${yBeam + 28}" x2="${(sx + 16).toFixed(1)}" y2="${yBeam + 28}" stroke="#94a3b8" stroke-width="1.8"/>`;
+      } else if (tp === 'fixed') {
+        const atLeft = (Number(sp.x) || 0) <= L / 2;
+        svg += `<rect x="${(atLeft ? sx - 12 : sx).toFixed(1)}" y="${yBeam - 22}" width="12" height="44" fill="#334155" stroke="#f8fafc" stroke-width="2"/>`;
+      } else {
+        svg += `<polygon points="${sx.toFixed(1)},${yBeam + 3} ${(sx - 12).toFixed(1)},${yBeam + 22} ${(sx + 12).toFixed(1)},${yBeam + 22}" fill="none" stroke="#f8fafc" stroke-width="2"/>`;
+        svg += `<line x1="${(sx - 16).toFixed(1)}" y1="${yBeam + 24}" x2="${(sx + 16).toFixed(1)}" y2="${yBeam + 24}" stroke="#94a3b8" stroke-width="1.8"/>`;
+      }
+
+      if (sp.reaction) {
+        const ryTop = yBeam + 32;
+        const ryBot = yBeam + 68;
+        svg += `<line x1="${sx.toFixed(1)}" y1="${ryBot}" x2="${sx.toFixed(1)}" y2="${ryTop}" stroke="#fbbf24" stroke-width="2.4" marker-end="url(#la-amber-${uid})"/>`;
+        svg += `<text x="${sx.toFixed(1)}" y="${ryBot + 18}" text-anchor="middle" fill="#fbbf24" font-size="13" font-weight="800">${escHtml(sp.reaction)}</text>`;
+      }
+    }
+
+    // 5. Joint / Station Labels (A, B, C, D, E, F)
+    for (const j of joints) {
+      const jx = toX(j.x);
+      const isLeft = (Number(j.x) || 0) <= 1e-4;
+      const isRight = Math.abs((Number(j.x) || 0) - L) <= 1e-4;
+      if (!isLeft && !isRight) {
+        svg += `<circle cx="${jx.toFixed(1)}" cy="${yBeam}" r="4" fill="#0f172a" stroke="#f8fafc" stroke-width="2"/>`;
+        svg += `<text x="${jx.toFixed(1)}" y="${yBeam + 22}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="800">${escHtml(j.label || '')}</text>`;
+      } else if (isLeft) {
+        svg += `<text x="${(jx - 22).toFixed(1)}" y="${yBeam + 5}" text-anchor="end" fill="#f8fafc" font-size="13.5" font-weight="800">${escHtml(j.label || '')}</text>`;
+      } else {
+        svg += `<text x="${(jx + 22).toFixed(1)}" y="${yBeam + 5}" text-anchor="start" fill="#f8fafc" font-size="13.5" font-weight="800">${escHtml(j.label || '')}</text>`;
+      }
+    }
+
+    // 6. Dashed Horizontal Segment Dimension Line
+    const yDim = yBeam + 52;
+    const segs = segments.length > 0 ? segments : [{ x1: 0, x2: L, label: `L = ${fmt(L, 2)} m` }];
+    for (const sg of segs) {
+      const sx1 = toX(sg.x1), sx2 = toX(sg.x2);
+      const mid = (sx1 + sx2) / 2;
+      svg += `<line x1="${(sx1 + 4).toFixed(1)}" y1="${yDim}" x2="${(sx2 - 4).toFixed(1)}" y2="${yDim}" stroke="#64748b" stroke-width="1.3" stroke-dasharray="5,4"/>`;
+      svg += `<line x1="${sx1.toFixed(1)}" y1="${yDim - 7}" x2="${sx1.toFixed(1)}" y2="${yDim + 7}" stroke="#64748b" stroke-width="1.3"/>`;
+      svg += `<line x1="${sx2.toFixed(1)}" y1="${yDim - 7}" x2="${sx2.toFixed(1)}" y2="${yDim + 7}" stroke="#64748b" stroke-width="1.3"/>`;
+      const lbl = sg.label || `${fmt(Math.abs((Number(sg.x2) || 0) - (Number(sg.x1) || 0)), 2)} m`;
+      const boxW = Math.max(40, lbl.length * 7.2 + 12);
+      svg += `<rect x="${(mid - boxW / 2).toFixed(1)}" y="${yDim - 10}" width="${boxW.toFixed(1)}" height="18" rx="3" fill="#0f172a"/>`;
+      svg += `<text x="${mid.toFixed(1)}" y="${yDim + 4}" text-anchor="middle" fill="#cbd5e1" font-size="11.5" font-weight="700">${escHtml(lbl)}</text>`;
+    }
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
+      ${svgDefs(uid)}
+      <text x="18" y="22" text-anchor="start" fill="#94a3b8" font-size="11.5" font-weight="800" letter-spacing="0.06em">${escHtml((sk.title || 'BEAM LOADING DIAGRAM').toUpperCase())}</text>
+      ${sk.subtitle ? `<text x="${W - 18}" y="22" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="600">${escHtml(sk.subtitle)}</text>` : ''}
+      ${svg}
+    </svg>`;
+  }
+
   // =========================================================================
   // 3. AI STRUCTURAL ANALYSIS LECTURE SOLVER (Gemini Vision + Auto-Fallback)
   // =========================================================================
@@ -7257,7 +7409,11 @@ CRITICAL ENGINEERING RULES:
 ${filterNote}
 
 SUPPORTED STRUCTURAL ANALYSIS LECTURES:
-- Lecture 1: Introduction to Structural Analysis — structural types, tributary areas, one-way (L2/L1 >= 2) vs two-way (L2/L1 < 2) slab load distribution, dead/live/wind load transfer onto beams, girders & columns.
+- Lecture 1: Introduction to Structural Analysis — structural types, tributary areas, one-way (L2/L1 >= 2) vs two-way (L2/L1 < 2) slab load distribution, dead/live/wind load transfer onto joists, beams, girders & columns.
+  * Standard Hibbeler / ASCE 7 SI Reference Values (use when not printed on the image, and state the reference clearly!):
+    - Reinforced stone concrete unit weight: γ = 23.6 kN/m³ (plain concrete = 22.6 kN/m³, lightweight = 17.3 kN/m³).
+    - Minimum Design Live Loads (ASCE 7 / Hibbeler Table 1-4): School classroom = 1.92 kN/m², Office = 2.40 kN/m², Corridors above first floor = 3.83 kN/m², Light storage = 6.00 kN/m², Residential = 1.92 kN/m².
+    - Remember: For a floor system with side girder ABCDE supporting interior joists (BF, CG, DH) and end joists (AE_left, AE_right), interior joists carry tributary width = a, end joists carry a/2, so each interior joist delivers R = w*b/2 to the girder while edge joists deliver R/2 at the girder ends!
 - Lecture 2: Analysis of Statically Determinate Structures — idealization, equations of equilibrium, support reactions, compound beams/frames with internal hinges, AND Determinacy, Indeterminacy & Stability classification:
   * Beams/Frames: compare total unknowns r vs 3n (where n = number of rigid members separated by internal hinges/pins) OR external reactions r_ext vs 3 + e_c (where e_c = number of condition equations from hinges/rollers).
   * CRITICAL GEOMETRIC STABILITY CHECK (NEVER SKIP!): Even if r >= 3n, a structure is UNSTABLE (US) if:
@@ -7303,14 +7459,20 @@ Output ONLY a single valid JSON object matching this exact schema:
   ],
   "sketches": [
     {
-      "type": "stability_diagram" | "truss_full" | "truss_section" | "joint_fbd" | "internal_cut" | "tributary_plan" | "general_fbd",
-      "title": "Clear sketch title (e.g. Structure (a): Concurrent Reaction Lines Meeting at Point O)",
+      "type": "beam_loading" | "stability_diagram" | "truss_full" | "truss_section" | "joint_fbd" | "internal_cut" | "tributary_plan" | "general_fbd",
+      "title": "Clear sketch title (e.g. 1. LOADING ALONG JOIST BF)",
+      "subtitle": "Optional top-right info for beam_loading (e.g. Span b = 9 m · Tributary width = 3 m)",
+      "L": 9,
+      "joints": [{ "x": 0, "label": "B" }, { "x": 9, "label": "F" }],
+      "distLoads": [{ "x1": 0, "x2": 9, "w1": 12.84, "w2": 12.84, "label": "w = 12.84 kN/m" }],
+      "pointLoads": [{ "x": 0, "mag": 28.9, "label": "28.9 kN" }, { "x": 3, "mag": 57.8, "label": "57.8 kN" }],
+      "segments": [{ "x1": 0, "x2": 3, "label": "3 m" }],
       "note": "Short explanatory caption below sketch",
       "nodes": [{ "id": "A", "x": 0, "y": 0, "label": "A" }],
       "members": [{ "from": "A", "to": "B", "state": "T" | "C" | "0" | "CUT" | "RIGID" | "", "label": "45 kN (C)" }],
-      "supports": [{ "node": "A", "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "label": "R_A" }],
+      "supports": [{ "node": "A", "x": 0, "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "label": "R_A", "reaction": "57.8 kN" }],
       "hinges": [{ "node": "C", "label": "Hinge" }],
-      "forces": [{ "node": "B", "angle": -90, "kind": "load" | "reaction" | "cut_force" | "internal", "label": "20 kN" }],
+      "forces": [{ "node": "B", "angle": -90, "kind": "load" | "reaction" | "cut_force" | "internal" | "moment", "label": "20 kN" }],
       "cutLine": { "x1": 2.5, "y1": 3.5, "x2": 2.5, "y2": -0.5, "label": "Section a–a" },
       "reactionLines": [{ "x1": 0, "y1": 0, "x2": 3, "y2": -2, "label": "Line of R_A" }],
       "highlightPoint": { "x": 3, "y": -2, "label": "Concurrent Point O" },
@@ -7325,11 +7487,12 @@ Output ONLY a single valid JSON object matching this exact schema:
 CRITICAL QUALITY RULES:
 1. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, and ④ Final answer with units and (T)/(C) or direction arrow!
 2. Use clean standard LaTeX inside "equations" (like \\frac{A}{B}, \\sqrt{...}, \\Sigma M_A = 0, \\theta, \\text{ kN}) — our app renders all fractions, roots, and symbols into crisp textbook math!
-3. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill the "classifications" array (one card per structure in the picture!) with exact r, n, b, j, e_c counts AND exact geometric/theoretical reasons, AND include a "stability_diagram" sketch illustrating any concurrent point O, parallel reactions, or unstable mechanism!
-4. If the exercise is Method of Joints: include a "truss_full" sketch (color-coded T/C/0) PLUS 1–2 "joint_fbd" sketches showing the key isolated joint FBDs with angles!
-5. If the exercise is Method of Sections: include BOTH a "truss_section" sketch (showing the red dashed cut line "Section a–a" on the truss) AND a second "internal_cut" / "truss_section" sketch showing ONLY the isolated left or right cut FBD with the exposed cut member arrows and moment center O!
-6. If the exercise is Lecture 4 Internal Loadings (N, V, M): include an "internal_cut" sketch of the cut beam/frame segment with reactions, loads, and N_C, V_C, M_C arrows at the cut!
-7. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
+3. ALWAYS INCLUDE LOADING DIAGRAMS ("type": "beam_loading") whenever a problem involves beam, joist, or girder loading (Lecture 1 floor systems, Lecture 2 beam reactions, or Lecture 4 beams)! For floor system problems like "sketch the loading along joist BF and side girder ABCDE": output TWO separate "beam_loading" sketches — #1 for the Joist (showing UDL w, span b, pin/roller supports, and gold upward reactions) and #2 for the Girder (showing every concentrated joist reaction arrow along A, B, C, D, E, segment dimensions a, and gold upward girder reactions)! Also include "tributary_plan" if helpful!
+4. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill the "classifications" array (one card per structure in the picture!) with exact r, n, b, j, e_c counts AND exact geometric/theoretical reasons, AND include a "stability_diagram" sketch illustrating any concurrent point O, parallel reactions, or unstable mechanism!
+5. If the exercise is Method of Joints: include a "truss_full" sketch (color-coded T/C/0) PLUS 1–2 "joint_fbd" sketches showing the key isolated joint FBDs with angles!
+6. If the exercise is Method of Sections: include BOTH a "truss_section" sketch (showing the red dashed cut line "Section a–a" on the truss) AND a second "internal_cut" / "truss_section" sketch showing ONLY the isolated left or right cut FBD with the exposed cut member arrows and moment center O!
+7. If the exercise is Lecture 4 Internal Loadings (N, V, M): include BOTH a "beam_loading" diagram of the full beam AND an "internal_cut" sketch of the cut beam/frame segment with reactions, loads, and N_C, V_C, M_C arrows at the cut!
+8. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
   }
 
   async function analyzeLecturePhoto(dataUrl, lectureFilter, userNote, apiKey, onStatus) {
@@ -7682,36 +7845,87 @@ CRITICAL QUALITY RULES:
       ]
     },
     lec1_tributary: {
-      lecture: 'Lecture 1 — Introduction & Tributary Load Transfer',
-      problemTitle: 'Lecture 1 Demo: One-Way Floor Slab Load Path to Interior Beam',
-      problemSummary: 'A floor slab (span L₁ = 4 m, beam length L₂ = 10 m) supports a total factored surface load q = 8 kN/m². Determine whether it acts as one-way or two-way and compute the line load w on an interior beam.',
+      lecture: 'Lecture 1 — Floor System Load Transfer (Q3: Joist BF & Side Girder ABCDE)',
+      problemTitle: 'Q3 Demo: Classroom Floor System — Loading Along Joist BF & Side Girder ABCDE',
+      problemSummary: 'A school classroom floor consists of a 100-mm reinforced stone concrete slab supported by joists spaced at a = 3 m spanning b = 9 m onto side girders ABCDE (4a = 12 m). Determine and sketch the loading acting along Joist BF and Side Girder ABCDE.',
+      givenData: [
+        { symbol: 't, \\gamma_c', value: '100 mm (0.10 m), 23.6 kN/m³', unit: '', note: 'Reinforced stone concrete slab (Hibbeler Table 1-3)' },
+        { symbol: 'q_L', value: '1.92', unit: 'kN/m²', note: 'School classroom minimum live load (ASCE 7 / Table 1-4)' },
+        { symbol: 'a, b', value: '3 m, 9 m', unit: '', note: 'Joist spacing a = 3 m, joist span b = 9 m, girder span 4a = 12 m' }
+      ],
       finalAnswers: [
-        { label: 'Slab Action (L₂ / L₁)', value: '2.50 ≥ 2 (One-Way)', unit: '' },
-        { label: 'Interior Beam Line Load w', value: '32.0', unit: 'kN/m' }
+        { label: 'Total Floor Pressure q', value: '4.28', unit: 'kN/m²' },
+        { label: 'Joist BF Line Load w', value: '12.84', unit: 'kN/m' },
+        { label: 'Joist BF End Reactions', value: '57.8', unit: 'kN ↑' },
+        { label: 'Girder ABCDE Reactions', value: '115.6', unit: 'kN ↑' }
       ],
       steps: [
         {
-          title: 'Step 1 — Check One-Way vs. Two-Way Slab Ratio',
-          explanation: 'Compare the longer span L₂ to the shorter span L₁.',
+          title: 'Step 1 — Check One-Way Slab Action & Total Floor Pressure (Dead + Live)',
+          explanation: 'Compare joist span b to joist spacing a, then sum concrete slab dead load and classroom live load.',
           equations: [
-            '\\frac{L_2}{L_1} = \\frac{10\\text{ m}}{4\\text{ m}} = 2.50 \\ge 2 \\Rightarrow \\text{One-Way Slab (load transfers along short span } L_1\\text{)}'
+            '\\frac{L_2}{L_1} = \\frac{b}{a} = \\frac{9\\text{ m}}{3\\text{ m}} = 3.0 \\ge 2 \\Rightarrow \\text{One-Way Slab (loads transfer across short span } a = 3\\text{ m onto joists)}',
+            'q_D = \\gamma_c \\cdot t = (23.6\\text{ kN/m}^3)(0.10\\text{ m}) = 2.36\\text{ kN/m}^2',
+            'q_{\\text{total}} = q_D + q_L = 2.36 + 1.92 = 4.28\\text{ kN/m}^2'
           ]
         },
         {
-          title: 'Step 2 — Tributary Width & Distributed Beam Load',
-          explanation: 'An interior beam carries half of each adjacent bay (L₁/2 + L₁/2 = L₁).',
+          title: 'Step 2 — Loading & Reactions Along Interior Joist BF',
+          explanation: 'Interior joist BF carries tributary width a/2 + a/2 = a = 3 m across span b = 9 m.',
           equations: [
-            'b_{\\text{trib}} = \\frac{L_1}{2} + \\frac{L_1}{2} = 2 + 2 = 4.0\\text{ m}',
-            'w = q \\cdot b_{\\text{trib}} = (8\\text{ kN/m}^2)(4.0\\text{ m}) = 32.0\\text{ kN/m}'
+            'w_{BF} = q_{\\text{total}} \\cdot a = (4.28\\text{ kN/m}^2)(3\\text{ m}) = 12.84\\text{ kN/m}',
+            'R_B = R_F = \\frac{w_{BF} \\cdot b}{2} = \\frac{(12.84\\text{ kN/m})(9\\text{ m})}{2} = 57.78\\text{ kN} \\approx 57.8\\text{ kN} \\uparrow'
+          ]
+        },
+        {
+          title: 'Step 3 — Concentrated Joist Loads & Reactions Along Side Girder ABCDE',
+          explanation: 'Interior joists at B, C, D each transfer R = 57.8 kN down onto girder ABCDE; exterior edge joists at A and E carry half tributary width (a/2 = 1.5 m), transferring R/2 = 28.9 kN each.',
+          equations: [
+            'P_B = P_C = P_D = 57.78\\text{ kN} \\approx 57.8\\text{ kN} \\downarrow, \\quad P_A = P_E = \\frac{57.78}{2} = 28.89\\text{ kN} \\approx 28.9\\text{ kN} \\downarrow',
+            'R_A = R_E = \\frac{28.89 + 57.78 + 57.78 + 57.78 + 28.89}{2} = \\frac{231.12}{2} = 115.56\\text{ kN} \\approx 115.6\\text{ kN} \\uparrow'
           ]
         }
       ],
       sketches: [
         {
-          type: 'tributary_plan',
-          title: 'Floor Slab Tributary Width Plan (One-Way Action, L₂/L₁ = 2.50)',
-          L1: 4, L2: 10, slabType: 'one-way',
-          note: 'Interior beam collects L₁/2 = 2 m from each side → w = 8 × 4 = 32 kN/m'
+          type: 'beam_loading',
+          title: '1. LOADING ALONG JOIST BF',
+          subtitle: 'Span b = 9 m · Tributary width = 3 m',
+          L: 9,
+          joints: [{ x: 0, label: 'B' }, { x: 9, label: 'F' }],
+          supports: [
+            { x: 0, type: 'pin', reaction: '57.8 kN' },
+            { x: 9, type: 'roller', reaction: '57.8 kN' }
+          ],
+          distLoads: [{ x1: 0, x2: 9, w1: 12.84, w2: 12.84, label: 'w = 12.84 kN/m (12.8 kN/m)' }],
+          segments: [{ x1: 0, x2: 9, label: 'b = 9 m' }]
+        },
+        {
+          type: 'beam_loading',
+          title: '2. LOADING ALONG SIDE GIRDER ABCDE',
+          subtitle: 'Span 4a = 12 m · Concentrated joist reactions',
+          L: 12,
+          joints: [
+            { x: 0, label: 'A' }, { x: 3, label: 'B' }, { x: 6, label: 'C' },
+            { x: 9, label: 'D' }, { x: 12, label: 'E' }
+          ],
+          supports: [
+            { x: 0, type: 'pin', reaction: '115.6 kN' },
+            { x: 12, type: 'roller', reaction: '115.6 kN' }
+          ],
+          pointLoads: [
+            { x: 0, mag: 28.9, label: '28.9 kN' },
+            { x: 3, mag: 57.8, label: '57.8 kN' },
+            { x: 6, mag: 57.8, label: '57.8 kN' },
+            { x: 9, mag: 57.8, label: '57.8 kN' },
+            { x: 12, mag: 28.9, label: '28.9 kN' }
+          ],
+          segments: [
+            { x1: 0, x2: 3, label: '3 m' },
+            { x1: 3, x2: 6, label: '3 m' },
+            { x1: 6, x2: 9, label: '3 m' },
+            { x1: 9, x2: 12, label: '3 m' }
+          ]
         }
       ]
     }
