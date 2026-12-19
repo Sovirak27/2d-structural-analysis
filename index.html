@@ -1313,6 +1313,84 @@ html, body {
   color: #38bdf8;
 }
 
+/* AI Auto-Scan Card inside Building Scanner */
+.ai-scan-card {
+  background: linear-gradient(145deg, rgba(37, 99, 235, 0.16), rgba(168, 85, 247, 0.14));
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  border-radius: 8px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ai-scan-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #93c5fd;
+}
+[data-theme="light"] .ai-scan-hdr { color: #1d4ed8; }
+
+.ai-key-link {
+  font-size: 0.7rem;
+  color: #38bdf8;
+  text-decoration: none;
+  font-weight: 700;
+}
+.ai-key-link:hover { text-decoration: underline; }
+
+.btn-ai {
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+}
+.btn-ai:hover { filter: brightness(1.1); }
+.btn-ai:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+
+.ai-status {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.ai-status.ok { border-color: #22c55e; color: #4ade80; }
+.ai-status.err { border-color: #ef4444; color: #f87171; }
+[data-theme="light"] .ai-status.ok { color: #15803d; }
+[data-theme="light"] .ai-status.err { color: #b91c1c; }
+
+.manual-trace-details {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 9px;
+  background: var(--bg-sidebar);
+}
+.manual-trace-details summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.canvas-alert.info-ok {
+  background: rgba(34, 197, 94, 0.16);
+  border-bottom-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+[data-theme="light"] .canvas-alert.info-ok {
+  background: #ecfdf5;
+  color: #15803d;
+}
+
 /* Print Mode */
 @media print {
   html, body { overflow: visible; height: auto; background: #fff; color: #000; }
@@ -5738,10 +5816,399 @@ html, body {
     }
   }
 
+  /**
+   * Smart post-processor for AI-extracted 2D structural JSON:
+   *  - Normalizes coordinates so min X >= 0, min Y >= 0
+   *  - Automatically splits any member that has an interior support or joint hinge sitting along it
+   *    and remaps pointLoads, distLoads, and hinges cleanly onto the split sub-members!
+   *  - Computes optimal Grid Size and safe Mesh Size (<= 240 finite elements).
+   */
+  function sanitizeAiModel(raw) {
+    if (!raw || !Array.isArray(raw.members) || raw.members.length === 0) {
+      throw new Error('AI could not detect any structural members in this image. Try a clearer photo or crop closer to the beam/frame.');
+    }
+
+    const unitSystem = raw.unitSystem === 'US' ? 'US' : 'SI';
+    const sec = unitSystem === 'US'
+      ? { id: 'SEC1', name: 'W14 Steel', E: 29000, A: 12, I: 400, h: 14, alpha: 6.5e-6 }
+      : { id: 'SEC1', name: 'Steel I-300', E: 200, A: 80, I: 15000, h: 300, alpha: 1.2e-5 };
+
+    // Clean initial members
+    let initMembers = raw.members
+      .map((m, idx) => ({
+        origId: String(m.id || `M${idx + 1}`),
+        x1: Number(m.x1) || 0,
+        y1: Number(m.y1) || 0,
+        x2: Number(m.x2) || 0,
+        y2: Number(m.y2) || 0
+      }))
+      .filter(m => Math.hypot(m.x2 - m.x1, m.y2 - m.y1) > 1e-4);
+
+    if (initMembers.length === 0) {
+      throw new Error('Detected members had zero length.');
+    }
+
+    // Shift to non-negative coordinates cleanly
+    let minX = Infinity, minY = Infinity;
+    for (const m of initMembers) {
+      minX = Math.min(minX, m.x1, m.x2);
+      minY = Math.min(minY, m.y1, m.y2);
+    }
+    const shiftX = minX < 0 ? -minX : 0;
+    const shiftY = minY < 0 ? -minY : 0;
+
+    initMembers = initMembers.map(m => ({
+      ...m,
+      x1: Number((m.x1 + shiftX).toFixed(4)),
+      y1: Number((m.y1 + shiftY).toFixed(4)),
+      x2: Number((m.x2 + shiftX).toFixed(4)),
+      y2: Number((m.y2 + shiftY).toFixed(4))
+    }));
+
+    const normSupType = t => {
+      const s = String(t || 'pinned').toLowerCase();
+      if (s.includes('fix')) return 'fixed';
+      if (s.includes('roller_v') || s.includes('vertical')) return 'roller_v';
+      if (s.includes('roll')) return 'roller';
+      return 'pinned';
+    };
+
+    const rawSupports = (raw.supports || []).map(s => ({
+      type: normSupType(s.type),
+      x: Number(((Number(s.x) || 0) + shiftX).toFixed(4)),
+      y: Number(((Number(s.y) || 0) + shiftY).toFixed(4))
+    }));
+
+    const rawHinges = (raw.hinges || []).map(h => ({
+      scope: h.scope || 'joint',
+      memberId: h.memberId ? String(h.memberId) : null,
+      distance: Number(h.distance) || 0,
+      end: h.end || 'start',
+      x: Number(((Number(h.x) || 0) + shiftX).toFixed(4)),
+      y: Number(((Number(h.y) || 0) + shiftY).toFixed(4))
+    }));
+
+    // Helper: check if point (px, py) lies strictly inside member segment m; returns local distance s or -1
+    function interiorProjS(m, px, py) {
+      const dx = m.x2 - m.x1, dy = m.y2 - m.y1;
+      const L = Math.hypot(dx, dy);
+      if (L < 1e-5) return -1;
+      const t = ((px - m.x1) * dx + (py - m.y1) * dy) / (L * L);
+      if (t <= 1e-3 || t >= 1 - 1e-3) return -1;
+      const projX = m.x1 + t * dx, projY = m.y1 + t * dy;
+      if (Math.hypot(px - projX, py - projY) < Math.max(0.05, L * 0.015)) {
+        return t * L;
+      }
+      return -1;
+    }
+
+    // Split any member that has an interior support or interior joint hinge so supports always land on primary joints!
+    const finalMembers = [];
+    const splitMap = new Map(); // origId -> array of { id, s1, s2, L, member }
+    let mCounter = 1;
+
+    for (const m of initMembers) {
+      const dx = m.x2 - m.x1, dy = m.y2 - m.y1;
+      const L = Math.hypot(dx, dy);
+      const c = dx / L, s = dy / L;
+      const cuts = [0, L];
+
+      for (const sup of rawSupports) {
+        const ps = interiorProjS(m, sup.x, sup.y);
+        if (ps > 0) cuts.push(ps);
+      }
+      for (const h of rawHinges) {
+        if (h.scope === 'joint') {
+          const ps = interiorProjS(m, h.x, h.y);
+          if (ps > 0) cuts.push(ps);
+        }
+      }
+
+      cuts.sort((a, b) => a - b);
+      const cleanCuts = [];
+      for (const v of cuts) {
+        if (cleanCuts.length === 0 || v - cleanCuts[cleanCuts.length - 1] > 1e-3) cleanCuts.push(v);
+      }
+      cleanCuts[cleanCuts.length - 1] = L;
+
+      const pieces = [];
+      for (let k = 0; k < cleanCuts.length - 1; k++) {
+        const s1 = cleanCuts[k], s2 = cleanCuts[k + 1];
+        const id = `AM${mCounter}`;
+        const memObj = {
+          id,
+          label: `Member ${mCounter}`,
+          x1: Number((m.x1 + c * s1).toFixed(4)),
+          y1: Number((m.y1 + s * s1).toFixed(4)),
+          x2: Number((m.x1 + c * s2).toFixed(4)),
+          y2: Number((m.y1 + s * s2).toFixed(4)),
+          sectionId: sec.id
+        };
+        mCounter++;
+        finalMembers.push(memObj);
+        pieces.push({ id, s1, s2, L: s2 - s1, member: memObj });
+      }
+      splitMap.set(m.origId, pieces);
+    }
+
+    // Snap supports to nearest primary joint
+    const joints = window.FrameSolver2D.extractJoints(finalMembers);
+    const snapToJoint = (x, y) => {
+      let best = joints[0], bestD = Infinity;
+      for (const j of joints) {
+        const d = Math.hypot(j.x - x, j.y - y);
+        if (d < bestD) { bestD = d; best = j; }
+      }
+      return best;
+    };
+
+    const supports = [];
+    for (const s of rawSupports) {
+      const nj = snapToJoint(s.x, s.y);
+      if (nj && !supports.some(ex => Math.hypot(ex.x - nj.x, ex.y - nj.y) < 1e-4)) {
+        supports.push({ id: `ASP${supports.length + 1}`, type: s.type, x: nj.x, y: nj.y });
+      }
+    }
+
+    // Map hinges cleanly
+    const hinges = [];
+    for (const h of rawHinges) {
+      if (h.scope === 'member_interior' && h.memberId && splitMap.has(h.memberId)) {
+        const pieces = splitMap.get(h.memberId);
+        const pc = pieces.find(p => h.distance >= p.s1 - 1e-3 && h.distance <= p.s2 + 1e-3) || pieces[0];
+        const localD = h.distance - pc.s1;
+        if (localD < 1e-3) {
+          hinges.push({ id: `AH${hinges.length + 1}`, scope: 'joint', x: pc.member.x1, y: pc.member.y1 });
+        } else if (Math.abs(localD - pc.L) < 1e-3) {
+          hinges.push({ id: `AH${hinges.length + 1}`, scope: 'joint', x: pc.member.x2, y: pc.member.y2 });
+        } else {
+          hinges.push({ id: `AH${hinges.length + 1}`, scope: 'member_interior', memberId: pc.id, distance: Number(localD.toFixed(4)) });
+        }
+      } else {
+        const nj = snapToJoint(h.x, h.y);
+        if (nj) hinges.push({ id: `AH${hinges.length + 1}`, scope: 'joint', x: nj.x, y: nj.y });
+      }
+    }
+
+    // Joint loads
+    const jointLoads = [];
+    for (const jl of raw.jointLoads || []) {
+      const fx = Number(jl.fx) || 0;
+      const fy = Number(jl.fy) || 0;
+      const mz = Number(jl.mz) || 0;
+      if (Math.abs(fx) < 1e-6 && Math.abs(fy) < 1e-6 && Math.abs(mz) < 1e-6) continue;
+      const nj = snapToJoint((Number(jl.x) || 0) + shiftX, (Number(jl.y) || 0) + shiftY);
+      if (nj) jointLoads.push({ id: `AJL${jointLoads.length + 1}`, x: nj.x, y: nj.y, fx, fy, mz });
+    }
+
+    // Remap Point Loads onto split sub-members
+    const pointLoads = [];
+    for (const pl of raw.pointLoads || []) {
+      const origKey = String(pl.memberId || 'M1');
+      const pieces = splitMap.get(origKey) || splitMap.get(initMembers[0].origId);
+      if (!pieces) continue;
+      const dist = Math.max(0, Number(pl.distance) || 0);
+      const pc = pieces.find(p => dist >= p.s1 - 1e-3 && dist <= p.s2 + 1e-3) || pieces[pieces.length - 1];
+      const mag = Number(pl.magnitude) || 0;
+      const mom = Number(pl.moment) || 0;
+      if (Math.abs(mag) < 1e-6 && Math.abs(mom) < 1e-6) continue;
+      pointLoads.push({
+        id: `APL${pointLoads.length + 1}`,
+        memberId: pc.id,
+        distance: Number(Math.max(0, Math.min(pc.L, dist - pc.s1)).toFixed(4)),
+        magnitude: mag,
+        moment: mom,
+        direction: pl.direction || 'global_y',
+        angle: Number(pl.angle) || -90
+      });
+    }
+
+    // Remap Distributed Loads onto split sub-members with exact linear interpolation!
+    const distLoads = [];
+    for (const dl of raw.distLoads || []) {
+      const origKey = String(dl.memberId || 'M1');
+      const pieces = splitMap.get(origKey) || splitMap.get(initMembers[0].origId);
+      if (!pieces) continue;
+      const totalOrigL = pieces[pieces.length - 1].s2;
+      const a = Math.max(0, Math.min(totalOrigL, Math.min(Number(dl.start) || 0, Number(dl.end) || totalOrigL)));
+      const b = Math.max(0, Math.min(totalOrigL, Math.max(Number(dl.start) || 0, Number(dl.end) || totalOrigL)));
+      if (b - a < 1e-4) continue;
+      const w1 = Number(dl.w1) || 0;
+      const w2 = Number(dl.w2) || 0;
+      const dir = dl.direction || 'global_y';
+
+      for (const pc of pieces) {
+        const o1 = Math.max(a, pc.s1);
+        const o2 = Math.min(b, pc.s2);
+        if (o2 - o1 > 1e-4) {
+          const t1 = (o1 - a) / (b - a);
+          const t2 = (o2 - a) / (b - a);
+          distLoads.push({
+            id: `ADL${distLoads.length + 1}`,
+            memberId: pc.id,
+            start: Number((o1 - pc.s1).toFixed(4)),
+            end: Number((o2 - pc.s1).toFixed(4)),
+            w1: Number((w1 + (w2 - w1) * t1).toFixed(4)),
+            w2: Number((w1 + (w2 - w1) * t2).toFixed(4)),
+            direction: dir
+          });
+        }
+      }
+    }
+
+    // Compute clean Grid Size and safe Mesh Size
+    let maxCoord = 1;
+    let totalLen = 0;
+    for (const m of finalMembers) {
+      maxCoord = Math.max(maxCoord, m.x1, m.y1, m.x2, m.y2);
+      totalLen += Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+    }
+    const gridSize = [10, 15, 20, 30, 50].find(g => g >= maxCoord + 1) || 50;
+    let meshSize = totalLen <= 25 ? 0.5 : 1;
+    if (totalLen / meshSize > 180) meshSize = Math.ceil((totalLen / 150) * 2) / 2;
+
+    return {
+      unitSystem,
+      summary: raw.summary || `Detected ${finalMembers.length} member(s), ${supports.length} support(s), and ${distLoads.length + pointLoads.length + jointLoads.length} load(s).`,
+      gridSize,
+      meshSize,
+      sections: [sec],
+      members: finalMembers,
+      supports,
+      hinges,
+      jointLoads,
+      pointLoads,
+      distLoads,
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    };
+  }
+
+  /**
+   * Send the uploaded exercise/frame photo directly to Google Gemini Vision API
+   * using the user's own free Gemini API key stored locally in their browser.
+   */
+  async function aiScanExerciseImage(dataUrl, apiKey) {
+    const key = (apiKey || '').trim();
+    if (!key) {
+      throw new Error('Please paste your free Google Gemini API key first (click "Get Free Key" above).');
+    }
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
+    if (!match) {
+      throw new Error('No valid image loaded. Upload or paste an exercise screenshot first.');
+    }
+    const mimeType = match[1];
+    const base64Data = match[2];
+
+    const promptText = `You are a precision 2D structural engineering diagram extractor for a Direct Stiffness Method beam/frame/truss solver.
+Carefully inspect the uploaded structural engineering diagram (beam, compound beam, 2D frame, arch, or truss) and output ONLY a valid JSON object matching this exact schema:
+
+{
+  "unitSystem": "SI" or "US",
+  "summary": "1 concise sentence describing the detected beam/frame, dimensions, supports, hinges, and loads",
+  "members": [
+    { "id": "M1", "x1": 0, "y1": 0, "x2": 9, "y2": 0 }
+  ],
+  "supports": [
+    { "type": "pinned" | "roller" | "roller_v" | "fixed", "x": 0, "y": 0 }
+  ],
+  "hinges": [
+    { "scope": "joint" | "member_interior", "x": 6, "y": 0, "memberId": "M1", "distance": 6 }
+  ],
+  "jointLoads": [
+    { "x": 0, "y": 4, "fx": 20, "fy": -10, "mz": 0 }
+  ],
+  "pointLoads": [
+    { "memberId": "M1", "distance": 4.5, "magnitude": 25, "moment": 0, "direction": "global_y" | "global_y_up" | "global_x" | "local_y" | "angled", "angle": -90 }
+  ],
+  "distLoads": [
+    { "memberId": "M1", "start": 0, "end": 4.5, "w1": 50, "w2": 0, "direction": "global_y" | "global_y_up" | "global_x" | "local_y" | "projected_y" }
+  ]
+}
+
+CRITICAL ENGINEERING RULES:
+1. Place the leftmost/bottommost joint at (0, 0). Use exact numeric dimensions read from the drawing (e.g. two 4.5 m spans => total length 9 m from x=0 to x=9).
+2. If the image uses kN, m, N, mm -> unitSystem: "SI". If kip, k, lb, ft, in -> unitSystem: "US" (if lb/ft, convert lb to kip by dividing by 1000 and mention in summary, or keep kips if already k/kip).
+3. Support types: triangle/pin/hinged wall bracket -> "pinned"; circle/ball/roller under beam -> "roller"; roller on vertical wall -> "roller_v"; hatched cantilever wall clamp -> "fixed".
+4. Internal pin/hinge (small circle connecting two beam pieces inside the span) -> add to "hinges" with scope "joint" (and split members at that coordinate if convenient, or use "member_interior" with distance from member start).
+5. Distributed loads ("distLoads"):
+   - "direction": "global_y" means DOWNWARD gravity load with POSITIVE w1, w2!
+   - For a V-shaped or double triangular load (e.g. 50 kN/m at x=0 down to 0 at x=4.5, then 0 at x=4.5 up to 50 kN/m at x=9): output TWO distLoads entries:
+     Entry 1: { "memberId": "M1", "start": 0, "end": 4.5, "w1": 50, "w2": 0, "direction": "global_y" }
+     Entry 2: { "memberId": "M1", "start": 4.5, "end": 9, "w1": 0, "w2": 50, "direction": "global_y" }
+   - "start" and "end" are distances measured from that member's start point (x1, y1).
+6. Point loads along a member ("pointLoads"):
+   - "distance" is measured from that member's start (x1, y1).
+   - "direction": "global_y" means DOWNWARD force with POSITIVE magnitude!
+   - Concentrated moment/couple on a member: put in "moment" (CCW positive, CW negative! e.g. clockwise 30 kN·m => moment: -30).
+7. Joint loads ("jointLoads"): fx right (+), fy up (+) so downward joint force is negative fy, mz CCW (+).
+8. Double-check every number carefully against the labels in the image. Return pure JSON only.`;
+
+    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let lastErr = null;
+
+    for (const modelName of modelsToTry) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(key)}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: promptText },
+              { inline_data: { mime_type: mimeType, data: base64Data } }
+            ]
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const msg = json?.error?.message || `HTTP ${resp.status}`;
+        if (resp.status === 404 || msg.toLowerCase().includes('not found')) {
+          lastErr = new Error(msg);
+          continue; // try fallback model
+        }
+        throw new Error(`Gemini API Error: ${msg}`);
+      }
+
+      const text = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+      if (!text.trim()) {
+        throw new Error('Gemini returned an empty response. Please try again with a clearer image.');
+      }
+
+      // Extract JSON cleanly even if wrapped in code fences
+      const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch (e) {
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace >= 0 && lastBrace > firstBrace) {
+          parsed = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        } else {
+          throw new Error('AI response was not valid JSON. Please try clicking AI Auto-Scan again.');
+        }
+      }
+
+      return sanitizeAiModel(parsed);
+    }
+
+    throw lastErr || new Error('Could not reach Gemini Vision API.');
+  }
+
   global.BuildingScanner = {
     generateBuildingModel,
     renderBuildingPreviewSvg,
-    PhotoTraceScanner
+    PhotoTraceScanner,
+    sanitizeAiModel,
+    aiScanExerciseImage
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -5953,6 +6420,8 @@ html, body {
     editing: null, // { step, id } or { step: 'distLoad', key }
     customCut: null, // { memberId, s }
     scannerMode: 'photo', // 'photo' | 'building'
+    aiStatus: null,       // { type: 'busy'|'ok'|'err', text }
+    aiBanner: null,       // banner text shown in Solution after AI import
     buildingCfg: {
       stories: 3, bays: 2, storyH: 3.5, bayW: 5,
       baseType: 'fixed', floorUDL: 18, roofUDL: 12,
@@ -6019,6 +6488,7 @@ html, body {
     state.display.memberFilter = null;
     state.editing = null;
     state.customCut = null;
+    state.aiBanner = null;
     state.lastResult = null;
     canvas.clearPin();
     setStep('member');
@@ -6246,14 +6716,24 @@ html, body {
       result = solveStructure(state);
       if (result.valid) {
         $('elemCountInput').value = String(result.elementCount);
-        alertEl.style.display = 'none';
+        if (state.activeStep === 'solution' && state.aiBanner) {
+          alertEl.className = 'canvas-alert info-ok';
+          alertEl.textContent = `🤖 AI Auto-Scan: ${state.aiBanner} (Verify numbers or click ✎ in any panel to tweak.)`;
+          alertEl.style.display = '';
+        } else {
+          alertEl.className = 'canvas-alert';
+          alertEl.style.display = 'none';
+        }
       } else if (state.activeStep === 'solution') {
+        alertEl.className = 'canvas-alert';
         alertEl.textContent = `⚠ ${result.error}`;
         alertEl.style.display = '';
       } else {
+        alertEl.className = 'canvas-alert';
         alertEl.style.display = 'none';
       }
     } else {
+      alertEl.className = 'canvas-alert';
       alertEl.style.display = 'none';
     }
 
@@ -6308,8 +6788,12 @@ html, body {
     $('btnPrintCalcSheet')?.addEventListener('click', () => window.print());
   }
 
-  function importGeneratedModel(modelData, openSolution) {
+  function importGeneratedModel(modelData, openSolution, isAiImport) {
     if (!modelData || !modelData.members || modelData.members.length === 0) return;
+    if (modelData.unitSystem === 'US' || modelData.unitSystem === 'SI') {
+      state.unitSystem = modelData.unitSystem;
+      $('unitSystemSelect').value = state.unitSystem;
+    }
     state.gridSize = modelData.gridSize || 15;
     state.meshSize = modelData.meshSize || 1;
     state.sections = modelData.sections;
@@ -6324,6 +6808,7 @@ html, body {
     state.settlements = modelData.settlements || [];
     state.display.memberFilter = null;
     state.customCut = null;
+    state.aiBanner = isAiImport ? (modelData.summary || 'Imported exercise automatically.') : null;
 
     $('gridSizeSelect').value = String(state.gridSize);
     $('meshSizeInput').value = String(state.meshSize);
@@ -6332,9 +6817,10 @@ html, body {
 
     if (openSolution && state.supports.length > 0) {
       state.display.reactions = true;
+      state.display.shear = Boolean(isAiImport);
       state.display.moment = true;
-      state.display.shear = false;
-      state.display.deformation = state.jointLoads.length > 0;
+      state.display.momentRev = false;
+      state.display.deformation = !isAiImport && state.jointLoads.length > 0;
       setStep('solution');
     } else if (state.supports.length === 0) {
       setStep('support');
@@ -7734,15 +8220,16 @@ html, body {
       return;
     }
 
-    // STEP 13: BUILDING & PHOTO SCANNER (Idea 1: Photo/Exercise Trace + Idea 2: Multi-Story Building Generator)
+    // STEP 13: BUILDING & PHOTO SCANNER (Idea 1: AI Auto-Scan + Photo Trace + Idea 2: Multi-Story Building Generator)
     if (step === 'scanner') {
       const isPhoto = state.scannerMode === 'photo';
       const cfg = state.buildingCfg;
       const ps = photoScanner;
       const hasImg = Boolean(ps && ps.img);
+      const savedKey = (function () { try { return localStorage.getItem('2dstt_gemini_api_key') || ''; } catch (e) { return ''; } })();
 
       panel.innerHTML = `
-        <div><h2 class="panel-heading">📷 Building Scanner</h2><p class="panel-sub">Scan a photo/exercise sketch or generate a multi-story building frame.</p></div>
+        <div><h2 class="panel-heading">📷 Building Scanner</h2><p class="panel-sub">AI Auto-Scan an exercise photo or generate a building frame.</p></div>
         <div class="scanner-mode-tabs">
           <button type="button" class="smode-btn ${isPhoto ? 'active' : ''}" data-smode="photo">📷 Photo Sketch</button>
           <button type="button" class="smode-btn ${!isPhoto ? 'active' : ''}" data-smode="building">🏢 Building Frame</button>
@@ -7754,77 +8241,92 @@ html, body {
               <button type="button" id="btnScanUpload" class="btn btn-blue" style="flex:1">${hasImg ? '🔄 Change Photo' : '📁 Upload / Camera'}</button>
               <button type="button" id="btnScanSample" class="btn btn-muted btn-sm" title="Load built-in sample exercise">Sample</button>
             </div>
-            <div class="helper-note">Tip: You can also press <strong>Ctrl + V</strong> anywhere here to paste a screenshot!</div>
+            <div class="helper-note">Tip: Press <strong>Ctrl + V</strong> anywhere here to paste a screenshot!</div>
+
+            <!-- AI AUTO-SCAN EXERCISE CARD (Uses User's Own Free Local Gemini API Key) -->
+            <div class="ai-scan-card">
+              <div class="ai-scan-hdr">
+                <span>🤖 AI Auto-Scan Exercise</span>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="ai-key-link">Get Free Key ↗</a>
+              </div>
+              <div class="field">
+                <label style="display:flex;justify-content:space-between;align-items:center">
+                  <span>Free Gemini API Key ${savedKey ? '<span style="color:#4ade80">(Saved)</span>' : ''}</span>
+                  ${savedKey ? '<button type="button" id="btnClearAiKey" class="icon-act del" style="font-size:0.68rem">Clear</button>' : ''}
+                </label>
+                <input type="password" id="aiApiKeyInput" placeholder="Paste AIza... key (stays only in your browser)" value="${savedKey}">
+              </div>
+              <button type="button" id="btnAiAutoScan" class="btn btn-ai" ${!hasImg || (state.aiStatus && state.aiStatus.type === 'busy') ? 'disabled' : ''}>
+                ${state.aiStatus && state.aiStatus.type === 'busy' ? '⏳ Reading Exercise Photo…' : '✨ AI Auto-Scan & Solve'}
+              </button>
+              ${state.aiStatus ? `<div class="ai-status ${state.aiStatus.type}">${state.aiStatus.text}</div>` : `<div class="helper-note" style="margin:0">Reads lengths, supports, hinges &amp; loads from your photo and solves SFD, BMD &amp; Calculation Method automatically.</div>`}
+            </div>
 
             ${hasImg ? `
-              <div class="scanner-stats-strip">
-                <div><strong>${ps.members.length}</strong>Members</div>
-                <div><strong>${ps.supports.length}</strong>Supports</div>
-                <div><strong>${ps.loads.length}</strong>Loads</div>
-              </div>
-
-              <div class="field-row">
-                <div class="field"><label>Scale Length (${u.length})</label><input type="number" id="scCalLen" step="0.5" min="0.1" value="${ps.calLength}"></div>
-                <div class="field"><label>Snap Grid (${u.length})</label>
-                  <select id="scSnap">
-                    <option value="0.1" ${ps.snapStep === 0.1 ? 'selected' : ''}>0.1 ${u.length}</option>
-                    <option value="0.5" ${ps.snapStep === 0.5 ? 'selected' : ''}>0.5 ${u.length}</option>
-                    <option value="1" ${ps.snapStep === 1 ? 'selected' : ''}>1.0 ${u.length}</option>
-                    <option value="0" ${ps.snapStep === 0 ? 'selected' : ''}>Free</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="field">
-                <label>Interactive Scanner Tools</label>
-                <div class="scanner-tool-grid">
-                  <button type="button" class="stool-btn ${ps.tool === 'calibrate' ? 'active' : ''}" data-stool="calibrate">📏 1. Calibrate</button>
-                  <button type="button" class="stool-btn ${ps.tool === 'member' ? 'active' : ''}" data-stool="member">╱ 2. Member</button>
-                  <button type="button" class="stool-btn ${ps.tool === 'support' ? 'active' : ''}" data-stool="support">△ 3. Support</button>
-                  <button type="button" class="stool-btn ${ps.tool === 'hinge' ? 'active' : ''}" data-stool="hinge">○ 4. Hinge</button>
-                  <button type="button" class="stool-btn ${ps.tool === 'load' ? 'active' : ''}" data-stool="load" style="grid-column:1/-1">↓ 5. Quick Load on Member</button>
-                </div>
-              </div>
-
-              ${ps.tool === 'support' ? `
-                <div class="field"><label>Support Type to Place</label>
-                  <select id="scSupType">
-                    <option value="fixed" ${ps.supportType === 'fixed' ? 'selected' : ''}>Fixed</option>
-                    <option value="pinned" ${ps.supportType === 'pinned' ? 'selected' : ''}>Pinned</option>
-                    <option value="roller" ${ps.supportType === 'roller' ? 'selected' : ''}>Roller</option>
-                  </select>
-                </div>
-              ` : ''}
-
-              ${ps.tool === 'load' ? `
-                <div class="field-row">
-                  <div class="field"><label>Load Type</label>
-                    <select id="scLoadKind">
-                      <option value="udl" ${ps.loadType === 'udl' ? 'selected' : ''}>UDL (${u.distLoad})</option>
-                      <option value="point" ${ps.loadType === 'point' ? 'selected' : ''}>Mid Point (${u.force})</option>
-                    </select>
+              <details class="manual-trace-details">
+                <summary>✏️ Manual Offline Trace Tools (${ps.members.length}M / ${ps.supports.length}S / ${ps.loads.length}L)</summary>
+                <div class="field-stack" style="margin-top:8px">
+                  <div class="field-row">
+                    <div class="field"><label>Scale Length (${u.length})</label><input type="number" id="scCalLen" step="0.5" min="0.1" value="${ps.calLength}"></div>
+                    <div class="field"><label>Snap Grid (${u.length})</label>
+                      <select id="scSnap">
+                        <option value="0.1" ${ps.snapStep === 0.1 ? 'selected' : ''}>0.1 ${u.length}</option>
+                        <option value="0.5" ${ps.snapStep === 0.5 ? 'selected' : ''}>0.5 ${u.length}</option>
+                        <option value="1" ${ps.snapStep === 1 ? 'selected' : ''}>1.0 ${u.length}</option>
+                        <option value="0" ${ps.snapStep === 0 ? 'selected' : ''}>Free</option>
+                      </select>
+                    </div>
                   </div>
-                  <div class="field"><label>Magnitude</label><input type="number" id="scLoadMag" step="1" value="${ps.loadMag}"></div>
+
+                  <div class="scanner-tool-grid">
+                    <button type="button" class="stool-btn ${ps.tool === 'calibrate' ? 'active' : ''}" data-stool="calibrate">📏 1. Calibrate</button>
+                    <button type="button" class="stool-btn ${ps.tool === 'member' ? 'active' : ''}" data-stool="member">╱ 2. Member</button>
+                    <button type="button" class="stool-btn ${ps.tool === 'support' ? 'active' : ''}" data-stool="support">△ 3. Support</button>
+                    <button type="button" class="stool-btn ${ps.tool === 'hinge' ? 'active' : ''}" data-stool="hinge">○ 4. Hinge</button>
+                    <button type="button" class="stool-btn ${ps.tool === 'load' ? 'active' : ''}" data-stool="load" style="grid-column:1/-1">↓ 5. Quick Load on Member</button>
+                  </div>
+
+                  ${ps.tool === 'support' ? `
+                    <div class="field"><label>Support Type to Place</label>
+                      <select id="scSupType">
+                        <option value="fixed" ${ps.supportType === 'fixed' ? 'selected' : ''}>Fixed</option>
+                        <option value="pinned" ${ps.supportType === 'pinned' ? 'selected' : ''}>Pinned</option>
+                        <option value="roller" ${ps.supportType === 'roller' ? 'selected' : ''}>Roller</option>
+                      </select>
+                    </div>
+                  ` : ''}
+
+                  ${ps.tool === 'load' ? `
+                    <div class="field-row">
+                      <div class="field"><label>Load Type</label>
+                        <select id="scLoadKind">
+                          <option value="udl" ${ps.loadType === 'udl' ? 'selected' : ''}>UDL (${u.distLoad})</option>
+                          <option value="point" ${ps.loadType === 'point' ? 'selected' : ''}>Mid Point (${u.force})</option>
+                        </select>
+                      </div>
+                      <div class="field"><label>Magnitude</label><input type="number" id="scLoadMag" step="1" value="${ps.loadMag}"></div>
+                    </div>
+                  ` : ''}
+
+                  <div class="field">
+                    <label>Photo Opacity (${Math.round(ps.opacity * 100)}%)</label>
+                    <input type="range" id="scOpacity" min="0.15" max="1" step="0.05" value="${ps.opacity}">
+                    <label class="check-item" style="margin-top:4px;font-size:0.76rem">
+                      <input type="checkbox" id="scEdges" ${ps.showEdges ? 'checked' : ''}> Highlight Structural Edges
+                    </label>
+                  </div>
+
+                  <div style="display:flex;gap:6px">
+                    <button type="button" id="btnAutoDetect" class="btn btn-muted btn-sm" style="flex:1">Auto-Lines</button>
+                    <button type="button" id="btnScanUndo" class="btn btn-muted btn-sm">↩ Undo</button>
+                    <button type="button" id="btnScanClear" class="btn btn-muted btn-sm">Clear</button>
+                  </div>
+
+                  <button type="button" id="btnImportPhotoModel" class="btn btn-update" style="width:100%" ${ps.members.length === 0 ? 'disabled' : ''}>
+                    ✓ Import Traced (${ps.members.length} Member${ps.members.length === 1 ? '' : 's'})
+                  </button>
                 </div>
-              ` : ''}
-
-              <div class="field">
-                <label>Photo Opacity (${Math.round(ps.opacity * 100)}%)</label>
-                <input type="range" id="scOpacity" min="0.15" max="1" step="0.05" value="${ps.opacity}">
-                <label class="check-item" style="margin-top:4px;font-size:0.76rem">
-                  <input type="checkbox" id="scEdges" ${ps.showEdges ? 'checked' : ''}> Highlight Structural Edges
-                </label>
-              </div>
-
-              <div style="display:flex;gap:6px">
-                <button type="button" id="btnAutoDetect" class="btn btn-muted btn-sm" style="flex:1">✨ Auto-Detect Lines</button>
-                <button type="button" id="btnScanUndo" class="btn btn-muted btn-sm">↩ Undo</button>
-                <button type="button" id="btnScanClear" class="btn btn-muted btn-sm">Clear</button>
-              </div>
-
-              <button type="button" id="btnImportPhotoModel" class="btn btn-update" style="width:100%" ${ps.members.length === 0 ? 'disabled' : ''}>
-                ✓ Import Into 2D STT (${ps.members.length} Member${ps.members.length === 1 ? '' : 's'})
-              </button>
+              </details>
             ` : ''}
           </div>
         ` : `
@@ -7886,6 +8388,29 @@ html, body {
         $('btnScanSample')?.addEventListener('click', () => {
           if (!photoScanner) renderScannerStage();
           photoScanner.loadSampleExercisePhoto();
+        });
+        $('aiApiKeyInput')?.addEventListener('input', e => {
+          try { localStorage.setItem('2dstt_gemini_api_key', e.target.value.trim()); } catch (err) {}
+        });
+        $('btnClearAiKey')?.addEventListener('click', () => {
+          try { localStorage.removeItem('2dstt_gemini_api_key'); } catch (err) {}
+          state.aiStatus = null;
+          renderContextPanel();
+        });
+        $('btnAiAutoScan')?.addEventListener('click', async () => {
+          if (!ps || !ps.imgUrl) return;
+          const key = ($('aiApiKeyInput')?.value || '').trim();
+          try { if (key) localStorage.setItem('2dstt_gemini_api_key', key); } catch (err) {}
+          state.aiStatus = { type: 'busy', text: '🤖 Reading dimensions, supports, hinges & loads from your image…' };
+          renderContextPanel();
+          try {
+            const aiModel = await window.BuildingScanner.aiScanExerciseImage(ps.imgUrl, key);
+            state.aiStatus = { type: 'ok', text: `✓ ${aiModel.summary}` };
+            importGeneratedModel(aiModel, true, true);
+          } catch (err) {
+            state.aiStatus = { type: 'err', text: `⚠ ${err.message}` };
+            renderContextPanel();
+          }
         });
         if (hasImg) {
           $('scCalLen').addEventListener('input', e => {
