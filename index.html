@@ -7030,23 +7030,81 @@ CRITICAL ENGINEERING RULES:
     if (sk.type === 'beam_loading') return renderBeamLoadingSketch(sk);
 
     const uid = nextUid();
-    const W = 680, H = 350;
-    const nodes = Array.isArray(sk.nodes) ? sk.nodes : [];
-    const members = Array.isArray(sk.members) ? sk.members : [];
+    const W = 700, H = 370;
+    const rawNodes = Array.isArray(sk.nodes) ? sk.nodes : (Array.isArray(sk.joints) ? sk.joints : []);
+    const members = Array.isArray(sk.members) ? sk.members : (Array.isArray(sk.bars) ? sk.bars : (Array.isArray(sk.edges) ? sk.edges : []));
     const supports = Array.isArray(sk.supports) ? sk.supports : [];
     const hinges = Array.isArray(sk.hinges) ? sk.hinges : [];
-    const forces = Array.isArray(sk.forces) ? sk.forces : [];
-    const cutLine = sk.cutLine || null; // { x1, y1, x2, y2, label }
-    const reactionLines = Array.isArray(sk.reactionLines) ? sk.reactionLines : []; // [{ x1,y1,x2,y2,label }]
-    const highlightPoint = sk.highlightPoint || null; // { x, y, label }
-    const dims = Array.isArray(sk.dims) ? sk.dims : []; // [{ x1,y1,x2,y2,label }]
+    const forces = Array.isArray(sk.forces) ? sk.forces : (Array.isArray(sk.loads) ? sk.loads : []);
+    const cutLine = sk.cutLine || sk.sectionCut || null;
+    const reactionLines = Array.isArray(sk.reactionLines) ? sk.reactionLines : [];
+    const highlightPoint = sk.highlightPoint || null;
+    const dims = Array.isArray(sk.dims) ? sk.dims : (Array.isArray(sk.dimensions) ? sk.dimensions : []);
 
     const nodeMap = new Map();
-    for (const n of nodes) nodeMap.set(String(n.id), { id: String(n.id), x: Number(n.x) || 0, y: Number(n.y) || 0, label: n.label || String(n.id) });
+    const findNode = key => {
+      if (key === undefined || key === null) return null;
+      const s = String(key).trim();
+      return nodeMap.get(s) || nodeMap.get(s.toUpperCase()) || null;
+    };
+    for (const n of rawNodes) {
+      const id = String(n.id ?? n.name ?? n.label ?? '').trim();
+      if (!id) continue;
+      const obj = { id, x: Number(n.x) || 0, y: Number(n.y) || 0, label: String(n.label ?? id) };
+      nodeMap.set(id, obj);
+      nodeMap.set(id.toUpperCase(), obj);
+    }
 
-    // Compute coordinate bounding box (include highlightPoint & reactionLines!)
+    // Helper: resolve member endpoints from ANY common AI field naming (from/to, start/end, n1/n2, a/b, nodes:[A,B], id:"AB", or x1/y1/x2/y2)
+    function resolveMemberEndpoints(m) {
+      if (!m) return null;
+      if (m.x1 !== undefined && m.x2 !== undefined) {
+        return { a: { x: Number(m.x1) || 0, y: Number(m.y1) || 0 }, b: { x: Number(m.x2) || 0, y: Number(m.y2) || 0 } };
+      }
+      let k1 = m.from ?? m.start ?? m.n1 ?? m.node1 ?? m.a ?? m.u ?? m.i ?? m.p1 ?? (Array.isArray(m.nodes) ? m.nodes[0] : null);
+      let k2 = m.to ?? m.end ?? m.n2 ?? m.node2 ?? m.b ?? m.v ?? m.j ?? m.p2 ?? (Array.isArray(m.nodes) ? m.nodes[1] : null);
+      if ((!k1 || !k2) && typeof m.id === 'string') {
+        const clean = m.id.replace(/[^a-zA-Z0-9-]/g, '');
+        if (clean.includes('-')) { const parts = clean.split('-'); k1 = parts[0]; k2 = parts[1]; }
+        else if (clean.length === 2) { k1 = clean[0]; k2 = clean[1]; }
+      }
+      if ((!k1 || !k2) && typeof m.name === 'string') {
+        const clean = m.name.replace(/^F_?/i, '').replace(/[^a-zA-Z0-9-]/g, '');
+        if (clean.length === 2) { k1 = clean[0]; k2 = clean[1]; }
+      }
+      const a = findNode(k1), b = findNode(k2);
+      return (a && b) ? { a, b } : null;
+    }
+
+    // Helper: resolve force angle from angle, fx/fy, or text direction
+    function resolveForceAngle(f) {
+      if (f.angle !== undefined && f.angle !== null && !isNaN(Number(f.angle))) return Number(f.angle);
+      if ((f.fx !== undefined || f.fy !== undefined) && (Math.abs(Number(f.fx) || 0) > 1e-6 || Math.abs(Number(f.fy) || 0) > 1e-6)) {
+        return Math.atan2(Number(f.fy) || 0, Number(f.fx) || 0) * 180 / Math.PI;
+      }
+      const dir = String(f.direction || f.dir || '').toLowerCase();
+      if (dir.includes('up') && dir.includes('right')) return 45;
+      if (dir.includes('up') && dir.includes('left')) return 135;
+      if (dir.includes('down') && dir.includes('right')) return -45;
+      if (dir.includes('down') && dir.includes('left')) return -135;
+      if (dir.includes('up') || dir === '+y') return 90;
+      if (dir.includes('left') || dir === '-x') return 180;
+      if (dir.includes('right') || dir === '+x') return 0;
+      return -90; // default downward gravity load
+    }
+
+    // Compute coordinate bounding box (deduplicated unique nodes)
+    const uniqueNodes = [];
+    const seenIds = new Set();
+    for (const n of rawNodes) {
+      const id = String(n.id ?? n.name ?? n.label ?? '').trim();
+      if (!id || seenIds.has(id.toUpperCase())) continue;
+      seenIds.add(id.toUpperCase());
+      uniqueNodes.push(findNode(id));
+    }
+
     const pts = [];
-    for (const n of nodeMap.values()) pts.push({ x: n.x, y: n.y });
+    for (const n of uniqueNodes) pts.push({ x: n.x, y: n.y });
     if (highlightPoint) pts.push({ x: Number(highlightPoint.x) || 0, y: Number(highlightPoint.y) || 0 });
     for (const rl of reactionLines) {
       pts.push({ x: Number(rl.x1) || 0, y: Number(rl.y1) || 0 });
@@ -7063,11 +7121,11 @@ CRITICAL ENGINEERING RULES:
     }
     const spanX = Math.max(maxX - minX, 1);
     const spanY = Math.max(maxY - minY, 1);
-    const padL = 88, padR = 152, padT = 64, padB = 64;
+    const padL = 96, padR = 148, padT = 72, padB = 72;
     const sc = Math.min((W - padL - padR) / spanX, (H - padT - padB) / spanY);
     const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
     const toX = x => padL + (W - padL - padR) / 2 + (x - midX) * sc;
-    const toY = y => H / 2 + 4 - (y - midY) * sc;
+    const toY = y => padT + (H - padT - padB) / 2 - (y - midY) * sc;
 
     let bodySvg = '';
 
@@ -7081,65 +7139,72 @@ CRITICAL ENGINEERING RULES:
       }
     }
 
-    // 2. Members (supports T=blue, C=red, 0=zero-force dashed gray, cut=dashed amber, normal=slate)
+    // 2. Members (crisp double-stroke engineering bars: T=blue, C=red, 0=dashed gray, cut=dashed amber, normal=light slate)
+    let memberLabelsSvg = '';
     for (const m of members) {
-      const a = nodeMap.get(String(m.from));
-      const b = nodeMap.get(String(m.to));
-      if (!a || !b) continue;
+      const ep = resolveMemberEndpoints(m);
+      if (!ep) continue;
+      const { a, b } = ep;
       const x1 = toX(a.x), y1 = toY(a.y), x2 = toX(b.x), y2 = toY(b.y);
-      const st = String(m.state || '').toUpperCase();
-      let stroke = '#94a3b8', sw = 4, dash = '';
-      if (st === 'T' || st === 'TENSION') { stroke = '#38bdf8'; sw = 4.5; }
-      else if (st === 'C' || st === 'COMPRESSION') { stroke = '#fb7185'; sw = 4.5; }
-      else if (st === '0' || st === 'ZERO') { stroke = '#64748b'; sw = 2.6; dash = '6,4'; }
-      else if (st === 'CUT') { stroke = '#f59e0b'; sw = 3.2; dash = '5,4'; }
+      const st = String(m.state || m.type || '').toUpperCase();
+      let stroke = '#cbd5e1', sw = 4.2, dash = '';
+      if (st === 'T' || st === 'TENSION') { stroke = '#38bdf8'; sw = 5; }
+      else if (st === 'C' || st === 'COMPRESSION') { stroke = '#fb7185'; sw = 5; }
+      else if (st === '0' || st === 'ZERO') { stroke = '#64748b'; sw = 2.8; dash = '6,4'; }
+      else if (st === 'CUT') { stroke = '#f59e0b'; sw = 3.8; dash = '6,4'; }
       else if (st === 'RIGID' || st === 'BEAM') { stroke = '#60a5fa'; sw = 6; }
 
+      // Subtle dark casing behind bar for crisp intersections
+      bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#0f172a" stroke-width="${sw + 2.5}" stroke-linecap="round"/>`;
       bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>`;
 
       if (m.label) {
+        const lbl = String(m.label);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         const dx = x2 - x1, dy = y2 - y1;
         const len = Math.hypot(dx, dy) || 1;
-        let nx = -dy / len * 15, ny = dx / len * 15;
-        if (st === 'CUT') { nx += 24; } // keep CUT member labels cleanly clear of the vertical Section cut line
-        bodySvg += `<rect x="${(mx + nx - 28).toFixed(1)}" y="${(my + ny - 10).toFixed(1)}" width="56" height="16" rx="4" fill="rgba(15,23,42,0.88)"/>`;
-        bodySvg += `<text x="${(mx + nx).toFixed(1)}" y="${(my + ny + 2).toFixed(1)}" text-anchor="middle" fill="${st === 'T' ? '#38bdf8' : (st === 'C' ? '#fb7185' : '#fbbf24')}" font-size="10.2" font-weight="700">${escHtml(m.label)}</text>`;
+        let nx = -dy / len * 18, ny = dx / len * 18;
+        if (st === 'CUT') { nx += 22; }
+        const pillW = Math.max(44, lbl.length * 6.8 + 14);
+        const txtCol = (st === 'T' || st === 'TENSION') ? '#38bdf8' : ((st === 'C' || st === 'COMPRESSION') ? '#fb7185' : (st === 'CUT' ? '#fbbf24' : '#f1f5f9'));
+        memberLabelsSvg += `<rect x="${(mx + nx - pillW / 2).toFixed(1)}" y="${(my + ny - 10).toFixed(1)}" width="${pillW.toFixed(1)}" height="18" rx="4" fill="rgba(15,23,42,0.92)" stroke="${stroke}" stroke-opacity="0.45" stroke-width="1"/>`;
+        memberLabelsSvg += `<text x="${(mx + nx).toFixed(1)}" y="${(my + ny + 3).toFixed(1)}" text-anchor="middle" fill="${txtCol}" font-size="10.5" font-weight="800">${escHtml(lbl)}</text>`;
       }
     }
 
-    // 3. Supports (pin, roller, rocker, fixed, roller_angled)
+    // 3. Supports (pin, roller, rocker, fixed) + optional gold upward reaction arrow
     for (const sp of supports) {
-      const n = nodeMap.get(String(sp.node));
+      const n = findNode(sp.node ?? sp.at ?? sp.joint);
       const sx = n ? toX(n.x) : toX(Number(sp.x) || 0);
       const sy = n ? toY(n.y) : toY(Number(sp.y) || 0);
       const tp = String(sp.type || 'pin').toLowerCase();
-      const ang = Number(sp.angle) || 0; // degrees rotation for inclined/wall supports
+      const ang = Number(sp.angle) || 0;
       bodySvg += `<g transform="translate(${sx.toFixed(1)},${sy.toFixed(1)}) rotate(${(-ang).toFixed(1)})">`;
       if (tp === 'pin' || tp === 'pinned') {
-        bodySvg += `<polygon points="0,3 -11,20 11,20" fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="2"/>`;
+        bodySvg += `<polygon points="0,3 -11,20 11,20" fill="rgba(52,211,153,0.24)" stroke="#34d399" stroke-width="2"/>`;
         bodySvg += `<line x1="-15" y1="21" x2="15" y2="21" stroke="#34d399" stroke-width="2"/>`;
       } else if (tp === 'roller' || tp === 'rocker') {
-        bodySvg += `<circle cx="0" cy="11" r="7.5" fill="rgba(52,211,153,0.25)" stroke="#34d399" stroke-width="2"/>`;
+        bodySvg += `<circle cx="0" cy="11" r="7.5" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="2"/>`;
         bodySvg += `<line x1="-13" y1="20" x2="13" y2="20" stroke="#34d399" stroke-width="2"/>`;
       } else if (tp === 'fixed') {
         bodySvg += `<rect x="-12" y="-14" width="12" height="28" fill="#334155" stroke="#34d399" stroke-width="2"/>`;
       }
       bodySvg += `</g>`;
-      if (sp.label) {
-        bodySvg += `<text x="${sx.toFixed(1)}" y="${(sy + 35).toFixed(1)}" text-anchor="middle" fill="#34d399" font-size="10.2" font-weight="700">${escHtml(sp.label)}</text>`;
+      const spLbl = sp.reaction || sp.label;
+      if (spLbl) {
+        bodySvg += `<text x="${sx.toFixed(1)}" y="${(sy + 36).toFixed(1)}" text-anchor="middle" fill="#34d399" font-size="10.8" font-weight="800">${escHtml(spLbl)}</text>`;
       }
     }
 
     // 4. Nodes & Hinges
-    for (const n of nodeMap.values()) {
+    for (const n of uniqueNodes) {
       const nx = toX(n.x), ny = toY(n.y);
-      const isRightEdge = Math.abs(n.x - maxX) < 1e-4 && forces.some(f => String(f.node) === n.id && (f.kind === 'internal' || f.kind === 'cut_force' || f.kind === 'moment'));
-      bodySvg += `<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="4.5" fill="#e2e8f0" stroke="#0f172a" stroke-width="1.6"/>`;
-      bodySvg += `<text x="${(isRightEdge ? nx - 10 : nx + 9).toFixed(1)}" y="${(ny - 10).toFixed(1)}" text-anchor="${isRightEdge ? 'end' : 'start'}" fill="#f8fafc" font-size="11.5" font-weight="800">${escHtml(n.label)}</text>`;
+      const isRightEdge = Math.abs(n.x - maxX) < 1e-4 && forces.some(f => String(f.node ?? f.at ?? '').toUpperCase() === n.id.toUpperCase() && (f.kind === 'internal' || f.kind === 'cut_force' || f.kind === 'moment'));
+      bodySvg += `<circle cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="5" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>`;
+      bodySvg += `<text x="${(isRightEdge ? nx - 11 : nx + 10).toFixed(1)}" y="${(ny - 10).toFixed(1)}" text-anchor="${isRightEdge ? 'end' : 'start'}" fill="#f8fafc" font-size="12" font-weight="800">${escHtml(n.label)}</text>`;
     }
     for (const h of hinges) {
-      const n = nodeMap.get(String(h.node));
+      const n = findNode(h.node ?? h.at);
       const hx = n ? toX(n.x) : toX(Number(h.x) || 0);
       const hy = n ? toY(n.y) : toY(Number(h.y) || 0);
       bodySvg += `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="6" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5"/>`;
@@ -7156,13 +7221,12 @@ CRITICAL ENGINEERING RULES:
 
     // 6. Force / Reaction / Cut Member / Moment Arrows
     for (const f of forces) {
-      const n = f.node ? nodeMap.get(String(f.node)) : null;
+      const n = findNode(f.node ?? f.at ?? f.joint);
       const fx = n ? toX(n.x) : toX(Number(f.x) || 0);
       const fy = n ? toY(n.y) : toY(Number(f.y) || 0);
-      const kind = String(f.kind || 'load').toLowerCase(); // load | reaction | cut_force | internal | moment
+      const kind = String(f.kind || 'load').toLowerCase();
 
       if (kind === 'moment') {
-        // Curved CCW/CW internal or applied moment arrow
         bodySvg += `<path d="M ${(fx + 14).toFixed(1)} ${(fy + 18).toFixed(1)} A 22 22 0 1 0 ${(fx + 14).toFixed(1)} ${(fy - 18).toFixed(1)}" fill="none" stroke="#a78bfa" stroke-width="2.5" marker-end="url(#la-purple-${uid})"/>`;
         if (f.label) {
           bodySvg += `<text x="${(fx + 22).toFixed(1)}" y="${(fy - 26).toFixed(1)}" text-anchor="start" fill="#c4b5fd" font-size="11" font-weight="800">${escHtml(f.label)}</text>`;
@@ -7170,7 +7234,7 @@ CRITICAL ENGINEERING RULES:
         continue;
       }
 
-      const angDeg = Number(f.angle) !== undefined && !isNaN(Number(f.angle)) ? Number(f.angle) : -90;
+      const angDeg = resolveForceAngle(f);
       const rad = angDeg * Math.PI / 180;
       const cosA = Math.cos(rad), sinA = Math.sin(rad);
       const len = 46;
@@ -7185,17 +7249,21 @@ CRITICAL ENGINEERING RULES:
         lx = fx + (len + off + 10) * cosA; ly = fy - (len + off + 12) * sinA;
         if (cosA > 0.5) anchor = 'start';
         else if (cosA < -0.5) anchor = 'end';
-        else if (sinA < -0.5) { lx += 10; anchor = 'start'; } // vertical down at cut face: place cleanly to right of cut line
+        else if (sinA < -0.5) { lx += 10; anchor = 'start'; }
       } else {
-        x2 = fx - 6 * cosA; y2 = fy + 6 * sinA;
+        x2 = fx - 7 * cosA; y2 = fy + 7 * sinA;
         x1 = x2 - len * cosA; y1 = y2 + len * sinA;
         lx = x1 - 10 * cosA; ly = y1 + 10 * sinA;
       }
-      bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="2.5" marker-end="url(#${mk})"/>`;
-      if (f.label) {
-        bodySvg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anchor}" fill="${col}" font-size="11" font-weight="800">${escHtml(f.label)}</text>`;
+      bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="2.6" marker-end="url(#${mk})"/>`;
+      const fLbl = f.label || (f.magnitude !== undefined ? `${fmt(f.magnitude, 2)} kN` : '');
+      if (fLbl) {
+        bodySvg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anchor}" fill="${col}" font-size="11.5" font-weight="800">${escHtml(fLbl)}</text>`;
       }
     }
+
+    // Put member force pills on top of bars so they're always crisp and readable
+    bodySvg += memberLabelsSvg;
 
     // 7. Highlight Point (e.g. Concurrent Point O or Moment Center O!)
     if (highlightPoint) {
@@ -7579,8 +7647,10 @@ CRITICAL QUALITY RULES:
 2. Use clean standard LaTeX inside "equations" (like \\frac{A}{B}, \\sqrt{...}, \\Sigma M_A = 0, \\theta, \\text{ kN}) — our app renders all fractions, roots, and symbols into crisp textbook math!
 3. ALWAYS INCLUDE LOADING DIAGRAMS ("type": "beam_loading") whenever a problem involves beam, joist, or girder loading (Lecture 1 floor systems, Lecture 2 beam reactions, or Lecture 4 beams)! For floor system problems like "sketch the loading along joist BF and side girder ABCDE": output TWO separate "beam_loading" sketches — #1 for the Joist (showing UDL w, span b, pin/roller supports, and gold upward reactions) and #2 for the Girder (showing every concentrated joist reaction arrow along A, B, C, D, E, segment dimensions a, and gold upward girder reactions)! Also include "tributary_plan" if helpful!
 4. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill the "classifications" array (one card per structure in the picture!) with exact r, n, b, j, e_c counts AND exact geometric/theoretical reasons, AND include a "stability_diagram" sketch illustrating any concurrent point O, parallel reactions, or unstable mechanism!
-5. If the exercise is Method of Joints: include a "truss_full" sketch (color-coded T/C/0) PLUS 1–2 "joint_fbd" sketches showing the key isolated joint FBDs with angles!
-6. If the exercise is Method of Sections: include BOTH a "truss_section" sketch (showing the red dashed cut line "Section a–a" on the truss) AND a second "internal_cut" / "truss_section" sketch showing ONLY the isolated left or right cut FBD with the exposed cut member arrows and moment center O!
+5. If the exercise is Method of Joints: include a "truss_full" sketch listing EVERY SINGLE TRUSS BAR in "members" (using exact { "from": "A", "to": "B" } matching "nodes" IDs — NEVER leave floating unconnected dots!), color-coded T/C/0, PLUS ALL external load arrows in "forces" (with exact "node", "angle", "kind": "load", "label"), PLUS 1–2 "joint_fbd" sketches showing the key isolated joint FBDs with angles!
+6. If the exercise is Method of Sections:
+   - Sketch 1 ("truss_section"): ALWAYS include EVERY SINGLE TRUSS BAR of the full truss in "members" (exact { "from": "A", "to": "B" } — NEVER omit bars!), ALL external load arrows in "forces", BOTH supports in "supports", AND the red dashed "cutLine" ("Section a–a")!
+   - Sketch 2 ("truss_section" for the Isolated Left or Right Cut FBD): ALWAYS include ALL intact bars of that kept half (e.g. for right side of a roof truss: D–E, D–F, F–E — NEVER leave floating nodes!), the support on that half with its reaction arrow, any external loads on that half, AND the 3 exposed cut-member arrows ("kind": "cut_force", pointing along each cut bar's exact angle with its solved force label)!
 7. If the exercise is Lecture 4 Internal Loadings (N, V, M): include BOTH a "beam_loading" diagram of the full beam AND an "internal_cut" sketch of the cut beam/frame segment with reactions, loads, and N_C, V_C, M_C arrows at the cut!
 8. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
   }
