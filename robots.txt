@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sovirak27.github.io/2d-structural-analysis/sitemap.xml
