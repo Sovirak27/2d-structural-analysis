@@ -6736,7 +6736,7 @@ CRITICAL ENGINEERING RULES:
       keyUrl: 'https://console.mistral.ai/api-keys',
       placeholder: 'Paste free Mistral API key',
       endpoint: 'https://api.mistral.ai/v1/chat/completions',
-      models: ['mistral-small-latest', 'pixtral-12b-2409', 'pixtral-large-latest', 'mistral-medium-latest']
+      models: ['pixtral-large-latest', 'mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest']
     },
     {
       id: 'github',
@@ -6746,7 +6746,7 @@ CRITICAL ENGINEERING RULES:
       keyUrl: 'https://github.com/settings/tokens',
       placeholder: 'Paste GitHub token (ghp_... or github_pat_...)',
       endpoint: 'https://models.inference.ai.azure.com/chat/completions',
-      models: ['gpt-4o-mini', 'gpt-4o', 'Llama-3.2-90B-Vision-Instruct']
+      models: ['gpt-4o', 'gpt-4o-mini', 'Llama-3.2-90B-Vision-Instruct']
     },
     {
       id: 'openrouter',
@@ -7574,7 +7574,8 @@ Output ONLY a single valid JSON object matching this exact schema:
 }
 
 CRITICAL QUALITY RULES:
-1. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, and ④ Final answer with units and (T)/(C) or direction arrow!
+1. INSPECT EVERY SINGLE DIMENSION IN THE IMAGE WITH EXTREME CARE — NEVER MISS SMALL OFFSET DIMENSIONS! For example, if a pin B is offset by 0.2 m below beam pin A (and support C is 1.5 m below B, making C 1.7 m below A), ALWAYS list the exact (x, y) coordinates of EVERY pin, support, and load first, and include ALL horizontal AND vertical moment arms (e.g. BOTH B_y · 2.0 m AND B_x · 0.2 m in ΣM_A = 0)!
+2. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, ④ Final answer with units and (T)/(C) or direction arrow, and ⑤ A REAL numerical equilibrium check plugging in your final numbers to confirm the sum equals 0.00!
 2. Use clean standard LaTeX inside "equations" (like \\frac{A}{B}, \\sqrt{...}, \\Sigma M_A = 0, \\theta, \\text{ kN}) — our app renders all fractions, roots, and symbols into crisp textbook math!
 3. ALWAYS INCLUDE LOADING DIAGRAMS ("type": "beam_loading") whenever a problem involves beam, joist, or girder loading (Lecture 1 floor systems, Lecture 2 beam reactions, or Lecture 4 beams)! For floor system problems like "sketch the loading along joist BF and side girder ABCDE": output TWO separate "beam_loading" sketches — #1 for the Joist (showing UDL w, span b, pin/roller supports, and gold upward reactions) and #2 for the Girder (showing every concentrated joist reaction arrow along A, B, C, D, E, segment dimensions a, and gold upward girder reactions)! Also include "tributary_plan" if helpful!
 4. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill the "classifications" array (one card per structure in the picture!) with exact r, n, b, j, e_c counts AND exact geometric/theoretical reasons, AND include a "stability_diagram" sketch illustrating any concurrent point O, parallel reactions, or unstable mechanism!
