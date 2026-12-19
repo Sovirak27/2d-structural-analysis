@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -1632,7 +1632,7 @@ html, body {
     </div>
   </div>
 
-<script>
+  <script>
 /**
  * 2D Structural Analysis Tool — Exact 2D Frame Finite Element (DSM) Solver
  * Supports:
@@ -2638,7 +2638,7 @@ html, body {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D Structural Analysis Tool — Interactive 2D Cartesian SVG Canvas & Diagram Renderer
  * Plots 2D members, joints, supports, hinges, loads, external effects, and exact
@@ -2997,11 +2997,11 @@ html, body {
 
       // 9. Pinned Inspection Marker & Callout Card (if user clicked a point)
       if (result && result.valid && this.pinnedPoint) {
-        this._drawPinnedInspection(svg, result, toPx, diagAmpPx, disp, unit, W, H, showMember);
+        this._drawPinnedInspection(svg, result, toPx, scale, diagAmpPx, disp, unit, W, H, showMember);
       }
 
-      // 10. Interactive Hover & Click-to-Inspect Layer
-      this._bindHoverAndClick(svg, W, H, model, result, toPx, toWorld, diagAmpPx, disp, showMember);
+      // 10. Interactive Hover, Touch & Click-to-Inspect Layer (glides along active SFD/BMD/NFD curves)
+      this._bindHoverAndClick(svg, W, H, model, result, toPx, toWorld, scale, diagAmpPx, disp, unit, showMember);
     }
 
     _addMarkers(defs) {
@@ -3878,6 +3878,8 @@ html, body {
           M_right: rightAtJump.M,
           hasJumpV: Math.abs(leftAtJump.V - rightAtJump.V) > 1e-3,
           hasJumpM: Math.abs(leftAtJump.M - rightAtJump.M) > 1e-3,
+          dx: rightAtJump.dx || 0,
+          dy: rightAtJump.dy || 0,
           dx_disp: rightAtJump.dx_disp,
           dy_disp: rightAtJump.dy_disp
         };
@@ -3905,6 +3907,8 @@ html, body {
             M_left: M, M_right: M,
             hasJumpV: false,
             hasJumpM: false,
+            dx: lerp(a.dx || 0, b.dx || 0),
+            dy: lerp(a.dy || 0, b.dy || 0),
             dx_disp: lerp(a.dx_disp, b.dx_disp),
             dy_disp: lerp(a.dy_disp, b.dy_disp)
           };
@@ -3965,7 +3969,7 @@ html, body {
         let score = dLine;
         let hitThreshold = 22;
 
-        // Also check if click is on or inside any active Shear/Moment/Normal diagram!
+        // Also check if pointer/touch is on or inside any active Shear/Moment/Normal diagram!
         for (const dk of activeDiagKeys) {
           const val = sample[dk.key];
           const diagOff = (val / dk.max) * diagAmpPx * (dk.inv ? -1 : 1);
@@ -3973,13 +3977,16 @@ html, body {
           const curveY = projY + ny * diagOff;
           const dCurve = Math.hypot(px - curveX, py - curveY);
           if (dCurve < score) score = dCurve;
+          if (dCurve < 34) {
+            hitThreshold = Math.max(hitThreshold, 36);
+          }
 
           // Inside shaded region between member line (0) and diagram curve (diagOff)?
-          const lo = Math.min(0, diagOff) - 10;
-          const hi = Math.max(0, diagOff) + 10;
+          const lo = Math.min(0, diagOff) - 14;
+          const hi = Math.max(0, diagOff) + 14;
           if (signedPerp >= lo && signedPerp <= hi) {
             score = Math.min(score, Math.min(dCurve, dLine) * 0.45);
-            hitThreshold = Math.max(hitThreshold, Math.abs(diagOff) + 16);
+            hitThreshold = Math.max(hitThreshold, Math.abs(diagOff) + 20);
           }
         }
 
@@ -4000,7 +4007,60 @@ html, body {
       return best;
     }
 
-    _drawPinnedInspection(svg, result, toPx, diagAmpPx, disp, unit, W, H, showMember) {
+    /**
+     * Compute active diagram curve points (SFD, BMD, BMD Reverse, NFD, Deformation) at a given member sample.
+     */
+    _getCurveMarkersAt(mr, info, basePt, result, toPx, scale, diagAmpPx, disp, unit) {
+      const nx = -mr.s;
+      const ny = -mr.c;
+      const markers = [];
+
+      const pushDiag = (key, tag, val, maxVal, color, invert, unitStr) => {
+        if (maxVal < 1e-6) return;
+        const d = (val / maxVal) * diagAmpPx * (invert ? -1 : 1);
+        const dir = (val >= 0 ? 1 : -1) * (invert ? -1 : 1);
+        markers.push({
+          key,
+          tag,
+          val,
+          color,
+          cx: basePt.x + nx * d,
+          cy: basePt.y + ny * d,
+          nx: nx * dir,
+          ny: ny * dir,
+          label: `${tag}=${fmt(val, 2)} ${unitStr}`
+        });
+      };
+
+      if (disp.shear) pushDiag('V', 'V', info.V, result.extrema.maxV, '#38bdf8', false, unit.force);
+      if (disp.moment) pushDiag('M', 'M', info.M, result.extrema.maxM, '#f97316', false, unit.moment);
+      if (disp.momentRev) pushDiag('Mrev', 'M', info.M, result.extrema.maxM, '#f59e0b', true, unit.moment);
+      if (disp.normal) pushDiag('N', 'N', info.N, result.extrema.maxN, '#22d3ee', false, unit.force);
+
+      if (disp.deformation && result.extrema.maxDispBase > 1e-12) {
+        const targetPx = Math.min(54, Math.max(26, scale * (this.gridSize * 0.08)));
+        const magFactor = (targetPx / scale) / result.extrema.maxDispBase;
+        const dp = toPx(info.x + (info.dx || 0) * magFactor, info.y + (info.dy || 0) * magFactor);
+        const dxp = dp.x - basePt.x;
+        const dyp = dp.y - basePt.y;
+        const dLen = Math.hypot(dxp, dyp) || 1;
+        markers.push({
+          key: 'D',
+          tag: 'Δ',
+          val: info.dy_disp,
+          color: '#22d3ee',
+          cx: dp.x,
+          cy: dp.y,
+          nx: dxp / dLen,
+          ny: dyp / dLen,
+          label: `Δ=(${fmt(info.dx_disp, 2)}, ${fmt(info.dy_disp, 2)}) ${unit.disp}`
+        });
+      }
+
+      return markers;
+    }
+
+    _drawPinnedInspection(svg, result, toPx, scale, diagAmpPx, disp, unit, W, H, showMember) {
       const mr = result.memberResults.find(m => m.id === this.pinnedPoint.memberId);
       if (!mr || !showMember(mr.id)) return;
 
@@ -4008,36 +4068,37 @@ html, body {
       if (!info) return;
 
       const basePt = toPx(info.x, info.y);
-      const nx = -mr.s;
-      const ny = -mr.c;
       const g = el('g', { class: 'layer-pin', style: 'pointer-events:none' }, svg);
+      const markers = this._getCurveMarkersAt(mr, info, basePt, result, toPx, scale, diagAmpPx, disp, unit);
 
-      // Draw perpendicular indicator lines & glowing dots to active diagrams (SFD, BMD, NFD)
-      const drawDiagMarker = (val, maxVal, color, invert) => {
-        if (maxVal < 1e-6) return;
-        const d = (val / maxVal) * diagAmpPx * (invert ? -1 : 1);
-        const cx = basePt.x + nx * d;
-        const cy = basePt.y + ny * d;
-        el('line', {
-          x1: basePt.x, y1: basePt.y, x2: cx, y2: cy,
-          stroke: color, 'stroke-width': 2, 'stroke-dasharray': '3,2'
-        }, g);
+      if (markers.length > 0) {
+        // Draw perpendicular dashed guide lines & glowing dots directly ON each active diagram curve
+        markers.forEach(mk => {
+          el('line', {
+            x1: basePt.x, y1: basePt.y, x2: mk.cx, y2: mk.cy,
+            stroke: mk.color, 'stroke-width': 2, 'stroke-dasharray': '3,2', opacity: 0.85
+          }, g);
+          el('circle', {
+            cx: mk.cx, cy: mk.cy, r: 10.5,
+            fill: mk.color, 'fill-opacity': 0.25
+          }, g);
+          el('circle', {
+            cx: mk.cx, cy: mk.cy, r: 6,
+            fill: mk.color, stroke: '#ffffff', 'stroke-width': 2.2
+          }, g);
+        });
+        // Subtle anchor tick on member axis so focus stays on the diagram curve
         el('circle', {
-          cx, cy, r: 5.5,
-          fill: color, stroke: '#ffffff', 'stroke-width': 2
+          cx: basePt.x, cy: basePt.y, r: 3.5,
+          fill: '#0f172a', stroke: '#facc15', 'stroke-width': 1.8
         }, g);
-      };
-
-      if (disp.normal) drawDiagMarker(info.N, result.extrema.maxN, '#22d3ee', false);
-      if (disp.shear) drawDiagMarker(info.V, result.extrema.maxV, '#38bdf8', false);
-      if (disp.moment) drawDiagMarker(info.M, result.extrema.maxM, '#f97316', false);
-      if (disp.momentRev) drawDiagMarker(info.M, result.extrema.maxM, '#f59e0b', true);
-
-      // Glowing pin ring on member point (X, Y)
-      el('circle', {
-        cx: basePt.x, cy: basePt.y, r: 7,
-        fill: '#facc15', stroke: '#0f172a', 'stroke-width': 2.2
-      }, g);
+      } else {
+        // No diagram active: show yellow pin directly on member axis
+        el('circle', {
+          cx: basePt.x, cy: basePt.y, r: 7,
+          fill: '#facc15', stroke: '#0f172a', 'stroke-width': 2.2
+        }, g);
+      }
 
       // Build floating HTML callout card positioned smartly inside container
       const popup = document.createElement('div');
@@ -4065,13 +4126,16 @@ html, body {
         </div>
       `;
 
-      // Smart positioning so popup never clips outside viewport
+      // Smart positioning anchored near the topmost active curve point so it never covers the curve
+      const anchorPt = markers.length > 0
+        ? markers.reduce((a, b) => (b.cy < a.cy ? b : a), markers[0])
+        : { cx: basePt.x, cy: basePt.y };
       const popW = 238;
       const popH = 152;
-      let left = basePt.x + 16;
-      let top = basePt.y - popH - 14;
-      if (left + popW > W - 10) left = Math.max(10, basePt.x - popW - 16);
-      if (top < 10) top = Math.min(H - popH - 10, basePt.y + 18);
+      let left = anchorPt.cx + 16;
+      let top = anchorPt.cy - popH - 14;
+      if (left + popW > W - 10) left = Math.max(10, anchorPt.cx - popW - 16);
+      if (top < 10) top = Math.min(H - popH - 10, Math.max(basePt.y, anchorPt.cy) + 18);
 
       popup.style.left = `${Math.round(left)}px`;
       popup.style.top = `${Math.round(top)}px`;
@@ -4085,33 +4149,135 @@ html, body {
       this.container.appendChild(popup);
     }
 
-    _bindHoverAndClick(svg, W, H, model, result, toPx, toWorld, diagAmpPx, disp, showMember) {
-      const hoverDot = el('circle', {
-        cx: 0, cy: 0, r: 5.5,
-        fill: '#22d3ee', stroke: '#0f172a', 'stroke-width': 2,
-        style: 'display:none;pointer-events:none'
-      }, svg);
+    _bindHoverAndClick(svg, W, H, model, result, toPx, toWorld, scale, diagAmpPx, disp, unit, showMember) {
+      const hoverG = el('g', { class: 'layer-hover', style: 'pointer-events:none' }, svg);
+
+      const clearHover = () => {
+        hoverG.innerHTML = '';
+        svg.style.cursor = '';
+      };
+
+      const renderHoverAt = (px, py) => {
+        const world = toWorld(px, py);
+        const best = this._findHitOnMembers(px, py, result, toPx, diagAmpPx, disp, showMember);
+        hoverG.innerHTML = '';
+
+        if (!best) {
+          svg.style.cursor = '';
+          if (this.onHover) this.onHover(null, world);
+          return null;
+        }
+
+        svg.style.cursor = 'crosshair';
+        const basePt = best.screen;
+        const markers = this._getCurveMarkersAt(
+          best.member, best.sample, basePt, result, toPx, scale, diagAmpPx, disp, unit
+        );
+
+        if (markers.length > 0) {
+          // Track directly ALONG the Shear / Moment / Normal / Deformation diagram curves!
+          const placedLabelY = [];
+          markers.forEach((mk, idx) => {
+            // Subtle perpendicular hairline connecting member axis to the curve point
+            el('line', {
+              x1: basePt.x, y1: basePt.y, x2: mk.cx, y2: mk.cy,
+              stroke: mk.color, 'stroke-width': 1.6, 'stroke-dasharray': '3,3', opacity: 0.72
+            }, hoverG);
+
+            // Soft glow halo + bright tracker dot riding ON the curve
+            el('circle', {
+              cx: mk.cx.toFixed(1), cy: mk.cy.toFixed(1), r: 10,
+              fill: mk.color, 'fill-opacity': 0.24
+            }, hoverG);
+            el('circle', {
+              cx: mk.cx.toFixed(1), cy: mk.cy.toFixed(1), r: 5.5,
+              fill: mk.color, stroke: '#ffffff', 'stroke-width': 2.2,
+              'data-curve-key': mk.key
+            }, hoverG);
+
+            // Crisp floating value pill right beside the curve tracker dot
+            const pillText = markers.length === 1
+              ? `${mk.label}  (x=${fmt(best.sample.x, 2)})`
+              : mk.label;
+            const estW = Math.max(76, pillText.length * 6.8 + 14);
+            const pillH = 21;
+            const pushOut = 20;
+            let lx = mk.cx + mk.nx * pushOut;
+            let ly = mk.cy + mk.ny * pushOut;
+            // If vertical normal is tiny (vertical member), offset sideways
+            if (Math.abs(mk.ny) < 0.2) {
+              lx = mk.cx + (mk.nx >= 0 ? 1 : -1) * (estW / 2 + 12);
+            }
+            // Clamp pill cleanly inside SVG viewport
+            lx = Math.max(estW / 2 + 6, Math.min(W - estW / 2 - 6, lx));
+            ly = Math.max(pillH / 2 + 6, Math.min(H - pillH / 2 - 6, ly));
+            // Avoid overlapping when both Shear & Moment are active simultaneously
+            for (const prevY of placedLabelY) {
+              if (Math.abs(ly - prevY) < pillH + 4) {
+                ly = ly >= prevY ? prevY + pillH + 5 : prevY - pillH - 5;
+                ly = Math.max(pillH / 2 + 6, Math.min(H - pillH / 2 - 6, ly));
+              }
+            }
+            placedLabelY.push(ly);
+
+            el('rect', {
+              x: (lx - estW / 2).toFixed(1),
+              y: (ly - pillH / 2).toFixed(1),
+              width: estW.toFixed(1),
+              height: pillH,
+              rx: 5,
+              fill: 'rgba(15, 23, 42, 0.92)',
+              stroke: mk.color,
+              'stroke-width': 1.2
+            }, hoverG);
+            const txt = el('text', {
+              x: lx.toFixed(1),
+              y: (ly + 4).toFixed(1),
+              'text-anchor': 'middle',
+              fill: '#f8fafc',
+              'font-size': '11',
+              'font-weight': '600',
+              'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace'
+            }, hoverG);
+            txt.textContent = pillText;
+          });
+
+          // Tiny unobtrusive axis tick so the user can see the x-projection without distracting from the curve dot
+          el('circle', {
+            cx: basePt.x.toFixed(1), cy: basePt.y.toFixed(1), r: 2.8,
+            fill: '#0f172a', stroke: '#94a3b8', 'stroke-width': 1.4
+          }, hoverG);
+        } else {
+          // No diagram active: show clean tracker dot along the member axis
+          el('circle', {
+            cx: basePt.x.toFixed(1), cy: basePt.y.toFixed(1), r: 5.5,
+            fill: '#22d3ee', stroke: '#0f172a', 'stroke-width': 2
+          }, hoverG);
+        }
+
+        if (this.onHover) this.onHover(best, world);
+        return best;
+      };
 
       svg.addEventListener('mousemove', e => {
         if (this.isPanning) return;
         const rect = svg.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
-        const world = toWorld(px, py);
-
-        const best = this._findHitOnMembers(px, py, result, toPx, diagAmpPx, disp, showMember);
-        if (best) {
-          hoverDot.style.display = '';
-          hoverDot.setAttribute('cx', best.screen.x.toFixed(1));
-          hoverDot.setAttribute('cy', best.screen.y.toFixed(1));
-          svg.style.cursor = 'crosshair';
-          if (this.onHover) this.onHover(best, world);
-        } else {
-          hoverDot.style.display = 'none';
-          svg.style.cursor = '';
-          if (this.onHover) this.onHover(null, world);
-        }
+        renderHoverAt(e.clientX - rect.left, e.clientY - rect.top);
       });
+
+      // Touch support: slide finger along Shear & Moment curves smoothly on phones & tablets
+      svg.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) return;
+        const rect = svg.getBoundingClientRect();
+        renderHoverAt(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+      }, { passive: true });
+
+      svg.addEventListener('touchmove', e => {
+        if (e.touches.length !== 1 || this.isPanning) return;
+        const rect = svg.getBoundingClientRect();
+        const hit = renderHoverAt(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+        if (hit) e.preventDefault();
+      }, { passive: false });
 
       svg.addEventListener('click', e => {
         if (this.didDrag) return;
@@ -4130,7 +4296,7 @@ html, body {
       });
 
       svg.addEventListener('mouseleave', () => {
-        hoverDot.style.display = 'none';
+        clearHover();
         if (this.onHover) this.onHover(null, null);
       });
     }
@@ -4140,7 +4306,7 @@ html, body {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D STT — Step-by-Step Calculation Method & Section-Cut FBD Sketch Generator
  * Produces textbook-style structural engineering derivations:
@@ -4844,7 +5010,7 @@ html, body {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D STT — Building & Exercise Photo Scanner Module
  * Mode 1: Photo / Blueprint / Exercise Sketch Scanner
@@ -6247,7 +6413,7 @@ CRITICAL ENGINEERING RULES:
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D Structural Analysis Tool — Application Controller
  * Full 11-step workflow matching PermaLearn 2D-SAT:
