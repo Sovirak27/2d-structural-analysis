@@ -1894,7 +1894,7 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
     </div>
   </div>
 
-<script>
+  <script>
 /**
  * 2D Structural Analysis Tool — Exact 2D Frame Finite Element (DSM) Solver
  * Supports:
@@ -2900,7 +2900,7 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D Structural Analysis Tool — Interactive 2D Cartesian SVG Canvas & Diagram Renderer
  * Plots 2D members, joints, supports, hinges, loads, external effects, and exact
@@ -4568,7 +4568,7 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D STT — Step-by-Step Calculation Method & Section-Cut FBD Sketch Generator
  * Produces textbook-style structural engineering derivations:
@@ -5272,7 +5272,7 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D STT — Building & Exercise Photo Scanner Module
  * Mode 1: Photo / Blueprint / Exercise Sketch Scanner
@@ -6514,13 +6514,14 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
   }
 
   /**
-   * Send the uploaded exercise/frame photo directly to Google Gemini Vision API
-   * using the user's own free Gemini API key stored locally in their browser.
+   * Send the uploaded exercise/frame photo to any free Vision AI provider
+   * (Mistral AI ~2,000/day, GitHub Models GPT-4o, OpenRouter, Google Gemini, or Groq)
+   * sharing the same saved keys & automatic failover as Lecture Solver (AI).
    */
-  async function aiScanExerciseImage(dataUrl, apiKey, onStatus) {
+  async function aiScanExerciseImage(dataUrl, apiKey, onStatus, providerId) {
     const key = (apiKey || '').trim();
     if (!key) {
-      throw new Error('Please paste your free Google Gemini API key first (click "Get Free Key" above).');
+      throw new Error('Please paste your free AI API key first (Mistral ~2,000/day, GitHub Models, OpenRouter, Gemini, or Groq).');
     }
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
     if (!match) {
@@ -6572,6 +6573,14 @@ CRITICAL ENGINEERING RULES:
    - Concentrated moment/couple on a member: put in "moment" (CCW positive, CW negative! e.g. clockwise 3 kN·m at x=1.5 => { "memberId": "M1", "distance": 1.5, "magnitude": 0, "moment": -3, "direction": "global_y" }). Set magnitude: 0 if only a pure moment acts at that point.
 7. Joint loads ("jointLoads"): fx right (+), fy up (+) so downward joint force is negative fy, mz CCW (+).
 8. Double-check every number carefully against the labels in the image. Return pure JSON only.`;
+
+    // Use shared Multi-Provider Free AI engine from LectureSolver (Mistral, GitHub Models, OpenRouter, Gemini, Groq + Auto-Failover)
+    if (global.LectureSolver && typeof global.LectureSolver.callVisionJson === 'function') {
+      const res = await global.LectureSolver.callVisionJson(dataUrl, promptText, key, onStatus, providerId);
+      const model = sanitizeAiModel(res.data);
+      if (res.modelUsed) model.summary = `[${res.modelUsed}] ${model.summary}`;
+      return model;
+    }
 
     // Dynamically discover active Gemini models (future-proof across Gemini 2.5 / 3.0 / newer!)
     let modelsToTry = ['gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
@@ -6711,7 +6720,7 @@ CRITICAL ENGINEERING RULES:
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D STT — Structural Analysis Lecture Exercise Solver (AI + Pretty Math + Auto-Sketcher)
  * Modular registry built for Structural Analysis Lectures 1–4 (and easily expandable for Lecture 5+):
@@ -7862,15 +7871,14 @@ CRITICAL QUALITY RULES:
     throw lastErr || new Error('Google Gemini servers are temporarily busy.');
   }
 
-  async function analyzeLecturePhoto(dataUrl, lectureFilter, userNote, apiKey, onStatus, providerId) {
+  async function callVisionJson(dataUrl, promptText, apiKey, onStatus, providerId) {
     const key = (apiKey || '').trim();
-    if (!key) throw new Error('Please paste your free API key first (Mistral ~2,000/day, GitHub Models, OpenRouter, or Gemini).');
+    if (!key) throw new Error('Please paste your free API key first (Mistral ~2,000/day, GitHub Models, OpenRouter, Gemini, or Groq).');
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
     if (!match) throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
 
     const mimeType = match[1];
     const base64Data = match[2];
-    const promptText = buildPrompt(lectureFilter, userNote);
     const activePid = detectProviderFromKey(key, providerId || getSavedProvider());
 
     const queue = [{ pid: activePid, key }];
@@ -7897,6 +7905,11 @@ CRITICAL QUALITY RULES:
       }
     }
     throw firstErr || new Error('Could not reach AI provider.');
+  }
+
+  async function analyzeLecturePhoto(dataUrl, lectureFilter, userNote, apiKey, onStatus, providerId) {
+    const promptText = buildPrompt(lectureFilter, userNote);
+    return callVisionJson(dataUrl, promptText, apiKey, onStatus, providerId);
   }
 
   // =========================================================================
@@ -8342,13 +8355,14 @@ CRITICAL QUALITY RULES:
     saveApiKey,
     renderPrettyMath,
     renderStructuralSketch,
+    callVisionJson,
     analyzeLecturePhoto,
     buildResultHtml
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
-<script>
+  <script>
 /**
  * 2D Structural Analysis Tool — Application Controller
  * Full 11-step workflow matching PermaLearn 2D-SAT:
@@ -10472,7 +10486,14 @@ CRITICAL QUALITY RULES:
       const cfg = state.buildingCfg;
       const ps = photoScanner;
       const hasImg = Boolean(ps && ps.img);
-      const savedKey = (function () { try { return localStorage.getItem('2dstt_gemini_api_key') || ''; } catch (e) { return ''; } })();
+      const LS = window.LectureSolver;
+      const activeProvId = LS ? LS.getSavedProvider() : 'gemini';
+      const activeProv = LS ? (LS.PROVIDERS.find(p => p.id === activeProvId) || LS.PROVIDERS[0]) : {
+        id: 'gemini', short: 'Google Gemini', keyUrl: 'https://aistudio.google.com/apikey', placeholder: 'Paste AIza... key'
+      };
+      const savedKey = LS ? LS.getSavedApiKey(activeProvId) : (function () { try { return localStorage.getItem('2dstt_gemini_api_key') || ''; } catch (e) { return ''; } })();
+      const savedOthers = LS ? LS.PROVIDERS.filter(p => p.id !== activeProvId && LS.getSavedApiKey(p.id)).map(p => p.short) : [];
+      const provOpts = LS ? LS.PROVIDERS.map(p => `<option value="${p.id}" ${activeProvId === p.id ? 'selected' : ''}>${p.name}${LS.getSavedApiKey(p.id) ? ' ✓' : ''}</option>`).join('') : '<option value="gemini">Google Gemini Free</option>';
 
       panel.innerHTML = `
         <div><h2 class="panel-heading">📷 Building Scanner</h2><p class="panel-sub">AI Auto-Scan an exercise photo or generate a building frame.</p></div>
@@ -10489,23 +10510,27 @@ CRITICAL QUALITY RULES:
             </div>
             <div class="helper-note">Tip: Press <strong>Ctrl + V</strong> anywhere here to paste a screenshot!</div>
 
-            <!-- AI AUTO-SCAN EXERCISE CARD (Uses User's Own Free Local Gemini API Key) -->
+            <!-- AI AUTO-SCAN EXERCISE CARD (Shared 5 Free AI Providers + Auto-Failover!) -->
             <div class="ai-scan-card">
               <div class="ai-scan-hdr">
                 <span>🤖 AI Auto-Scan Exercise</span>
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="ai-key-link">Get Free Key ↗</a>
+                <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" class="ai-key-link">Get Free Key ↗</a>
+              </div>
+              <div class="field">
+                <label for="aiProviderSelect">Free AI Provider ${savedOthers.length ? `<span style="color:#38bdf8">(Backup: ${savedOthers.join(', ')})</span>` : ''}</label>
+                <select id="aiProviderSelect">${provOpts}</select>
               </div>
               <div class="field">
                 <label style="display:flex;justify-content:space-between;align-items:center">
-                  <span>Free Gemini API Key ${savedKey ? '<span style="color:#4ade80">(Saved)</span>' : ''}</span>
+                  <span>${activeProv.short} Key ${savedKey ? '<span style="color:#4ade80">(Saved ✓)</span>' : ''}</span>
                   ${savedKey ? '<button type="button" id="btnClearAiKey" class="icon-act del" style="font-size:0.68rem">Clear</button>' : ''}
                 </label>
-                <input type="password" id="aiApiKeyInput" placeholder="Paste AIza... key (stays only in your browser)" value="${savedKey}">
+                <input type="password" id="aiApiKeyInput" placeholder="${activeProv.placeholder}" value="${savedKey}">
               </div>
               <button type="button" id="btnAiAutoScan" class="btn btn-ai" ${!hasImg || (state.aiStatus && state.aiStatus.type === 'busy') ? 'disabled' : ''}>
                 ${state.aiStatus && state.aiStatus.type === 'busy' ? '⏳ Reading Exercise Photo…' : '✨ AI Auto-Scan & Solve'}
               </button>
-              ${state.aiStatus ? `<div class="ai-status ${state.aiStatus.type}">${state.aiStatus.text}</div>` : `<div class="helper-note" style="margin:0">Reads lengths, supports, hinges &amp; loads from your photo and solves SFD, BMD &amp; Calculation Method automatically.</div>`}
+              ${state.aiStatus ? `<div class="ai-status ${state.aiStatus.type}">${state.aiStatus.text}</div>` : `<div class="helper-note" style="margin:0">Shares keys with Lecture Solver (AI). Reads lengths, supports, hinges &amp; loads and solves SFD, BMD &amp; Calculation Method automatically.</div>`}
             </div>
 
             ${hasImg ? `
@@ -10635,18 +10660,30 @@ CRITICAL QUALITY RULES:
           if (!photoScanner) renderScannerStage();
           photoScanner.loadSampleExercisePhoto();
         });
-        $('aiApiKeyInput')?.addEventListener('input', e => {
-          try { localStorage.setItem('2dstt_gemini_api_key', e.target.value.trim()); } catch (err) {}
+        $('aiProviderSelect')?.addEventListener('change', e => {
+          if (LS) LS.saveProvider(e.target.value);
+          state.aiStatus = null;
+          renderContextPanel();
+        });
+        $('aiApiKeyInput')?.addEventListener('change', e => {
+          if (LS) {
+            const detected = LS.saveApiKey(e.target.value, $('aiProviderSelect')?.value);
+            if (detected !== activeProvId) renderContextPanel();
+          } else {
+            try { localStorage.setItem('2dstt_gemini_api_key', e.target.value.trim()); } catch (err) {}
+          }
         });
         $('btnClearAiKey')?.addEventListener('click', () => {
-          try { localStorage.removeItem('2dstt_gemini_api_key'); } catch (err) {}
+          if (LS) LS.saveApiKey('', $('aiProviderSelect')?.value || activeProvId);
+          else { try { localStorage.removeItem('2dstt_gemini_api_key'); } catch (err) {} }
           state.aiStatus = null;
           renderContextPanel();
         });
         $('btnAiAutoScan')?.addEventListener('click', async () => {
           if (!ps || !ps.imgUrl) return;
+          const provSel = $('aiProviderSelect')?.value || activeProvId;
           const key = ($('aiApiKeyInput')?.value || '').trim();
-          try { if (key) localStorage.setItem('2dstt_gemini_api_key', key); } catch (err) {}
+          const finalProv = LS ? LS.saveApiKey(key, provSel) : provSel;
           state.aiStatus = { type: 'busy', text: '🤖 Reading dimensions, supports, hinges & loads from your image…' };
           renderContextPanel();
           try {
@@ -10654,7 +10691,7 @@ CRITICAL QUALITY RULES:
               state.aiStatus = { type: 'busy', text: statusMsg };
               const elStatus = document.querySelector('.ai-status');
               if (elStatus) elStatus.textContent = statusMsg;
-            });
+            }, finalProv);
             state.aiStatus = { type: 'ok', text: `✓ ${aiModel.summary}` };
             importGeneratedModel(aiModel, true, true);
           } catch (err) {
