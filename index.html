@@ -1764,6 +1764,23 @@ body.light-mode .ls-ed-inp { background: #ffffff; color: #0f172a; border-color: 
   cursor: pointer;
 }
 .ls-ang-chip:hover { background: rgba(56, 189, 248, 0.28); }
+.ls-bar-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border, #334155);
+  background: rgba(30, 41, 59, 0.75);
+  color: var(--text-primary, #e2e8f0);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  cursor: pointer;
+  user-select: none;
+}
+body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
+.ls-bar-chip:has(input:not(:checked)) { opacity: 0.45; text-decoration: line-through; border-color: rgba(244, 63, 94, 0.45); }
 
 </style>
 </head>
@@ -7276,6 +7293,8 @@ CRITICAL ENGINEERING RULES:
     }
 
     // 2. Members (crisp double-stroke engineering bars: T=blue, C=red, 0=dashed gray, cut=dashed amber, normal=light slate)
+    const hasCutOverlay = Boolean((Array.isArray(sk.cutLines) && sk.cutLines.length > 0) || cutLine);
+    const suppressDenseLabels = (sk.type === 'truss_full' || sk.type === 'truss_section') && (hasCutOverlay || members.length > 11);
     let memberLabelsSvg = '';
     for (const m of members) {
       const ep = resolveMemberEndpoints(m);
@@ -7294,7 +7313,7 @@ CRITICAL ENGINEERING RULES:
       bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#0f172a" stroke-width="${sw + 2.5}" stroke-linecap="round"/>`;
       bodySvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/>`;
 
-      if (m.label) {
+      if (m.label && (!suppressDenseLabels || st === 'CUT' || m.highlight)) {
         const lbl = String(m.label);
         const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
         const dx = x2 - x1, dy = y2 - y1;
@@ -7921,6 +7940,8 @@ CRITICAL QUALITY RULES:
 1. EXACT TRIGONOMETRY & GEOMETRY — NEVER GUESS COORDINATES OR ASSUME FLAT BOTTOM CHORDS!
    - Always compute exact (x, y) coordinates from printed angles & spans using tan(30°)=0.5774, tan(45°)=1.000, tan(60°)=1.7321, sin(30°)=0.500, cos(30°)=0.8660, sin(45°)=cos(45°)=0.7071!
    - NESTED ANGLE ARCS & RAISED / SCISSORS / ARCH BOTTOM CHORD CHECK (CRITICAL!): Look VERY closely at the support joints (like A and E): if there are TWO nested angle arcs from the horizontal baseline (e.g. an INNER arc 30° to the raised bottom chord A–F AND an OUTER arc 45° to the steeper top rafter A–C), NEVER mix them up! The top apex height is y_C = halfSpan·tan(outer angle) and the raised bottom joint height is y_F = halfSpan·tan(inner angle)! Example — Scissors Roof Truss (3m + 3m = 6m span, outer rafters at 45°, lower chords at 30°, interior struts FB/FD at 60° to lower chord): exact coordinates are A(0,0), E(6,0), F(3, 3·tan30° = 1.732), C(3, 3·tan45° = 3.000), B = intersection of y=x and line from F at 150° = (2.196, 2.196), D(3.804, 2.196)!
+   - SLOPED BAR LENGTH vs VERTICAL HEIGHT (EQUILATERAL WARREN TRUSSES — CRITICAL!): Look carefully at where dimension lines are drawn! If a dimension (like "2 m" along slanted outer bars EF and FG) is drawn PARALLEL to a sloped bar (NOT vertically!), that 2 m is the SLOPED BAR LENGTH, NOT the vertical height! When base panels are 2 m and sloped bars are 2 m (e.g. Hibbeler Fig. 3-29), every triangle is EQUILATERAL (60°), so Row 1 height = 2·sin(60°) = √3 = 1.7321 m (I(1,1.732), J(3,1.732), K(5,1.732), F(7,1.732)) and Row 2 height = 4·sin(60°) = 2√3 = 3.4641 m (H(2,3.464), G(6,3.464)) — NEVER y = 1 m and y = 2 m!
+   - STRICT BAR COUNT & EXACT SECTION CUTS: Count ONLY physical bars actually drawn in the picture — NEVER invent extra diagonal cross-bars that are not drawn! Verify members.length === b in your b + r = 2j formula! For Method of Sections, trace the dashed cut line a–a carefully and list ONLY the exact bars crossed by that dashed line (e.g. in Fig. 3-29, cut a–a passes through HG, JC, and BC!).
    - COLLINEARITY CHECK: Any intermediate joint (like G on rafter A–F, or B on rafter A–C) lying along a straight sloped chord MUST satisfy y_G = y_A + (y_F - y_A)*(x_G - x_A)/(x_F - x_A)! Example — Fink Roof Truss (3x4m=12m span, 30°/60°): A(0,0), B(4,0), C(8,0), D(12,0), G(2, 1.155), F(6, 3.464), E(10, 1.155).
    - ARROWHEAD DIRECTION & PERPENDICULAR LOADS (⊥) — CRITICAL!: "angle" is ALWAYS the direction the ARROWHEAD TIP POINTS TO (0° = right →, 90° = up ↑, 180° = left ←, -90° = down ↓, -45° = down-right ↘, -135° = down-left ↙) — NEVER the direction the arrow tail comes from! If a load pushes DOWN-RIGHT perpendicular (⊥) onto a left roof rafter sloping at +45° (e.g. 800 N ⊥ AC), the arrowhead points at (45° − 90°) = −45° (fx = +800·cos45° = +565.7, fy = −800·sin45° = −565.7, downward fy < 0!). NEVER output +135° or +120° for a downward-pushing roof load! ALWAYS provide numeric "magnitude", "angle", "fx", and "fy" in "forces"!
    - PRINTED REACTIONS CROSS-CHECK: If the exercise image already prints support reactions (e.g. Ax = 566 N ←, Ay = 502 N ↑, Ey = 764 N ↑), record their exact signed values in supports[].rx and supports[].ry (← is negative rx, ↓ is negative ry) and verify your node coordinates and load fx/fy satisfy ΣFx = 0, ΣFy = 0, ΣM = 0 matching those reactions!
@@ -8094,33 +8115,26 @@ CRITICAL QUALITY RULES:
   }
 
   async function callGeminiVision(key, promptText, mimeType, base64Data, onStatus) {
-    let modelsToTry = ['gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest'];
+    const preferred = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.0-flash'];
+    let modelsToTry = [...preferred];
     try {
       const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
       if (listResp.ok) {
         const listJson = await listResp.json();
         const available = (listJson.models || [])
-          .filter(m =>
-            Array.isArray(m.supportedGenerationMethods) &&
-            m.supportedGenerationMethods.includes('generateContent') &&
-            /gemini/i.test(m.name || '') &&
-            !/embedding|tts|imagen|veo|audio|aqa|bisheng|robotics|computer-use|lite-preview-02/i.test(m.name || '')
-          )
+          .filter(m => {
+            const name = String(m.name || '');
+            return Array.isArray(m.supportedGenerationMethods) &&
+              m.supportedGenerationMethods.includes('generateContent') &&
+              /gemini/i.test(name) &&
+              !/image|audio|tts|live|native|dialog|embedding|aqa|robotics|veo|imagen|learnlm|computer-use|transcribe|tuning|bisheng/i.test(name);
+          })
           .map(m => String(m.name).replace(/^models\//, ''));
         if (available.length > 0) {
-          const scoreModel = name => {
-            let s = 0;
-            if (/flash/i.test(name)) s += 100;
-            if (/pro/i.test(name)) s += 90;
-            if (/lite/i.test(name)) s -= 15;
-            if (/thinking|exp|preview/i.test(name)) s -= 8;
-            const ver = name.match(/gemini-(\d+(?:\.\d+)?)/i);
-            if (ver) s += parseFloat(ver[1]) * 20;
-            if (/latest/i.test(name)) s += 5;
-            return s;
-          };
-          available.sort((a, b) => scoreModel(b) - scoreModel(a));
-          modelsToTry = Array.from(new Set([...available, ...modelsToTry]));
+          const avSet = new Set(available);
+          const ordered = preferred.filter(m => avSet.has(m));
+          const extras = available.filter(m => !ordered.includes(m) && /gemini-(2\.5|3)/i.test(m) && !/preview-02|exp/i.test(m));
+          modelsToTry = Array.from(new Set([...ordered, ...extras, ...preferred])).slice(0, 6);
         }
       }
     } catch (e) {}
@@ -8128,31 +8142,43 @@ CRITICAL QUALITY RULES:
     const sleep = ms => new Promise(res => setTimeout(res, ms));
     const tryModel = async modelName => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+      const is25 = /gemini-2\.5/i.test(modelName);
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 28000) : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+      const makePayload = includeThinking => {
+        const genCfg = {
+          temperature: 0.1,
+          maxOutputTokens: is25 ? 16384 : 8192,
+          responseMimeType: 'application/json'
+        };
+        if (includeThinking && is25) genCfg.thinkingConfig = { thinkingBudget: 3072 };
+        return JSON.stringify({
+          contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: mimeType, data: base64Data } }] }],
+          generationConfig: genCfg
+        });
+      };
       let resp;
       try {
         resp = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: ctrl ? ctrl.signal : undefined,
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: promptText },
-                { inline_data: { mime_type: mimeType, data: base64Data } }
-              ]
-            }],
-            generationConfig: {
-              temperature: 0.1,
-              maxOutputTokens: 8192,
-              responseMimeType: 'application/json'
-            }
-          })
+          body: makePayload(true)
         });
+        if (!resp.ok && resp.status === 400) {
+          const errJ = await resp.clone().json().catch(() => ({}));
+          if (/thinking/i.test(errJ?.error?.message || '')) {
+            resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: ctrl ? ctrl.signal : undefined,
+              body: makePayload(false)
+            });
+          }
+        }
       } catch (fetchErr) {
         if (timer) clearTimeout(timer);
-        if (fetchErr && fetchErr.name === 'AbortError') return { ok: false, retryable: true, status: 504, msg: 'Timed out after 28s' };
+        if (fetchErr && fetchErr.name === 'AbortError') return { ok: false, retryable: true, status: 504, msg: 'Timed out after 45s' };
         return { ok: false, retryable: true, status: 0, msg: fetchErr?.message || 'Network error' };
       }
       if (timer) clearTimeout(timer);
@@ -8231,7 +8257,12 @@ CRITICAL QUALITY RULES:
     if (!resp.ok || !json.ok || !json.data) {
       throw new Error(json?.error || `Shared AI error (HTTP ${resp.status})`);
     }
-    return { ok: true, data: json.data, modelUsed: `Shared AI · ${json.modelUsed || 'Groq'}` };
+    return {
+      ok: true,
+      data: json.data,
+      modelUsed: `Shared AI · ${json.modelUsed || 'Groq'}`,
+      providerNotes: Array.isArray(json.providerNotes) ? json.providerNotes : []
+    };
   }
 
   async function callVisionJson(dataUrl, promptText, apiKey, onStatus, providerId) {
@@ -9557,7 +9588,27 @@ CRITICAL QUALITY RULES:
           }
         }
         exact.correctedCount = corrected;
+
+        // Check bar-count vs determinacy (catches AI hallucinating extra diagonal cross-bars like 20 instead of 17!)
+        const rCount = exact.supports.reduce((acc, sp) => acc + (sp.type === 'pin' ? 2 : 1), 0);
+        const bCount = exact.memberResults.length;
+        const jCount = exact.nodes.length;
+        const saysSD = (data.classifications || []).some(c => String(c.status || '').toLowerCase() === 'sd');
+        if (saysSD && bCount + rCount > 2 * jCount) {
+          exact.extraBarWarning = { b: bCount, r: rCount, j: jCount, expected: 2 * jCount - rCount, extra: bCount + rCount - 2 * jCount };
+        }
         data._exactTruss = exact;
+
+        // Helper: find exact memberResult matching a 2-letter bar name (in either order: HG or GH)
+        const findBarExact = pair => {
+          const clean = String(pair || '').replace(/^F_?/i, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+          if (clean.length < 2) return null;
+          return exact.memberResults.find(mr => {
+            const a = `${mr.from}${mr.to}`.toUpperCase();
+            const b = `${mr.to}${mr.from}`.toUpperCase();
+            return a === clean || b === clean;
+          }) || null;
+        };
 
         // Sync verified support reaction labels on fullTruss diagram
         if (corrected > 0 || data._forceExactSteps || exact.autoFlippedLoad) {
@@ -9569,6 +9620,31 @@ CRITICAL QUALITY RULES:
             if (Math.abs(rc.rx) > 0.05) parts.push(`${rc.node}x = ${fmt(Math.abs(rc.rx), exact.dec)} ${exact.unit} ${rc.rx > 0 ? '→' : '←'}`);
             if (Math.abs(rc.ry) > 0.05) parts.push(`${rc.node}y = ${fmt(Math.abs(rc.ry), exact.dec)} ${exact.unit} ${rc.ry > 0 ? '↑' : '↓'}`);
             if (parts.length > 0) sp.reaction = parts.join(', ');
+          }
+        }
+
+        // For Method of Sections problems: sync exact solver forces onto cut_force arrows & finalAnswers KPIs!
+        if (isSectionProblem && (corrected > 0 || data._forceExactSteps || exact.autoFlippedLoad)) {
+          for (const sk of data.sketches) {
+            if (sk === fullTruss || sk.type !== 'truss_section') continue;
+            for (const f of sk.forces || []) {
+              if (String(f.kind || '').toLowerCase() !== 'cut_force') continue;
+              const mName = /F_?([A-Z]{2})\b/i.exec(String(f.label || ''));
+              if (!mName) continue;
+              const mr = findBarExact(mName[1]);
+              if (mr) {
+                f.label = mr.state === '0' ? `F_${mName[1]} = 0` : `F_${mName[1]} = ${fmt(mr.absF, exact.dec)} (${mr.state})`;
+              }
+            }
+          }
+          for (const ans of data.finalAnswers || []) {
+            const mName = /\b(?:F_?|Member\s+)([A-Z]{2})\b/i.exec(String(ans.label || ''));
+            if (!mName) continue;
+            const mr = findBarExact(mName[1]);
+            if (mr) {
+              ans.value = mr.state === '0' ? '0' : `${fmt(mr.absF, exact.dec)} (${mr.state})`;
+              ans.unit = mr.state === '0' ? '' : exact.unit;
+            }
           }
         }
 
@@ -9906,10 +9982,17 @@ CRITICAL QUALITY RULES:
       }).join('');
       const coordChips = ex.nodes.map(n => `<code>${escHtml(n.id)}(${fmt(n.x, 3)}, ${fmt(n.y, 3)})</code>`).join(' · ');
       const hasMismatch = Boolean(ex.reactionMismatch && ex.reactionMismatch.hasMismatch);
+      const hasExtraBars = Boolean(ex.extraBarWarning);
+      const needsAttn = hasMismatch || hasExtraBars;
       const mismatchHtml = hasMismatch ? `
         <div style="font-size:12px;color:#fecaca;background:rgba(244,63,94,0.16);border:1px solid rgba(244,63,94,0.5);border-radius:8px;padding:9px 11px;margin-bottom:9px;">
           ⚠️ <strong>Geometry / Load Input Mismatch Detected!</strong> The AI misread a joint coordinate or load direction from your photo (<code>${escHtml(ex.reactionMismatch.mismatches.join(' · '))}</code>).
           <strong>Fix the joint (X, Y) coordinates or load angle below</strong> and click <strong>🔄 Recalculate Exact Solution</strong> — the entire truss, Joint FBDs, and step-by-step equations will update to 100% textbook precision instantly!
+        </div>` : '';
+      const extraBarHtml = hasExtraBars ? `
+        <div style="font-size:12px;color:#fde68a;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.5);border-radius:8px;padding:9px 11px;margin-bottom:9px;">
+          ⚠️ <strong>Extra Hallucinated Bar(s) Detected!</strong> The AI drew <strong>${ex.extraBarWarning.b} bars</strong>, but a Statically Determinate truss with ${ex.extraBarWarning.j} joints &amp; ${ex.extraBarWarning.r} reactions should have <strong>${ex.extraBarWarning.expected} bars</strong> (<code>${ex.extraBarWarning.extra}</code> extra bar(s)!).
+          Uncheck any fake bar in the editor below, then click <strong>🔄 Recalculate Exact Solution</strong>!
         </div>` : '';
 
       const nodeEditRows = ex.nodes.map((n, ni) => `
@@ -9947,24 +10030,32 @@ CRITICAL QUALITY RULES:
           </td>
         </tr>`).join('');
 
+      const nodeOptsHtml = ex.nodes.map(n => `<option value="${escHtml(n.id)}">${escHtml(n.id)}</option>`).join('');
+      const barChipsHtml = ex.memberResults.map(m => `
+        <label class="ls-bar-chip" title="Uncheck to remove bar ${escHtml(m.name)}">
+          <input type="checkbox" class="ls-ed-bar-chk" data-bar-from="${escHtml(m.from)}" data-bar-to="${escHtml(m.to)}" checked />
+          <span>${escHtml(m.from)}–${escHtml(m.to)}</span>
+        </label>`).join('');
+
       exactVerifyHtml = `
-        <div class="ls-card" style="border-color:${hasMismatch ? 'rgba(244,63,94,0.6)' : 'rgba(52,211,153,0.45)'};">
+        <div class="ls-card" style="border-color:${needsAttn ? 'rgba(244,63,94,0.6)' : 'rgba(52,211,153,0.45)'};">
           <div class="ls-card-title">
             <span>🧮 Exact 2D Matrix Truss Verification (Direct Stiffness Method)</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="ls-badge ${hasMismatch ? 'red' : 'green'}">${hasMismatch ? '⚠ Check Geometry Inputs' : '✓ ΣFx = 0, ΣFy = 0 Verified'}</span>
-              <button type="button" class="btn btn-muted btn-sm" id="btnLsToggleGeomEdit">✏️ Edit Joints &amp; Loads</button>
+              <span class="ls-badge ${needsAttn ? 'red' : 'green'}">${needsAttn ? '⚠ Check Geometry Inputs' : '✓ ΣFx = 0, ΣFy = 0 Verified'}</span>
+              <button type="button" class="btn btn-muted btn-sm" id="btnLsToggleGeomEdit">✏️ Edit Joints, Bars &amp; Loads</button>
               <button type="button" class="btn btn-blue btn-sm" id="btnLsOpenInEditor">📐 Open Truss in 2D STT Editor →</button>
             </div>
           </div>
           ${mismatchHtml}
+          ${extraBarHtml}
           ${ex.autoFlippedLoad ? `<div style="font-size:11.5px;color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:8px;padding:6px 10px;margin-bottom:8px;">🔄 <strong>Auto-Fixed Reversed Load Arrow:</strong> The AI read the load arrow tail instead of the arrowhead — flipped by 180° to match the printed support reactions.</div>` : ''}
-          ${ex.correctedCount > 0 && !hasMismatch ? `<div style="font-size:12px;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:7px 10px;margin-bottom:9px;">⚡ <strong>Auto-Corrected ${ex.correctedCount} Member Force(s) &amp; Verified Step-by-Step Math!</strong> Our built-in Direct Stiffness Truss Solver replaced AI arithmetic slips with the exact static equilibrium solution below. <em>(If the AI misread any coordinate/angle from your picture, click "✏️ Edit Joints &amp; Loads" above to fix it in 1 click!)</em></div>` : ''}
+          ${ex.correctedCount > 0 && !needsAttn ? `<div style="font-size:12px;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:7px 10px;margin-bottom:9px;">⚡ <strong>Auto-Corrected ${ex.correctedCount} Member Force(s) &amp; Verified Step-by-Step Math!</strong> Our built-in Direct Stiffness Truss Solver replaced AI arithmetic slips with the exact static equilibrium solution below. <em>(If the AI misread any coordinate, bar, or angle from your picture, click "✏️ Edit Joints, Bars &amp; Loads" above to fix it in 1 click!)</em></div>` : ''}
 
-          <details id="lsGeomEditBox" ${hasMismatch ? 'open' : ''} style="margin-bottom:10px;background:rgba(15,23,42,0.55);border:1px solid var(--border,#334155);border-radius:9px;padding:8px 10px;">
-            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#38bdf8;user-select:none;">✏️ Live Joint Coordinates &amp; Load Angle Editor (Fix Any AI Misread Instantly)</summary>
+          <details id="lsGeomEditBox" ${needsAttn ? 'open' : ''} style="margin-bottom:10px;background:rgba(15,23,42,0.55);border:1px solid var(--border,#334155);border-radius:9px;padding:8px 10px;">
+            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#38bdf8;user-select:none;">✏️ Live Joint Coordinates, Members &amp; Load Angle Editor (Fix Any AI Misread Instantly)</summary>
             <div style="font-size:11px;color:#94a3b8;margin:6px 0 8px;">
-              Trig helper: <code>tan 30° = 0.5774</code> · <code>tan 45° = 1.000</code> · <code>tan 60° = 1.7321</code> · <code>3·tan30° = 1.732</code> · Arrowhead angle: <code>−90° = ↓</code>, <code>−45° = ↘</code>, <code>−135° = ↙</code>
+              Trig helper: <code>tan 30° = 0.5774</code> · <code>tan 45° = 1.000</code> · <code>sin 60° = 0.8660</code> · <code>2·sin60° = 1.7321</code> · <code>4·sin60° = 3.4641</code> · Arrowhead: <code>−90° = ↓</code>, <code>−45° = ↘</code>, <code>−135° = ↙</code>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
               <div>
@@ -9986,9 +10077,20 @@ CRITICAL QUALITY RULES:
                 </table>
               </div>
             </div>
+            <div style="margin-top:9px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.2);">
+              <div style="font-size:11px;font-weight:700;color:#cbd5e1;margin-bottom:5px;">Members (${ex.memberResults.length} bars — uncheck any wrong/extra bar to remove, or add missing bar):</div>
+              <div id="lsEdBarsWrap" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px;">${barChipsHtml}</div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span style="font-size:11px;color:#94a3b8;">Add Bar:</span>
+                <select id="lsAddBarFrom" class="ls-ed-inp">${nodeOptsHtml}</select>
+                <span style="font-size:11px;color:#94a3b8;">to</span>
+                <select id="lsAddBarTo" class="ls-ed-inp">${nodeOptsHtml}</select>
+                <button type="button" class="btn btn-muted btn-sm" id="btnLsAddBar">+ Add Bar</button>
+              </div>
+            </div>
             <div style="margin-top:9px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               <button type="button" class="btn btn-blue btn-sm" id="btnLsRecalcTruss" style="background:linear-gradient(135deg,#059669,#2563eb);font-weight:700;">🔄 Recalculate Exact Solution, Diagrams &amp; Step-by-Step Math</button>
-              <span style="font-size:11px;color:#94a3b8;">Updates Reactions, Member Table, Full Truss SVG, every Joint FBD, and all Method of Joints equations immediately!</span>
+              <span style="font-size:11px;color:#94a3b8;">Updates Reactions, Member Table, Full Truss SVG, every Joint FBD, and all equations immediately!</span>
             </div>
           </details>
 
@@ -10088,6 +10190,20 @@ CRITICAL QUALITY RULES:
         const spRef = fullTruss.supports?.[origIdx];
         if (spRef && edits.supports[i].type) spRef.type = edits.supports[i].type;
       }
+    }
+    if (Array.isArray(edits.members) && edits.members.length >= 3) {
+      // Preserve CUT state on any bar that was marked CUT originally
+      const cutPairs = new Set();
+      for (const m of fullTruss.members || []) {
+        if (String(m.state || '').toUpperCase() === 'CUT') {
+          const a = String(m.from || '').toUpperCase(), b = String(m.to || '').toUpperCase();
+          cutPairs.add(`${a}_${b}`); cutPairs.add(`${b}_${a}`);
+        }
+      }
+      fullTruss.members = edits.members.map(em => {
+        const key = `${String(em.from).toUpperCase()}_${String(em.to).toUpperCase()}`;
+        return { from: em.from, to: em.to, state: cutPairs.has(key) ? 'CUT' : '', label: '' };
+      });
     }
     // Clear hardcoded AI angle arcs so SVG auto-computes true angles from updated coordinates!
     delete fullTruss.angles;
@@ -10909,6 +11025,21 @@ CRITICAL QUALITY RULES:
         if (inp) inp.value = val;
       });
     });
+    $('btnLsAddBar')?.addEventListener('click', () => {
+      const fSel = $('lsAddBarFrom'), tSel = $('lsAddBarTo'), wrap = $('lsEdBarsWrap');
+      if (!fSel || !tSel || !wrap) return;
+      const a = fSel.value, b = tSel.value;
+      if (!a || !b || a === b) return;
+      const exists = Array.from(wrap.querySelectorAll('.ls-ed-bar-chk')).some(ch => {
+        const cf = ch.getAttribute('data-bar-from'), ct = ch.getAttribute('data-bar-to');
+        return (cf === a && ct === b) || (cf === b && ct === a);
+      });
+      if (exists) return;
+      const lbl = document.createElement('label');
+      lbl.className = 'ls-bar-chip';
+      lbl.innerHTML = `<input type="checkbox" class="ls-ed-bar-chk" data-bar-from="${a}" data-bar-to="${b}" checked /><span>${a}–${b}</span>`;
+      wrap.appendChild(lbl);
+    });
     $('btnLsRecalcTruss')?.addEventListener('click', () => {
       if (!state.lectureResult || !window.LectureSolver.applyTrussEdits) return;
       const nodes = [];
@@ -10928,7 +11059,13 @@ CRITICAL QUALITY RULES:
         const i = Number(sel.getAttribute('data-ed-stype'));
         supports[i] = { type: sel.value };
       });
-      state.lectureResult = window.LectureSolver.applyTrussEdits(state.lectureResult, { nodes, loads, supports });
+      const members = [];
+      vp.querySelectorAll('.ls-ed-bar-chk').forEach(ch => {
+        if (ch.checked) {
+          members.push({ from: ch.getAttribute('data-bar-from'), to: ch.getAttribute('data-bar-to') });
+        }
+      });
+      state.lectureResult = window.LectureSolver.applyTrussEdits(state.lectureResult, { nodes, loads, supports, members });
       state.lectureStatus = { type: 'ok', text: '✅ Recalculated exact Direct Stiffness solution, diagrams & step-by-step math!' };
       renderLectureStage();
       renderContextPanel();
@@ -11018,7 +11155,10 @@ CRITICAL QUALITY RULES:
       }, pid);
       state.lectureResult = res.data;
       state.lectureModel = res.modelUsed;
-      state.lectureStatus = { type: 'ok', text: `✅ Solved in ${Math.max(1, Math.round((Date.now() - t0) / 1000))}s with ${res.modelUsed}!` };
+      const noteTxt = (res.providerNotes && res.providerNotes.length)
+        ? ` (Note: ${res.providerNotes[0].slice(0, 95)})`
+        : '';
+      state.lectureStatus = { type: 'ok', text: `✅ Solved in ${Math.max(1, Math.round((Date.now() - t0) / 1000))}s with ${res.modelUsed}!${noteTxt}` };
     } catch (err) {
       state.lectureStatus = { type: 'err', text: `⚠ ${err.message}` };
     } finally {
