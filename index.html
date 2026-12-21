@@ -1545,6 +1545,90 @@ body.light-mode .ls-class-card { background: #f8fafc; }
 }
 .ls-svg { width: 100%; height: auto; display: block; }
 
+/* Color Legend, Multi-Cut Selector Pills, 2-Column FBD Grid & Per-Step Inline Diagrams */
+.ls-legend-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 11px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid var(--border, #263244);
+  font-size: 11.2px;
+  font-weight: 700;
+  color: var(--text-muted, #cbd5e1);
+}
+body.light-mode .ls-legend-bar { background: #f1f5f9; color: #334155; }
+.ls-legend-bar span { display: inline-flex; align-items: center; gap: 5px; }
+.lg-sw { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+.lg-sw.lg-dash { height: 0; border-top: 2.5px dashed; background: transparent !important; }
+
+.ls-cut-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 11px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.3);
+}
+.ls-cut-pill {
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  background: rgba(15, 23, 42, 0.75);
+  color: #fda4af;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.ls-cut-pill:hover { background: rgba(244, 63, 94, 0.22); color: #fff; }
+.ls-cut-pill.active { background: #e11d48; border-color: #e11d48; color: #ffffff; }
+
+.ls-subsec-hdr {
+  margin: 14px 0 8px 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 0.01em;
+}
+.ls-fbd-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.ls-fbd-grid.single-col { grid-template-columns: 1fr; }
+.ls-fbd-grid .ls-sketch-block + .ls-sketch-block { margin-top: 0; }
+@media (max-width: 820px) { .ls-fbd-grid { grid-template-columns: 1fr; } }
+
+.ls-step-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 6px;
+}
+@media (max-width: 900px) { .ls-step-split { grid-template-columns: 1fr; } }
+.ls-step-fbd {
+  background: #0f172a;
+  border: 1px solid var(--border, #334155);
+  border-radius: 9px;
+  padding: 6px;
+}
+.ls-step-fbd-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fbbf24;
+  padding: 2px 4px 4px 4px;
+}
+.ls-step-eqs { min-width: 0; }
+
 /* Step-by-step & Textbook Pretty Math (Matches MechMat Studio!) */
 .ls-given-table {
   width: 100%;
@@ -6904,7 +6988,7 @@ CRITICAL ENGINEERING RULES:
       gamma: 'γ', theta: 'θ', alpha: 'α', beta: 'β', delta: 'δ', Delta: 'Δ',
       rho: 'ρ', nu: 'ν', pi: 'π', mu: 'μ', phi: 'φ', omega: 'ω', lambda: 'λ',
       times: '×', cdot: '·', pm: '±', mp: '∓', le: '≤', leq: '≤', ge: '≥', geq: '≥',
-      neq: '≠', approx: '≈', infty: '∞', in: '∈', deg: '°', circ: '°', angle: '∠',
+      neq: '≠', approx: '≈', infty: '∞', in: '∈', deg: '°', circ: '°', degree: '°', angle: '∠', checkmark: '✓', perp: '⊥',
       rightarrow: '→', to: '→', Rightarrow: '⇒', leftarrow: '←', uparrow: '↑', downarrow: '↓',
       quad: '&nbsp;&nbsp;', qquad: '&nbsp;&nbsp;&nbsp;&nbsp;', ',': '&thinsp;', ';': '&ensp;',
       sin: 'sin', cos: 'cos', tan: 'tan', arctan: 'tan⁻¹', ln: 'ln', log: 'log', max: 'max', min: 'min',
@@ -6996,7 +7080,10 @@ CRITICAL ENGINEERING RULES:
 
         if (ch === '^') {
           i++;
-          if (str[i] === '{') {
+          if (str.slice(i, i + 5) === '\\circ') {
+            out += '°';
+            i += 5;
+          } else if (str[i] === '{') {
             const b = readBraced(str, i);
             i = b.end;
             out += `<sup>${parseExpr(b.inner)}</sup>`;
@@ -7148,7 +7235,7 @@ CRITICAL ENGINEERING RULES:
     }
     const spanX = Math.max(maxX - minX, 1);
     const spanY = Math.max(maxY - minY, 1);
-    const padL = 96, padR = 148, padT = 72, padB = 72;
+    const padL = 96, padR = 148, padT = 76, padB = 92;
     const sc = Math.min((W - padL - padR) / spanX, (H - padT - padB) / spanY);
     const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
     const toX = x => padL + (W - padL - padR) / 2 + (x - midX) * sc;
@@ -7238,12 +7325,90 @@ CRITICAL ENGINEERING RULES:
       if (h.label) bodySvg += `<text x="${hx.toFixed(1)}" y="${(hy - 11).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">${escHtml(h.label)}</text>`;
     }
 
-    // 5. Section Cut Line (for Method of Sections or Internal Cut!)
-    if (cutLine) {
-      const cx1 = toX(Number(cutLine.x1) || 0), cy1 = toY(Number(cutLine.y1) || 0);
-      const cx2 = toX(Number(cutLine.x2) || 0), cy2 = toY(Number(cutLine.y2) || 0);
-      bodySvg += `<line x1="${cx1.toFixed(1)}" y1="${cy1.toFixed(1)}" x2="${cx2.toFixed(1)}" y2="${cy2.toFixed(1)}" stroke="#f43f5e" stroke-width="2.6" stroke-dasharray="8,5"/>`;
-      bodySvg += `<text x="${cx1.toFixed(1)}" y="${(Math.min(cy1, cy2) - 8).toFixed(1)}" text-anchor="middle" fill="#fb7185" font-size="11.5" font-weight="800">${escHtml(cutLine.label || 'Section a–a')}</text>`;
+    // 5. Section Cut Lines (supports single cutLine OR multiple cutLines: a-a, b-b, c-c!)
+    const allCuts = [];
+    if (Array.isArray(sk.cutLines) && sk.cutLines.length > 0) {
+      for (const cl of sk.cutLines) allCuts.push(cl);
+    } else if (cutLine) {
+      allCuts.push(cutLine);
+    }
+    const cutPalette = ['#f43f5e', '#f59e0b', '#a855f7', '#06b6d4'];
+    allCuts.forEach((cl, ci) => {
+      const cx1 = toX(Number(cl.x1) || 0), cy1 = toY(Number(cl.y1) || 0);
+      const cx2 = toX(Number(cl.x2) || 0), cy2 = toY(Number(cl.y2) || 0);
+      const cCol = cutPalette[ci % cutPalette.length];
+      const lbl = cl.label || `Section ${String.fromCharCode(97 + ci)}–${String.fromCharCode(97 + ci)}`;
+      const shortLetter = (lbl.match(/([a-zA-Z])\s*[-–]\s*\1/) || [null, String.fromCharCode(97 + ci)])[1];
+      const topY = Math.min(cy1, cy2), botY = Math.max(cy1, cy2);
+      const topX = cy1 <= cy2 ? cx1 : cx2, botX = cy1 <= cy2 ? cx2 : cx1;
+      bodySvg += `<line x1="${cx1.toFixed(1)}" y1="${cy1.toFixed(1)}" x2="${cx2.toFixed(1)}" y2="${cy2.toFixed(1)}" stroke="${cCol}" stroke-width="2.8" stroke-dasharray="8,5"/>`;
+      bodySvg += `<text x="${topX.toFixed(1)}" y="${(topY - 10).toFixed(1)}" text-anchor="middle" fill="${cCol}" font-size="12" font-weight="800">${escHtml(shortLetter)}</text>`;
+      bodySvg += `<text x="${botX.toFixed(1)}" y="${(botY + 16).toFixed(1)}" text-anchor="middle" fill="${cCol}" font-size="12" font-weight="800">${escHtml(shortLetter)}</text>`;
+      const tagX = topX;
+      const tagTxt = cl.cutMembers && cl.cutMembers.length ? `CUT ${lbl} (${cl.cutMembers.join(', ')})` : `CUT ${lbl}`;
+      bodySvg += `<text x="${tagX.toFixed(1)}" y="${(topY - 22 - ci * 13).toFixed(1)}" text-anchor="middle" fill="${cCol}" font-size="10" font-weight="800">${escHtml(tagTxt)}</text>`;
+    });
+
+    // 5b. Geometric Angle Arcs (from explicit sk.angles OR auto-computed from true bar angles on truss_full!)
+    const anglesList = Array.isArray(sk.angles) ? [...sk.angles] : [];
+    if (anglesList.length === 0 && (sk.type === 'truss_full' || sk.type === 'truss_section') && members.length >= 3) {
+      // Build adjacency angle list per node to display true interior angles cleanly
+      const adj = new Map();
+      for (const m of members) {
+        const ep = resolveMemberEndpoints(m);
+        if (!ep || !ep.a.id || !ep.b.id) continue;
+        const angAB = Math.atan2(ep.b.y - ep.a.y, ep.b.x - ep.a.x) * 180 / Math.PI;
+        const angBA = Math.atan2(ep.a.y - ep.b.y, ep.a.x - ep.b.x) * 180 / Math.PI;
+        if (!adj.has(ep.a.id)) adj.set(ep.a.id, []);
+        if (!adj.has(ep.b.id)) adj.set(ep.b.id, []);
+        adj.get(ep.a.id).push((angAB + 360) % 360);
+        adj.get(ep.b.id).push((angBA + 360) % 360);
+      }
+      for (const [nid, degs] of adj.entries()) {
+        if (degs.length < 2 || degs.length > 4) continue;
+        degs.sort((a, b) => a - b);
+        for (let i = 0; i < degs.length; i++) {
+          const a1 = degs[i];
+          const a2 = i + 1 < degs.length ? degs[i + 1] : degs[0] + 360;
+          const diff = a2 - a1;
+          if (diff >= 15 && diff <= 75) {
+            anglesList.push({ node: nid, fromDeg: a1, toDeg: a2, label: `${Math.round(diff)}°` });
+            if (anglesList.length >= 6) break;
+          }
+        }
+        if (anglesList.length >= 6) break;
+      }
+    }
+    for (const ag of anglesList) {
+      const n = findNode(ag.node ?? ag.at);
+      if (!n) continue;
+      const nx = toX(n.x), ny = toY(n.y);
+      const a1 = (Number(ag.fromDeg) || 0) * Math.PI / 180;
+      const a2 = (Number(ag.toDeg) || 30) * Math.PI / 180;
+      const rArc = 26;
+      const sx1 = nx + rArc * Math.cos(a1), sy1 = ny - rArc * Math.sin(a1);
+      const sx2 = nx + rArc * Math.cos(a2), sy2 = ny - rArc * Math.sin(a2);
+      const midA = (a1 + a2) / 2;
+      const lx = nx + (rArc + 13) * Math.cos(midA), ly = ny - (rArc + 13) * Math.sin(midA);
+      const sweep = a2 >= a1 ? 0 : 1;
+      bodySvg += `<path d="M ${sx1.toFixed(1)} ${sy1.toFixed(1)} A ${rArc} ${rArc} 0 0 ${sweep} ${sx2.toFixed(1)} ${sy2.toFixed(1)}" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+      bodySvg += `<text x="${lx.toFixed(1)}" y="${(ly + 3.5).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="800">${escHtml(ag.label || '')}</text>`;
+    }
+
+    // 5c. Moment Center & Dotted Extension Lines (for Method of Sections FBD, like Q5!)
+    if (sk.momentCenter) {
+      const mc = sk.momentCenter;
+      const mx = toX(Number(mc.x) || 0), my = toY(Number(mc.y) || 0);
+      for (const f of forces) {
+        if (String(f.kind || '').toLowerCase() === 'cut_force') {
+          const fn = findNode(f.node ?? f.at);
+          if (fn) {
+            bodySvg += `<line x1="${toX(fn.x).toFixed(1)}" y1="${toY(fn.y).toFixed(1)}" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.65"/>`;
+          }
+        }
+      }
+      bodySvg += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="6" fill="none" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="3,2"/>`;
+      bodySvg += `<text x="${mx.toFixed(1)}" y="${(my - 11).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10.8" font-weight="800">${escHtml(mc.label || 'Moment Center')}</text>`;
     }
 
     // 6. Force / Reaction / Cut Member / Moment Arrows
@@ -7301,93 +7466,150 @@ CRITICAL ENGINEERING RULES:
       bodySvg += `<text x="${(ox + 14).toFixed(1)}" y="${(oy + 5).toFixed(1)}" fill="#fb7185" font-size="12" font-weight="800">${escHtml(highlightPoint.label || 'Point O')}</text>`;
     }
 
-    // 8. Dimension lines
+    // 8. Dimension lines (positioned cleanly below support reaction labels)
     for (const d of dims) {
-      const dx1 = toX(Number(d.x1) || 0), dy1 = toY(Number(d.y1) || 0) + 34;
-      const dx2 = toX(Number(d.x2) || 0), dy2 = toY(Number(d.y2) || 0) + 34;
+      const dx1 = toX(Number(d.x1) || 0), dy1 = toY(Number(d.y1) || 0) + 54;
+      const dx2 = toX(Number(d.x2) || 0), dy2 = toY(Number(d.y2) || 0) + 54;
       bodySvg += `<line x1="${dx1.toFixed(1)}" y1="${dy1.toFixed(1)}" x2="${dx2.toFixed(1)}" y2="${dy2.toFixed(1)}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,2"/>`;
-      bodySvg += `<text x="${((dx1 + dx2) / 2).toFixed(1)}" y="${((dy1 + dy2) / 2 + 13).toFixed(1)}" text-anchor="middle" fill="#94a3b8" font-size="10.5">${escHtml(d.label || '')}</text>`;
+      bodySvg += `<line x1="${dx1.toFixed(1)}" y1="${(dy1 - 5).toFixed(1)}" x2="${dx1.toFixed(1)}" y2="${(dy1 + 5).toFixed(1)}" stroke="#64748b" stroke-width="1.2"/>`;
+      bodySvg += `<line x1="${dx2.toFixed(1)}" y1="${(dy2 - 5).toFixed(1)}" x2="${dx2.toFixed(1)}" y2="${(dy2 + 5).toFixed(1)}" stroke="#64748b" stroke-width="1.2"/>`;
+      bodySvg += `<text x="${((dx1 + dx2) / 2).toFixed(1)}" y="${((dy1 + dy2) / 2 + 13).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="700">${escHtml(d.label || '')}</text>`;
     }
 
-    const footerNote = sk.note || (sk.type === 'truss_full'
-      ? 'Blue = Tension (T) | Red = Compression (C) | Dashed Gray = Zero-Force Member (0)'
+    const footerNote = sk.summaryEq || sk.note || (sk.type === 'truss_full'
+      ? 'Blue = Tension (T) | Red = Compression (C) | Purple = Load | Green = Reaction | Dashed Gray = Zero-Force (0)'
       : 'Auto-Generated Structural Analysis Sketch');
 
     return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
       ${svgDefs(uid)}
       <text x="${W / 2}" y="22" text-anchor="middle" fill="#f1f5f9" font-size="13.5" font-weight="700">${escHtml(sk.title || 'Structural Sketch')}</text>
       ${bodySvg}
-      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="10.8">${escHtml(footerNote)}</text>
+      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="${sk.summaryEq ? '#38bdf8' : '#94a3b8'}" font-size="10.8" font-weight="${sk.summaryEq ? '700' : '400'}">${escHtml(footerNote)}</text>
     </svg>`;
   }
 
   /**
    * Isolated Joint Free-Body Diagram Sketcher (for Lecture 3 Method of Joints!)
-   * sk = { title, jointName, vectors: [{ label, angle, kind: 'member'|'load'|'reaction', state: 'T'|'C'|'?' }] }
+   * Accepts vectors OR forces OR arrows — NEVER renders blank!
    */
   function renderJointFbdSketch(sk) {
     const uid = nextUid();
-    const W = 480, H = 310;
-    const cx = W / 2 - 20, cy = H / 2 + 12;
-    const vecs = Array.isArray(sk.vectors) ? sk.vectors : [];
+    const W = 480, H = 315;
+    const cx = W / 2, cy = H / 2 + 8;
+    const rawVecs = Array.isArray(sk.vectors) && sk.vectors.length
+      ? sk.vectors
+      : (Array.isArray(sk.forces) && sk.forces.length ? sk.forces : (Array.isArray(sk.arrows) ? sk.arrows : []));
+
+    const resolveAng = v => {
+      if (v.angle !== undefined && v.angle !== null && !isNaN(Number(v.angle))) return Number(v.angle);
+      if (v.angleDeg !== undefined && !isNaN(Number(v.angleDeg))) return Number(v.angleDeg);
+      if ((v.fx !== undefined || v.fy !== undefined) && (Math.abs(Number(v.fx) || 0) > 1e-6 || Math.abs(Number(v.fy) || 0) > 1e-6)) {
+        return Math.atan2(Number(v.fy) || 0, Number(v.fx) || 0) * 180 / Math.PI;
+      }
+      const dir = String(v.direction || v.dir || '').toLowerCase();
+      if (dir.includes('up') && dir.includes('right')) return 45;
+      if (dir.includes('up') && dir.includes('left')) return 135;
+      if (dir.includes('down') && dir.includes('right')) return -45;
+      if (dir.includes('down') && dir.includes('left')) return -135;
+      if (dir.includes('up') || dir === '+y') return 90;
+      if (dir.includes('left') || dir === '-x') return 180;
+      if (dir.includes('right') || dir === '+x') return 0;
+      return -90;
+    };
 
     let vSvg = '';
-    for (const v of vecs) {
-      const ang = Number(v.angle) || 0;
+    for (const v of rawVecs) {
+      const ang = resolveAng(v);
       const rad = ang * Math.PI / 180;
       const cosA = Math.cos(rad), sinA = Math.sin(rad);
-      const len = 76;
+      const len = 78;
       const kind = String(v.kind || 'member').toLowerCase();
       const st = String(v.state || '').toUpperCase();
-      const isComp = st === 'C' || st === 'COMPRESSION';
-      const col = kind === 'load' ? '#fb7185' : (kind === 'reaction' ? '#34d399' : (isComp ? '#fb7185' : '#38bdf8'));
-      const mk = kind === 'load' ? `la-red-${uid}` : (kind === 'reaction' ? `la-green-${uid}` : (isComp ? `la-red-${uid}` : `la-blue-${uid}`));
+      const lblTxt = String(v.label || '');
+      const isZero = st === '0' || st === 'ZERO' || /=\s*0(\.0+)?\s*(kN|N|kip)?$/i.test(lblTxt.trim());
+      const isComp = !isZero && (st === 'C' || st === 'COMPRESSION' || /\(C\)/i.test(lblTxt));
+
+      let col = '#38bdf8', mk = `la-blue-${uid}`, dash = '';
+      if (kind === 'load') { col = '#c084fc'; mk = `la-purple-${uid}`; }
+      else if (kind === 'reaction') { col = '#34d399'; mk = `la-green-${uid}`; }
+      else if (isZero) { col = '#94a3b8'; mk = ''; dash = '5,4'; }
+      else if (isComp) { col = '#fb7185'; mk = `la-red-${uid}`; }
 
       let x1, y1, x2, y2;
-      if (isComp) {
-        x1 = cx + (len + 12) * cosA; y1 = cy - (len + 12) * sinA;
-        x2 = cx + 12 * cosA; y2 = cy - 12 * sinA;
+      if (kind === 'load' || kind === 'reaction') {
+        // External loads & reactions point TOWARD the pin from outside (or along their vector into pin)
+        if (v.towardPin === false) {
+          x1 = cx + 11 * cosA; y1 = cy - 11 * sinA;
+          x2 = cx + (len + 11) * cosA; y2 = cy - (len + 11) * sinA;
+        } else {
+          x2 = cx - 11 * cosA; y2 = cy + 11 * sinA;
+          x1 = x2 - len * cosA; y1 = y2 + len * sinA;
+        }
+      } else if (isComp) {
+        // Compression pushes TOWARD the joint along the member direction
+        x1 = cx + (len + 11) * cosA; y1 = cy - (len + 11) * sinA;
+        x2 = cx + 11 * cosA; y2 = cy - 11 * sinA;
       } else {
-        x1 = cx + 12 * cosA; y1 = cy - 12 * sinA;
-        x2 = cx + (len + 12) * cosA; y2 = cy - (len + 12) * sinA;
+        // Tension or Zero-Force drawn AWAY from the joint along the member direction
+        x1 = cx + 11 * cosA; y1 = cy - 11 * sinA;
+        x2 = cx + (len + 11) * cosA; y2 = cy - (len + 11) * sinA;
       }
 
-      // Smart label placement cleanly outside arrowhead with zero overlap
-      let lx = cx + (len + 24) * cosA;
-      let ly = cy - (len + 24) * sinA;
+      // Label placement near the outer tip of the vector
+      const tipX = (kind === 'load' || kind === 'reaction') && v.towardPin !== false ? x1 : (isComp ? x1 : x2);
+      const tipY = (kind === 'load' || kind === 'reaction') && v.towardPin !== false ? y1 : (isComp ? y1 : y2);
+      const ddx = tipX - cx, ddy = tipY - cy;
+      const dLen = Math.hypot(ddx, ddy) || 1;
+      const lx = tipX + (ddx / dLen) * 14;
+      const ly = tipY + (ddy / dLen) * 14;
       let anchor = 'middle';
-      if (cosA > 0.45) { anchor = 'start'; lx = cx + (len + 20) * cosA; }
-      else if (cosA < -0.45) { anchor = 'end'; lx = cx + (len + 20) * cosA; }
-      else if (sinA > 0.5) { ly = cy - (len + 22); }
-      else { ly = cy + (len + 28); }
+      if (ddx / dLen > 0.35) anchor = 'start';
+      else if (ddx / dLen < -0.35) anchor = 'end';
 
-      vSvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="2.8" marker-end="url(#${mk})"/>`;
-      const mod90 = Math.abs(((ang % 90) + 90) % 90);
-      if (mod90 > 2 && mod90 < 88) {
-        const ax = cx + 38 * Math.cos(rad * 0.5);
-        const ay = cy - 38 * Math.sin(rad * 0.5);
-        vSvg += `<text x="${ax.toFixed(1)}" y="${ay.toFixed(1)}" fill="#fbbf24" font-size="10.5" font-weight="700">${fmt(Math.abs(ang), 1)}°</text>`;
+      vSvg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${isZero ? 2.2 : 2.8}" ${dash ? `stroke-dasharray="${dash}"` : ''} ${mk ? `marker-end="url(#${mk})"` : ''}/>`;
+
+      // Crisp acute angle arc relative to horizontal axis (30°, 45°, 60°, etc.)
+      if (kind === 'member' || v.showAngle) {
+        const normA = ((ang % 360) + 360) % 360;
+        const refHoriz = (normA > 90 && normA < 270) ? 180 : 0;
+        let acute = Math.abs(normA - refHoriz);
+        if (acute > 180) acute = 360 - acute;
+        if (acute > 3 && acute < 87) {
+          const rA = 32;
+          const hRad = refHoriz * Math.PI / 180;
+          const hx = cx + rA * Math.cos(hRad), hy = cy - rA * Math.sin(hRad);
+          const mx = cx + rA * Math.cos(rad), my = cy - rA * Math.sin(rad);
+          const midRad = Math.atan2((Math.sin(hRad) + Math.sin(rad)) / 2, (Math.cos(hRad) + Math.cos(rad)) / 2);
+          const ax = cx + (rA + 15) * Math.cos(midRad), ay = cy - (rA + 15) * Math.sin(midRad);
+          vSvg += `<path d="M ${hx.toFixed(1)} ${hy.toFixed(1)} Q ${(cx + rA * 1.15 * Math.cos(midRad)).toFixed(1)} ${(cy - rA * 1.15 * Math.sin(midRad)).toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3,2"/>`;
+          vSvg += `<text x="${ax.toFixed(1)}" y="${(ay + 3.5).toFixed(1)}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="800">${fmt(acute, 0)}°</text>`;
+        }
       }
-      vSvg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anchor}" fill="${col}" font-size="11.5" font-weight="800">${escHtml(v.label || '')}</text>`;
+
+      if (lblTxt) {
+        vSvg += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anchor}" fill="${col}" font-size="11.2" font-weight="800">${escHtml(lblTxt)}</text>`;
+      }
     }
+
+    const eqFooter = sk.summaryEq || sk.note || 'Away from pin = Tension (T) · Toward pin = Compression (C) · Dashed = 0';
 
     return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
       ${svgDefs(uid)}
       <text x="${W / 2}" y="22" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">${escHtml(sk.title || ('Method of Joints — FBD of Joint ' + (sk.jointName || '')))}</text>
 
       <!-- x-y reference axes -->
-      <line x1="36" y1="${cy}" x2="${W - 36}" y2="${cy}" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,4"/>
-      <line x1="${cx}" y1="42" x2="${cx}" y2="${H - 30}" stroke="#475569" stroke-width="1.2" stroke-dasharray="4,4"/>
-      <text x="${W - 24}" y="${cy + 4}" fill="#64748b" font-size="11">+x</text>
-      <text x="${cx + 12}" y="48" fill="#64748b" font-size="11">+y</text>
+      <line x1="34" y1="${cy}" x2="${W - 34}" y2="${cy}" stroke="#475569" stroke-width="1.1" stroke-dasharray="4,4"/>
+      <line x1="${cx}" y1="38" x2="${cx}" y2="${H - 34}" stroke="#475569" stroke-width="1.1" stroke-dasharray="4,4"/>
+      <text x="${W - 22}" y="${cy + 4}" fill="#64748b" font-size="10.5">+x</text>
+      <text x="${cx + 10}" y="44" fill="#64748b" font-size="10.5">+y</text>
 
       ${vSvg}
 
       <!-- Joint Pin -->
-      <circle cx="${cx}" cy="${cy}" r="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2.6"/>
-      <text x="${cx - 14}" y="${cy - 12}" text-anchor="end" fill="#fbbf24" font-size="12" font-weight="800">${escHtml(sk.jointName || 'J')}</text>
+      <circle cx="${cx}" cy="${cy}" r="7.5" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/>
+      <text x="${cx - 12}" y="${cy - 10}" text-anchor="end" fill="#fbbf24" font-size="12" font-weight="800">${escHtml(sk.jointName || 'J')}</text>
 
-      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="#94a3b8" font-size="10.5">Away from pin = Tension (T) | Toward pin = Compression (C)</text>
+      <text x="${W / 2}" y="${H - 10}" text-anchor="middle" fill="${sk.summaryEq ? '#38bdf8' : '#94a3b8'}" font-size="10.4" font-weight="${sk.summaryEq ? '700' : '400'}">${escHtml(eqFooter)}</text>
     </svg>`;
   }
 
@@ -7636,6 +7858,7 @@ Output ONLY a single valid JSON object matching this exact schema:
     {
       "title": "Step 1 — Support Reactions (Global Equilibrium)",
       "explanation": "Clear explanation of the method, FBD, or theory rule applied",
+      "sketchIndex": 0,
       "equations": [
         "\\Sigma M_A = 0: \\quad R_B(6\\text{ m}) - (20\\text{ kN})(3\\text{ m}) = 0 \\Rightarrow R_B = \\frac{60}{6} = 10\\text{ kN} \\uparrow"
       ]
@@ -7644,8 +7867,10 @@ Output ONLY a single valid JSON object matching this exact schema:
   "sketches": [
     {
       "type": "beam_loading" | "stability_diagram" | "truss_full" | "truss_section" | "joint_fbd" | "internal_cut" | "tributary_plan" | "general_fbd",
-      "title": "Clear sketch title (e.g. 1. LOADING ALONG JOIST BF)",
+      "title": "Clear sketch title (e.g. 1. FULL TRUSS & SECTION CUTS a–a, b–b)",
       "subtitle": "Optional top-right info for beam_loading (e.g. Span b = 9 m · Tributary width = 3 m)",
+      "cutLabel": "Optional for isolated truss_section FBD: 'a–a', 'b–b', or 'c–c'",
+      "summaryEq": "Optional 1-line equilibrium summary shown at bottom of Joint/Cut FBD",
       "L": 9,
       "joints": [{ "x": 0, "label": "B" }, { "x": 9, "label": "F" }],
       "distLoads": [{ "x1": 0, "x2": 9, "w1": 12.84, "w2": 12.84, "label": "w = 12.84 kN/m" }],
@@ -7653,32 +7878,39 @@ Output ONLY a single valid JSON object matching this exact schema:
       "segments": [{ "x1": 0, "x2": 3, "label": "3 m" }],
       "note": "Short explanatory caption below sketch",
       "nodes": [{ "id": "A", "x": 0, "y": 0, "label": "A" }],
-      "members": [{ "from": "A", "to": "B", "state": "T" | "C" | "0" | "CUT" | "RIGID" | "", "label": "45 kN (C)" }],
-      "supports": [{ "node": "A", "x": 0, "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "label": "R_A", "reaction": "57.8 kN" }],
+      "members": [{ "from": "A", "to": "B", "state": "T" | "C" | "0" | "CUT" | "RIGID" | "", "label": "8.00 (C)" }],
+      "angles": [{ "node": "A", "fromDeg": 0, "toDeg": 30, "label": "30°" }],
+      "supports": [{ "node": "A", "x": 0, "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "label": "R_A", "reaction": "Ay = 4 kN" }],
       "hinges": [{ "node": "C", "label": "Hinge" }],
-      "forces": [{ "node": "B", "angle": -90, "kind": "load" | "reaction" | "cut_force" | "internal" | "moment", "label": "20 kN" }],
-      "cutLine": { "x1": 2.5, "y1": 3.5, "x2": 2.5, "y2": -0.5, "label": "Section a–a" },
+      "forces": [{ "node": "G", "angle": -90, "kind": "load" | "reaction" | "cut_force" | "internal" | "moment", "label": "3 kN" }],
+      "cutLines": [{ "label": "a–a", "x1": 5.2, "y1": 4.0, "x2": 5.2, "y2": -0.6, "cutMembers": ["GF", "BF", "BC"] }],
+      "momentCenter": { "x": 6, "y": 3.464, "label": "F (moment center)" },
       "reactionLines": [{ "x1": 0, "y1": 0, "x2": 3, "y2": -2, "label": "Line of R_A" }],
       "highlightPoint": { "x": 3, "y": -2, "label": "Concurrent Point O" },
       "dims": [{ "x1": 0, "y1": 0, "x2": 4, "y2": 0, "label": "4 m" }],
       "jointName": "A",
-      "vectors": [{ "label": "F_AB = 25 kN (C)", "angle": 53.1, "kind": "member", "state": "C" }],
+      "vectors": [{ "label": "F_AG = 8.00 kN (C)", "angle": 30, "kind": "member", "state": "C" }],
       "L1": 4, "L2": 10, "slabType": "one-way"
     }
   ]
 }
 
 CRITICAL QUALITY RULES:
-1. INSPECT EVERY SINGLE DIMENSION IN THE IMAGE WITH EXTREME CARE — NEVER MISS SMALL OFFSET DIMENSIONS! For example, if a pin B is offset by 0.2 m below beam pin A (and support C is 1.5 m below B, making C 1.7 m below A), ALWAYS list the exact (x, y) coordinates of EVERY pin, support, and load first, and include ALL horizontal AND vertical moment arms (e.g. BOTH B_y · 2.0 m AND B_x · 0.2 m in ΣM_A = 0)!
-2. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, ④ Final answer with units and (T)/(C) or direction arrow, and ⑤ A REAL numerical equilibrium check plugging in your final numbers to confirm the sum equals 0.00!
-2. Use clean standard LaTeX inside "equations" (like \\frac{A}{B}, \\sqrt{...}, \\Sigma M_A = 0, \\theta, \\text{ kN}) — our app renders all fractions, roots, and symbols into crisp textbook math!
-3. ALWAYS INCLUDE LOADING DIAGRAMS ("type": "beam_loading") whenever a problem involves beam, joist, or girder loading (Lecture 1 floor systems, Lecture 2 beam reactions, or Lecture 4 beams)! For floor system problems like "sketch the loading along joist BF and side girder ABCDE": output TWO separate "beam_loading" sketches — #1 for the Joist (showing UDL w, span b, pin/roller supports, and gold upward reactions) and #2 for the Girder (showing every concentrated joist reaction arrow along A, B, C, D, E, segment dimensions a, and gold upward girder reactions)! Also include "tributary_plan" if helpful!
-4. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill the "classifications" array (one card per structure in the picture!) with exact r, n, b, j, e_c counts AND exact geometric/theoretical reasons, AND include a "stability_diagram" sketch illustrating any concurrent point O, parallel reactions, or unstable mechanism!
-5. If the exercise is Method of Joints: include a "truss_full" sketch listing EVERY SINGLE TRUSS BAR in "members" (using exact { "from": "A", "to": "B" } matching "nodes" IDs — NEVER leave floating unconnected dots!), color-coded T/C/0, PLUS ALL external load arrows in "forces" (with exact "node", "angle", "kind": "load", "label"), PLUS 1–2 "joint_fbd" sketches showing the key isolated joint FBDs with angles!
-6. If the exercise is Method of Sections:
-   - Sketch 1 ("truss_section"): ALWAYS include EVERY SINGLE TRUSS BAR of the full truss in "members" (exact { "from": "A", "to": "B" } — NEVER omit bars!), ALL external load arrows in "forces", BOTH supports in "supports", AND the red dashed "cutLine" ("Section a–a")!
-   - Sketch 2 ("truss_section" for the Isolated Left or Right Cut FBD): ALWAYS include ALL intact bars of that kept half (e.g. for right side of a roof truss: D–E, D–F, F–E — NEVER leave floating nodes!), the support on that half with its reaction arrow, any external loads on that half, AND the 3 exposed cut-member arrows ("kind": "cut_force", pointing along each cut bar's exact angle with its solved force label)!
-7. If the exercise is Lecture 4 Internal Loadings (N, V, M): include BOTH a "beam_loading" diagram of the full beam AND an "internal_cut" sketch of the cut beam/frame segment with reactions, loads, and N_C, V_C, M_C arrows at the cut!
+1. EXACT TRIGONOMETRY & GEOMETRY — NEVER GUESS COORDINATES!
+   - Always compute exact (x, y) coordinates from printed angles & spans using tan(30°)=0.5774, tan(45°)=1.000, tan(60°)=1.7321, sin(30°)=0.500, cos(30°)=0.8660!
+   - COLLINEARITY CHECK: Any intermediate joint (like G on rafter A–F) lying along a straight sloped chord MUST satisfy y_G = y_A + (y_F - y_A)*(x_G - x_A)/(x_F - x_A)! Example: Fink roof truss with 3x4m = 12m span & 30°/60° angles has exact coordinates: A(0,0), B(4,0), C(8,0), D(12,0), G(2, 1.155), F(6, 3.464), E(10, 1.155)!
+   - ARITHMETIC CHECK: When solving F·sin(30°) = R, remember sin(30°) = 0.5 so F = R / 0.5 = 2R (e.g., 4 / 0.5 = 8.00 kN, NOT 4 or 2!). Verify BOTH ΣFx = 0 AND ΣFy = 0 numerically at EVERY joint!
+   - Never miss small offset dimensions (like a 0.2 m pin offset below a beam).
+2. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, ④ Final answer with units and (T)/(C) or direction arrow, and ⑤ A REAL numerical equilibrium check confirming 0.00! Use clean standard LaTeX inside "equations".
+3. ALWAYS INCLUDE LOADING DIAGRAMS ("type": "beam_loading") whenever a problem involves beam, joist, or girder loading (Lecture 1 floor systems, Lecture 2 beam reactions, or Lecture 4 beams)!
+4. If the exercise asks about Determinacy / Indeterminacy / Stability (Lecture 2 or 3): ALWAYS fill "classifications" with exact r, n, b, j, e_c counts AND geometric proof + "stability_diagram" sketch!
+5. METHOD OF JOINTS (Lecture 3):
+   - Sketch 0 ("truss_full"): include EVERY SINGLE TRUSS BAR in "members" (exact { "from":"A", "to":"B" } + solved force label & state "T"/"C"/"0"), ALL loads, ALL supports, AND "angles" array showing every printed angle (e.g. 30°, 60°, 45°)!
+   - Sketches 1, 2, 3… ("joint_fbd"): output ONE isolated "joint_fbd" sketch for EVERY SINGLE JOINT solved in your steps (in exact step order!), filling "jointName", "summaryEq", AND "vectors" (listing EVERY connected member bar at its exact geometric angle + loads + reactions at that joint — NEVER leave "vectors" empty!), and link each step via "sketchIndex"!
+6. METHOD OF SECTIONS (Lecture 3):
+   - Sketch 0 ("truss_section"): draw the FULL TRUSS with EVERY bar, ALL loads & supports, AND put ALL required section cuts in "cutLines": [{ "label":"a–a", "x1":..., "y1":..., "x2":..., "y2":..., "cutMembers":["CD","CF","GF"] }, ...] (if the exercise requires 2 or 3 cuts, list ALL 2 or 3 cuts in "cutLines"!).
+   - Sketches 1, 2, 3… ("truss_section"): output ONE isolated Cut-Section FBD sketch for EACH cut ("cutLabel": "a–a", "b–b", "c–c") showing ALL intact bars of the kept half, its supports & loads, the exposed cut-member arrows ("kind":"cut_force", exact angle along each cut bar, force label), "momentCenter" (where cut lines meet), and "summaryEq" — and link each step via "sketchIndex"!
+7. Lecture 4 Internal Loadings (N, V, M): include BOTH a "beam_loading" diagram AND an "internal_cut" sketch linked via "sketchIndex"!
 8. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
   }
 
@@ -8121,10 +8353,180 @@ CRITICAL QUALITY RULES:
         }
       ]
     },
+    lec3_joints: {
+      lecture: 'Lecture 3 — Analysis of Statically Determinate Trusses (Method of Joints)',
+      problemTitle: 'Lecture 3 Demo: Fink Roof Truss (30°/60°) — Method of Joints & Individual Joint FBDs',
+      problemSummary: 'Determine the force in every member of the symmetric 12 m Fink roof truss (3 × 4 m panels, 30°/60° angles) loaded with 3 kN at G, 2 kN at F, and 3 kN at E using the Method of Joints.',
+      classifications: [
+        {
+          item: 'Truss Determinacy & Stability Check',
+          verdict: 'Statically Determinate (SD) & Stable',
+          status: 'sd',
+          formulaCheck: 'b = 11, r = 3, j = 7  ⇒  b + r = 2j  (11 + 3 = 14 = 2 × 7)',
+          reason: 'All panels form rigid triangles (30°-30°-120° and 60°-60°-60°) with pin at A and roller at D.'
+        }
+      ],
+      givenData: [
+        { symbol: 'A, B, C, D', value: '(0,0), (4,0), (8,0), (12,0)', unit: 'm', note: 'Bottom chord joints (3 spans × 4 m = 12 m)' },
+        { symbol: 'G, F, E', value: '(2, 1.155), (6, 3.464), (10, 1.155)', unit: 'm', note: 'Exact trig: y_G = 2·tan30° = 1.155 m, y_F = 6·tan30° = 3.464 m' },
+        { symbol: 'R_Ay, R_Dy', value: '4.00, 4.00', unit: 'kN ↑', note: 'Symmetric total load = 3 + 2 + 3 = 8 kN → 4 kN each, A_x = 0' }
+      ],
+      finalAnswers: [
+        { label: 'F_AG = F_DE', value: '8.00 (C)', unit: 'kN' },
+        { label: 'F_AB = F_CD', value: '6.93 (T)', unit: 'kN' },
+        { label: 'F_GB = F_EC', value: '3.00 (C)', unit: 'kN' },
+        { label: 'F_GF = F_EF', value: '5.00 (C)', unit: 'kN' },
+        { label: 'F_BF = F_CF', value: '1.73 (T)', unit: 'kN' },
+        { label: 'F_BC', value: '3.46 (T)', unit: 'kN' }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Exact Geometry (30°/60° Trig) & Global Support Reactions',
+          explanation: 'Verify collinearity of G on straight 30° rafter AF and find support reactions by symmetry.',
+          sketchIndex: 0,
+          equations: [
+            'y_G = 2\\tan 30^\\circ = 1.155\\text{ m}, \\quad y_F = 6\\tan 30^\\circ = 3.464\\text{ m} \\quad (\\text{equilateral } \\Delta FBC: h = 4\\sin 60^\\circ = 3.464\\text{ m})',
+            '\\Sigma F_x = 0 \\Rightarrow A_x = 0, \\qquad \\Sigma F_y = 0 \\Rightarrow A_y = D_y = \\frac{3 + 2 + 3}{2} = 4.00\\text{ kN} \\uparrow'
+          ]
+        },
+        {
+          title: 'Step 2 — Method of Joints: Joint A (2 Unknowns: F_AG, F_AB)',
+          explanation: 'Isolate Pin A with upward reaction A_y = 4 kN and members AG (30°) and AB (0°).',
+          sketchIndex: 1,
+          equations: [
+            '\\Sigma F_y = 0: \\quad 4.00 + F_{AG}\\sin 30^\\circ = 0 \\Rightarrow F_{AG} = -\\frac{4.00}{0.500} = -8.00\\text{ kN} = 8.00\\text{ kN (C)}',
+            '\\Sigma F_x = 0: \\quad F_{AB} + (-8.00)\\cos 30^\\circ = 0 \\Rightarrow F_{AB} = 8.00(0.8660) = 6.93\\text{ kN (T)}'
+          ]
+        },
+        {
+          title: 'Step 3 — Method of Joints: Joint G (2 Unknowns: F_GF, F_GB)',
+          explanation: 'Rotate axes along rafter AGF (x′ at 30°) and perpendicular (y′ at 120°) so F_GF drops out of ΣFy′ = 0 immediately.',
+          sketchIndex: 2,
+          equations: [
+            '\\Sigma F_{y\'} = 0: \\quad -F_{GB}\\sin 60^\\circ - 3\\cos 30^\\circ = 0 \\Rightarrow F_{GB} = -3\\frac{0.8660}{0.8660} = -3.00\\text{ kN} = 3.00\\text{ kN (C)}',
+            '\\Sigma F_{x\'} = 0: \\quad +8.00 + F_{GF} + (-3.00)\\cos 60^\\circ - 3\\sin 30^\\circ = 0 \\Rightarrow F_{GF} = -5.00\\text{ kN} = 5.00\\text{ kN (C)}'
+          ]
+        },
+        {
+          title: 'Step 4 — Method of Joints: Joint B (2 Unknowns: F_BF, F_BC)',
+          explanation: 'Isolate Joint B using F_AB = 6.93 kN (T) and F_GB = 3.00 kN (C) acting along 150° into B.',
+          sketchIndex: 3,
+          equations: [
+            '\\Sigma F_y = 0: \\quad F_{BF}\\sin 60^\\circ - 3.00\\sin 30^\\circ = 0 \\Rightarrow F_{BF} = \\frac{1.500}{0.8660} = +1.73\\text{ kN (T)}',
+            '\\Sigma F_x = 0: \\quad -6.928 + 3.00\\cos 30^\\circ + 1.732\\cos 60^\\circ + F_{BC} = 0 \\Rightarrow F_{BC} = +3.46\\text{ kN (T)}'
+          ]
+        },
+        {
+          title: 'Step 5 — Joint F Equilibrium Verification Check (Symmetry)',
+          explanation: 'Check vertical equilibrium at Apex Joint F using symmetric forces (F_EF = F_GF = 5.00 C, F_CF = F_BF = 1.73 T).',
+          sketchIndex: 4,
+          equations: [
+            '\\Sigma F_y = 2(5.00\\sin 30^\\circ) - 2(1.732\\sin 60^\\circ) - 2.00 = 5.00 - 3.00 - 2.00 = 0.00 \\;\\checkmark'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'truss_full',
+          title: 'Overall Fink Roof Truss FBD & Final Member Forces (Exact 30°/60° Geometry)',
+          nodes: [
+            { id: 'A', x: 0, y: 0, label: 'A' },
+            { id: 'B', x: 4, y: 0, label: 'B' },
+            { id: 'C', x: 8, y: 0, label: 'C' },
+            { id: 'D', x: 12, y: 0, label: 'D' },
+            { id: 'G', x: 2, y: 1.155, label: 'G' },
+            { id: 'F', x: 6, y: 3.464, label: 'F' },
+            { id: 'E', x: 10, y: 1.155, label: 'E' }
+          ],
+          members: [
+            { from: 'A', to: 'G', state: 'C', label: '8.00 (C)' },
+            { from: 'G', to: 'F', state: 'C', label: '5.00 (C)' },
+            { from: 'F', to: 'E', state: 'C', label: '5.00 (C)' },
+            { from: 'E', to: 'D', state: 'C', label: '8.00 (C)' },
+            { from: 'A', to: 'B', state: 'T', label: '6.93 (T)' },
+            { from: 'B', to: 'C', state: 'T', label: '3.46 (T)' },
+            { from: 'C', to: 'D', state: 'T', label: '6.93 (T)' },
+            { from: 'G', to: 'B', state: 'C', label: '3.00 (C)' },
+            { from: 'B', to: 'F', state: 'T', label: '1.73 (T)' },
+            { from: 'C', to: 'F', state: 'T', label: '1.73 (T)' },
+            { from: 'E', to: 'C', state: 'C', label: '3.00 (C)' }
+          ],
+          angles: [
+            { node: 'A', fromDeg: 0, toDeg: 30, label: '30°' },
+            { node: 'B', fromDeg: 150, toDeg: 180, label: '30°' },
+            { node: 'B', fromDeg: 0, toDeg: 60, label: '60°' },
+            { node: 'C', fromDeg: 120, toDeg: 180, label: '60°' },
+            { node: 'D', fromDeg: 150, toDeg: 180, label: '30°' }
+          ],
+          supports: [
+            { node: 'A', type: 'pin', reaction: 'Ay = 4 kN ↑' },
+            { node: 'D', type: 'roller', reaction: 'Dy = 4 kN ↑' }
+          ],
+          forces: [
+            { node: 'G', angle: -90, kind: 'load', label: '3 kN' },
+            { node: 'F', angle: -90, kind: 'load', label: '2 kN' },
+            { node: 'E', angle: -90, kind: 'load', label: '3 kN' }
+          ],
+          dims: [
+            { x1: 0, y1: 0, x2: 4, y2: 0, label: '4 m' },
+            { x1: 4, y1: 0, x2: 8, y2: 0, label: '4 m' },
+            { x1: 8, y1: 0, x2: 12, y2: 0, label: '4 m' }
+          ]
+        },
+        {
+          type: 'joint_fbd',
+          title: 'Joint A (Step 2)',
+          jointName: 'A',
+          summaryEq: 'ΣFy=0 → F_AG = 8.00 kN (C) | ΣFx=0 → F_AB = 6.93 kN (T)',
+          vectors: [
+            { label: 'Ay = 4.00 kN', angle: 90, kind: 'reaction' },
+            { label: 'F_AG = 8.00 kN (C)', angle: 30, kind: 'member', state: 'C' },
+            { label: 'F_AB = 6.93 kN (T)', angle: 0, kind: 'member', state: 'T' }
+          ]
+        },
+        {
+          type: 'joint_fbd',
+          title: 'Joint G (Step 3)',
+          jointName: 'G',
+          summaryEq: 'ΣFy′=0 → F_GB = 3.00 kN (C) | ΣFx′=0 → F_GF = 5.00 kN (C)',
+          vectors: [
+            { label: '3 kN', angle: -90, kind: 'load' },
+            { label: 'F_AG = 8.00 (C)', angle: -150, kind: 'member', state: 'C' },
+            { label: 'F_GF = 5.00 (C)', angle: 30, kind: 'member', state: 'C' },
+            { label: 'F_GB = 3.00 (C)', angle: -30, kind: 'member', state: 'C' }
+          ]
+        },
+        {
+          type: 'joint_fbd',
+          title: 'Joint B (Step 4)',
+          jointName: 'B',
+          summaryEq: 'ΣFy=0 → F_BF = 1.73 kN (T) | ΣFx=0 → F_BC = 3.46 kN (T)',
+          vectors: [
+            { label: 'F_AB = 6.93 (T)', angle: 180, kind: 'member', state: 'T' },
+            { label: 'F_GB = 3.00 (C)', angle: 150, kind: 'member', state: 'C' },
+            { label: 'F_BF = 1.73 (T)', angle: 60, kind: 'member', state: 'T' },
+            { label: 'F_BC = 3.46 (T)', angle: 0, kind: 'member', state: 'T' }
+          ]
+        },
+        {
+          type: 'joint_fbd',
+          title: 'Joint F (Step 5 — Verification Check)',
+          jointName: 'F',
+          summaryEq: 'ΣFy = 2(5 sin30°) − 2(1.73 sin60°) − 2 = 0.00 ✓',
+          vectors: [
+            { label: '2 kN', angle: -90, kind: 'load' },
+            { label: 'F_GF = 5.00 (C)', angle: -150, kind: 'member', state: 'C' },
+            { label: 'F_EF = 5.00 (C)', angle: -30, kind: 'member', state: 'C' },
+            { label: 'F_BF = 1.73 (T)', angle: -120, kind: 'member', state: 'T' },
+            { label: 'F_CF = 1.73 (T)', angle: -60, kind: 'member', state: 'T' }
+          ]
+        }
+      ]
+    },
     lec3_sections: {
-      lecture: 'Lecture 3 — Analysis of Statically Determinate Trusses (Method of Sections)',
-      problemTitle: 'Lecture 3 Demo: Method of Sections & Joint FBD for Pratt Truss',
-      problemSummary: 'Determine the forces in members BC, BF, and GF of the simply supported 3-panel Pratt truss (span 12 m, height 3 m) carrying a 40 kN downward load at joint G, and verify determinacy.',
+      lecture: 'Lecture 3 — Analysis of Statically Determinate Trusses (Multi-Cut Method of Sections)',
+      problemTitle: 'Lecture 3 Demo: Multi-Cut Method of Sections (Cut a–a & Cut b–b) for Pratt Truss',
+      problemSummary: 'Determine the forces in members BC, BF, GF (via Section Cut a–a) and CE, FE (via Section Cut b–b) of the simply supported 3-panel Pratt truss carrying 40 kN at joint G.',
       classifications: [
         {
           item: 'Truss Determinacy & Stability Check',
@@ -8135,35 +8537,45 @@ CRITICAL QUALITY RULES:
         }
       ],
       finalAnswers: [
-        { label: 'Reaction R_Ay / R_Ey', value: '26.67 / 13.33', unit: 'kN ↑' },
-        { label: 'Member F_BC (Top Chord)', value: '17.78 (C)', unit: 'kN' },
-        { label: 'Member F_BF (Diagonal)', value: '22.22 (C)', unit: 'kN' },
-        { label: 'Member F_GF (Bottom Chord)', value: '35.56 (T)', unit: 'kN' }
+        { label: 'Reactions R_Ay / R_Ey', value: '26.67 / 13.33', unit: 'kN ↑' },
+        { label: 'Cut a–a: F_BC / F_BF / F_GF', value: '17.78(C) / 22.22(C) / 35.56(T)', unit: 'kN' },
+        { label: 'Cut b–b: F_CE / F_FE', value: '22.22(C) / 17.78(T)', unit: 'kN' }
       ],
       steps: [
         {
-          title: 'Step 1 — Support Reactions (Global Equilibrium)',
-          explanation: 'Take moments about Pin A (total span = 12 m, 40 kN load at x = 4 m).',
+          title: 'Step 1 — Support Reactions & Choosing Section Cut Locations (a–a and b–b)',
+          explanation: 'Find external reactions first, then mark BOTH required cuts on the full truss: Cut a–a slices (BC, BF, GF) and Cut b–b slices (CE, FE).',
+          sketchIndex: 0,
           equations: [
             '\\Sigma M_A = 0: \\quad R_{Ey}(12\\text{ m}) - (40\\text{ kN})(4\\text{ m}) = 0 \\Rightarrow R_{Ey} = \\frac{160}{12} = 13.33\\text{ kN} \\uparrow',
             '\\Sigma F_y = 0: \\quad R_{Ay} + 13.33 - 40 = 0 \\Rightarrow R_{Ay} = 26.67\\text{ kN} \\uparrow, \\quad R_{Ax} = 0'
           ]
         },
         {
-          title: 'Step 2 — Cut Section a–a & Isolate Left Segment',
-          explanation: 'Pass Section a–a through members BC, BF, and GF (3 unknowns). Diagonal BF has 4:3:5 slope (cos θ = 4/5, sin θ = 3/5).',
+          title: 'Step 2 — Cut Section a–a (Isolate Left Segment: Members BC, BF & GF)',
+          explanation: 'Pass Cut a–a through BC, BF, and GF (3 unknowns). Diagonal BF has 4:3:5 slope (cos θ = 4/5, sin θ = 3/5).',
+          sketchIndex: 1,
           equations: [
-            '\\Sigma M_B = 0 \\text{ (eliminates } F_{BC} \\text{ & } F_{BF}\\text{)}: \\quad F_{GF}(3\\text{ m}) - (26.67\\text{ kN})(4\\text{ m}) = 0 \\Rightarrow F_{GF} = \\frac{106.67}{3} = 35.56\\text{ kN (T)}',
-            '\\Sigma M_F = 0 \\text{ (eliminates } F_{GF} \\text{ & } F_{BF}\\text{)}: \\quad -F_{BC}(3\\text{ m}) + (40\\text{ kN})(4\\text{ m}) - (26.67\\text{ kN})(8\\text{ m}) = 0 \\Rightarrow F_{BC} = -\\frac{53.33}{3} = 17.78\\text{ kN (C)}',
-            '\\Sigma F_y = 0: \\quad 26.67 - 40 - F_{BF}\\left(\\frac{3}{5}\\right) = 0 \\Rightarrow F_{BF} = -\\frac{13.33 \\times 5}{3} = -22.22\\text{ kN} = 22.22\\text{ kN (C)}'
+            '\\Sigma M_B = 0 \\text{ (eliminates } F_{BC}, F_{BF}\\text{)}: \\quad F_{GF}(3) - (26.67)(4) = 0 \\Rightarrow F_{GF} = 35.56\\text{ kN (T)}',
+            '\\Sigma M_F = 0 \\text{ (eliminates } F_{GF}, F_{BF}\\text{)}: \\quad -F_{BC}(3) + 40(4) - 26.67(8) = 0 \\Rightarrow F_{BC} = 17.78\\text{ kN (C)}',
+            '\\Sigma F_y = 0: \\quad 26.67 - 40 - F_{BF}\\left(\\frac{3}{5}\\right) = 0 \\Rightarrow F_{BF} = 22.22\\text{ kN (C)}'
+          ]
+        },
+        {
+          title: 'Step 3 — Cut Section b–b (Isolate Right Segment at E: Members CE & FE)',
+          explanation: 'Pass Cut b–b through the right panel (members CE and FE) and isolate the simpler right end at Roller E.',
+          sketchIndex: 2,
+          equations: [
+            '\\Sigma F_y = 0: \\quad 13.33 + F_{CE}\\left(\\frac{3}{5}\\right) = 0 \\Rightarrow F_{CE} = -22.22\\text{ kN} = 22.22\\text{ kN (C)}',
+            '\\Sigma F_x = 0: \\quad -F_{FE} - (-22.22)\\left(\\frac{4}{5}\\right) = 0 \\Rightarrow F_{FE} = +17.78\\text{ kN (T)}'
           ]
         }
       ],
       sketches: [
         {
           type: 'truss_section',
-          title: 'Full Truss Showing Section Cut a–a Through Members BC, BF & GF',
-          note: 'Red dashed line slices exactly 3 unknown members: BC (C), BF (C), and GF (T)',
+          title: 'Step 1: Full Truss Showing All Section Cut Locations (Cut a–a & Cut b–b)',
+          note: 'Click the Cut Selector buttons above to inspect each isolated Cut Free-Body Diagram!',
           nodes: [
             { id: 'A', x: 0, y: 0, label: 'A' },
             { id: 'G', x: 4, y: 0, label: 'G' },
@@ -8175,30 +8587,69 @@ CRITICAL QUALITY RULES:
           members: [
             { from: 'A', to: 'G', state: 'T' },
             { from: 'G', to: 'F', state: 'CUT', label: 'F_GF' },
-            { from: 'F', to: 'E', state: 'T' },
+            { from: 'F', to: 'E', state: 'CUT', label: 'F_FE' },
             { from: 'A', to: 'B', state: 'C' },
             { from: 'B', to: 'C', state: 'CUT', label: 'F_BC' },
-            { from: 'C', to: 'E', state: 'C' },
+            { from: 'C', to: 'E', state: 'CUT', label: 'F_CE' },
             { from: 'B', to: 'G', state: 'T' },
             { from: 'B', to: 'F', state: 'CUT', label: 'F_BF' },
             { from: 'C', to: 'F', state: '0', label: '0' }
           ],
           supports: [
-            { node: 'A', type: 'pin', label: 'R_Ay=26.7' },
-            { node: 'E', type: 'roller', label: 'R_Ey=13.3' }
+            { node: 'A', type: 'pin', reaction: 'Ay = 26.67 kN' },
+            { node: 'E', type: 'roller', reaction: 'Ey = 13.33 kN' }
           ],
           forces: [{ node: 'G', angle: -90, kind: 'load', label: '40 kN' }],
-          cutLine: { x1: 5.5, y1: 3.8, x2: 5.5, y2: -0.7, label: 'Section a–a' }
+          cutLines: [
+            { label: 'a–a', x1: 5.6, y1: 3.7, x2: 5.6, y2: -0.6, cutMembers: ['BC', 'BF', 'GF'] },
+            { label: 'b–b', x1: 9.8, y1: 3.7, x2: 9.8, y2: -0.6, cutMembers: ['CE', 'FE'] }
+          ],
+          dims: [
+            { x1: 0, y1: 0, x2: 4, y2: 0, label: '4 m' },
+            { x1: 4, y1: 0, x2: 8, y2: 0, label: '4 m' },
+            { x1: 8, y1: 0, x2: 12, y2: 0, label: '4 m' }
+          ]
         },
         {
-          type: 'joint_fbd',
-          title: 'Method of Joints — Isolated FBD of Joint A (3-4-5 Triangle)',
-          jointName: 'A',
-          vectors: [
-            { label: 'R_Ay = 26.67 kN', angle: 90, kind: 'reaction', state: 'T' },
-            { label: 'F_AB = 44.44 kN (C)', angle: 36.9, kind: 'member', state: 'C' },
-            { label: 'F_AG = 35.56 kN (T)', angle: 0, kind: 'member', state: 'T' }
-          ]
+          type: 'truss_section',
+          cutLabel: 'a–a',
+          title: 'Step 2: Isolated Left Section FBD — Cut a–a (Members BC, BF & GF)',
+          summaryEq: 'ΣM_B=0 → F_GF = 35.56 (T) | ΣM_F=0 → F_BC = 17.78 (C) | ΣFy=0 → F_BF = 22.22 (C)',
+          nodes: [
+            { id: 'A', x: 0, y: 0, label: 'A' },
+            { id: 'G', x: 4, y: 0, label: 'G' },
+            { id: 'B', x: 4, y: 3, label: 'B' }
+          ],
+          members: [
+            { from: 'A', to: 'G', state: 'T', label: '35.56 (T)' },
+            { from: 'A', to: 'B', state: 'C', label: '44.44 (C)' },
+            { from: 'B', to: 'G', state: 'T', label: '40.0 (T)' }
+          ],
+          supports: [{ node: 'A', type: 'pin', reaction: 'Ay = 26.67 kN ↑' }],
+          forces: [
+            { node: 'G', angle: -90, kind: 'load', label: '40 kN' },
+            { node: 'B', angle: 0, kind: 'cut_force', label: 'F_BC = 17.78 (C)' },
+            { node: 'B', angle: -36.9, kind: 'cut_force', label: 'F_BF = 22.22 (C)' },
+            { node: 'G', angle: 0, kind: 'cut_force', label: 'F_GF = 35.56 (T)' }
+          ],
+          momentCenter: { x: 8, y: 0, label: 'F (moment center)' },
+          dims: [{ x1: 0, y1: 0, x2: 4, y2: 0, label: '4 m' }]
+        },
+        {
+          type: 'truss_section',
+          cutLabel: 'b–b',
+          title: 'Step 3: Isolated Right Section FBD — Cut b–b (Members CE & FE)',
+          summaryEq: 'ΣFy=0 → F_CE = 22.22 kN (C) | ΣFx=0 → F_FE = 17.78 kN (T)',
+          nodes: [
+            { id: 'E', x: 12, y: 0, label: 'E' }
+          ],
+          members: [],
+          supports: [{ node: 'E', type: 'roller', reaction: 'Ey = 13.33 kN ↑' }],
+          forces: [
+            { node: 'E', angle: 143.1, kind: 'cut_force', label: 'F_CE = 22.22 (C)' },
+            { node: 'E', angle: 180, kind: 'cut_force', label: 'F_FE = 17.78 (T)' }
+          ],
+          momentCenter: { x: 8, y: 3, label: 'C (moment center)' }
         }
       ]
     },
@@ -8342,9 +8793,140 @@ CRITICAL QUALITY RULES:
   };
 
   // =========================================================================
-  // 5. RENDER RESULT HTML FOR CENTER STAGE (MechMat Studio Style!)
+  // 5. AUTO-ENRICH TRUSS JOINT FBDs, MULTI-CUTS & STEP-TO-DIAGRAM LINKS
   // =========================================================================
-  function buildResultHtml(data, modelUsed, solvingState) {
+  function enrichLectureData(raw) {
+    if (!raw || typeof raw !== 'object') return raw;
+    const data = JSON.parse(JSON.stringify(raw));
+    data.sketches = Array.isArray(data.sketches) ? data.sketches : [];
+    data.steps = Array.isArray(data.steps) ? data.steps : [];
+
+    // Locate the full truss sketch (largest node/member count) so we can auto-fill any empty Joint FBD!
+    let fullTruss = null;
+    for (const sk of data.sketches) {
+      if ((sk.type === 'truss_full' || sk.type === 'truss_section') && Array.isArray(sk.nodes) && sk.nodes.length >= 3) {
+        if (!fullTruss || (sk.members || []).length > (fullTruss.members || []).length) {
+          fullTruss = sk;
+        }
+      }
+    }
+
+    // Build exact node coordinate map + member connection map from fullTruss
+    function buildJointVectorsFromTruss(jointId) {
+      if (!fullTruss || !jointId) return [];
+      const jKey = String(jointId).trim().toUpperCase();
+      const nMap = new Map();
+      for (const n of fullTruss.nodes || []) {
+        const id = String(n.id ?? n.name ?? n.label ?? '').trim();
+        if (id) nMap.set(id.toUpperCase(), { id, x: Number(n.x) || 0, y: Number(n.y) || 0 });
+      }
+      const center = nMap.get(jKey);
+      if (!center) return [];
+      const out = [];
+
+      // Attached truss bars (exact geometric angle via atan2!)
+      for (const m of fullTruss.members || []) {
+        let k1 = m.from ?? m.start ?? m.n1 ?? m.a ?? (Array.isArray(m.nodes) ? m.nodes[0] : null);
+        let k2 = m.to ?? m.end ?? m.n2 ?? m.b ?? (Array.isArray(m.nodes) ? m.nodes[1] : null);
+        if (!k1 || !k2) continue;
+        const u1 = String(k1).trim().toUpperCase(), u2 = String(k2).trim().toUpperCase();
+        if (u1 !== jKey && u2 !== jKey) continue;
+        const otherKey = u1 === jKey ? u2 : u1;
+        const other = nMap.get(otherKey);
+        if (!other) continue;
+        const ang = Number((Math.atan2(other.y - center.y, other.x - center.x) * 180 / Math.PI).toFixed(1));
+        const st = String(m.state || '').toUpperCase();
+        const barName = `F_${center.id}${other.id}`;
+        const lbl = m.label ? (String(m.label).includes('F_') ? String(m.label) : `${barName} = ${m.label}`) : barName;
+        out.push({ label: lbl, angle: ang, kind: 'member', state: st || 'T' });
+      }
+
+      // External loads at this joint
+      for (const f of fullTruss.forces || []) {
+        const fn = String(f.node ?? f.at ?? f.joint ?? '').trim().toUpperCase();
+        if (fn !== jKey) continue;
+        const ang = f.angle !== undefined ? Number(f.angle) : -90;
+        out.push({ label: f.label || 'Load', angle: ang, kind: f.kind || 'load' });
+      }
+
+      // Support reactions at this joint
+      for (const sp of fullTruss.supports || []) {
+        const sn = String(sp.node ?? sp.at ?? sp.joint ?? '').trim().toUpperCase();
+        if (sn !== jKey) continue;
+        const lbl = sp.reaction || sp.label || `R_${center.id}`;
+        out.push({ label: lbl, angle: 90, kind: 'reaction' });
+      }
+      return out;
+    }
+
+    // 1. Auto-fill any empty joint_fbd sketches (fixes Screenshot 2 blank Joint A permanently!)
+    for (const sk of data.sketches) {
+      if (sk.type === 'joint_fbd') {
+        const existing = (Array.isArray(sk.vectors) && sk.vectors.length)
+          ? sk.vectors
+          : (Array.isArray(sk.forces) && sk.forces.length ? sk.forces : (Array.isArray(sk.arrows) ? sk.arrows : []));
+        if (existing.length === 0) {
+          let jName = sk.jointName;
+          if (!jName && sk.title) {
+            const mt = /joint\s+([A-Z0-9]+)/i.exec(sk.title);
+            if (mt) jName = mt[1];
+          }
+          if (jName) {
+            sk.jointName = jName;
+            sk.vectors = buildJointVectorsFromTruss(jName);
+          }
+        }
+      }
+    }
+
+    // 2. Link every Calculation Step to its matching diagram (and auto-synthesize missing Joint FBDs!)
+    data.steps.forEach((st, sIdx) => {
+      if (Number.isInteger(st.sketchIndex) && data.sketches[st.sketchIndex]) {
+        st._linkedIdx = st.sketchIndex;
+        return;
+      }
+      const titleStr = String(st.title || '');
+      // Check for Section Cut label match (e.g. "Cut a–a", "Section b-b", "Cut 2")
+      const cutMatch = /(?:cut|section)\s+([a-zA-Z]\s*[-–]\s*[a-zA-Z]|\d+)/i.exec(titleStr);
+      if (cutMatch) {
+        const normCut = cutMatch[1].replace(/\s+/g, '').replace(/-/g, '–').toLowerCase();
+        const foundIdx = data.sketches.findIndex((sk, idx) => {
+          if (idx === 0 && (sk.cutLines || []).length > 1) return false;
+          const cl = String(sk.cutLabel || sk.title || '').replace(/\s+/g, '').replace(/-/g, '–').toLowerCase();
+          return sk.type === 'truss_section' && cl.includes(normCut);
+        });
+        if (foundIdx >= 0) { st._linkedIdx = foundIdx; return; }
+      }
+      // Check for Joint match (e.g. "Joint A", "Joint G", "Joint B")
+      const jMatch = /\bjoint\s+([A-Z])\b/i.exec(titleStr);
+      if (jMatch) {
+        const jLetter = jMatch[1].toUpperCase();
+        let foundIdx = data.sketches.findIndex(sk =>
+          sk.type === 'joint_fbd' && String(sk.jointName || '').trim().toUpperCase() === jLetter
+        );
+        if (foundIdx < 0 && fullTruss) {
+          const autoVecs = buildJointVectorsFromTruss(jLetter);
+          if (autoVecs.length > 0) {
+            foundIdx = data.sketches.length;
+            data.sketches.push({
+              type: 'joint_fbd',
+              title: `Joint ${jLetter} (Step ${sIdx + 1})`,
+              jointName: jLetter,
+              vectors: autoVecs
+            });
+          }
+        }
+        if (foundIdx >= 0) { st._linkedIdx = foundIdx; return; }
+      }
+    });
+
+    return data;
+  }
+
+  // =========================================================================
+  // 6. RENDER RESULT HTML FOR CENTER STAGE (Textbook Grid + Multi-Cut + Step FBDs!)
+  // =========================================================================
+  function buildResultHtml(rawData, modelUsed, solvingState) {
     if (solvingState && solvingState.busy) {
       return `
         <div class="ls-welcome">
@@ -8357,7 +8939,7 @@ CRITICAL QUALITY RULES:
           </div>
         </div>`;
     }
-    if (!data) {
+    if (!rawData) {
       return `
         <div class="ls-welcome">
           <div class="ls-card">
@@ -8379,8 +8961,8 @@ CRITICAL QUALITY RULES:
                 <span>Exact SD / SID (degree) / Unstable verdict with formula count (r vs 3n) + geometric proof (concurrent point O, parallel rollers, collinear hinges!).</span>
               </div>
               <div class="ls-feat">
-                <strong>🔺 Lecture 3 · Trusses (Joints &amp; Sections)</strong>
-                <span>Truss stability (b+r vs 2j), zero-force members, isolated Joint FBDs &amp; Method of Sections cut-line + cut-segment sketches!</span>
+                <strong>🔺 Lecture 3 · Trusses (Joints &amp; Multi-Cut Sections)</strong>
+                <span>Exact trigonometric truss geometry with angle arcs, full grid of Individual Joint FBDs, and multi-cut Section Selector (a–a, b–b, c–c) with per-step diagrams!</span>
               </div>
               <div class="ls-feat">
                 <strong>✂️ Lecture 4 · Internal Loadings (N, V, M)</strong>
@@ -8388,11 +8970,13 @@ CRITICAL QUALITY RULES:
               </div>
             </div>
             <div style="margin-top:14px;font-size:12px;color:#94a3b8;">
-              💡 <strong>Tip:</strong> Try one of the 4 instant offline Lecture Demos in the left panel right now, or paste your own lecture screenshot with <kbd>Ctrl + V</kbd>!
+              💡 <strong>Tip:</strong> Try the built-in <strong>Method of Joints (Fink 30°/60°)</strong> or <strong>Multi-Cut Sections</strong> demos on the left right now, or paste your own lecture screenshot with <kbd>Ctrl + V</kbd>!
             </div>
           </div>
         </div>`;
     }
+
+    const data = enrichLectureData(rawData);
 
     const classCards = (data.classifications || []).map(c => {
       const st = String(c.status || '').toLowerCase();
@@ -8421,26 +9005,88 @@ CRITICAL QUALITY RULES:
         <td style="opacity:0.78;">${escHtml(g.note || '')}</td>
       </tr>`).join('');
 
-    const sketchesHtml = (data.sketches || []).map((sk, idx) => {
-      const svg = renderStructuralSketch(sk);
-      if (!svg) return '';
+    // Render all SVG sketches once and organize into:
+    //   - Full-width overview / cut-plan / beam sketches
+    //   - Interactive Cut Selector Pills (when 1+ section cuts exist!)
+    //   - Clean 2-column grid for Individual Joint FBDs & Isolated Cut FBDs (matching textbook layout!)
+    const renderedSvgs = (data.sketches || []).map(sk => renderStructuralSketch(sk));
+    const hasTrussOrJoint = (data.sketches || []).some(sk => ['truss_full', 'truss_section', 'joint_fbd'].includes(sk.type));
+    const legendHtml = hasTrussOrJoint ? `
+      <div class="ls-legend-bar">
+        <span><i class="lg-sw" style="background:#38bdf8;"></i> Tension (T)</span>
+        <span><i class="lg-sw" style="background:#fb7185;"></i> Compression (C)</span>
+        <span><i class="lg-sw" style="background:#c084fc;"></i> External Load</span>
+        <span><i class="lg-sw" style="background:#34d399;"></i> Reaction</span>
+        <span><i class="lg-sw lg-dash" style="border-color:#94a3b8;"></i> Zero-Force (0)</span>
+        <span><i class="lg-sw lg-dash" style="border-color:#f43f5e;"></i> Section Cut</span>
+      </div>` : '';
+
+    // Detect all section cuts for interactive Cut Selector Pills
+    const cutOptions = [];
+    (data.sketches || []).forEach((sk, idx) => {
+      if (sk.type === 'truss_section' && sk.cutLabel) {
+        cutOptions.push({ idx, label: sk.cutLabel, title: sk.title || `Cut ${sk.cutLabel}` });
+      }
+    });
+    const cutFilterHtml = cutOptions.length >= 1 ? `
+      <div class="ls-cut-bar" id="lsCutBar">
+        <span style="font-size:11.5px;font-weight:700;color:#94a3b8;">✂ Section Cuts (${cutOptions.length}):</span>
+        <button type="button" class="ls-cut-pill active" data-cut-filter="all">Show All Cuts</button>
+        ${cutOptions.map(c => `<button type="button" class="ls-cut-pill" data-cut-filter="${c.idx}">✂ Cut ${escHtml(c.label)}</button>`).join('')}
+      </div>` : '';
+
+    // Separate full-width primary sketches vs grid cards (joint_fbd / isolated cut FBDs)
+    const primaryBlocks = [];
+    const jointGridCards = [];
+    const cutCards = [];
+
+    (data.sketches || []).forEach((sk, idx) => {
+      const svg = renderedSvgs[idx];
+      if (!svg) return;
       const skId = `ls_sk_${idx}`;
-      return `
-        <div class="ls-sketch-block">
+      const block = `
+        <div class="ls-sketch-block ${sk.type === 'joint_fbd' ? 'ls-joint-card' : ''}" data-sk-idx="${idx}" data-sk-type="${escHtml(sk.type)}" ${sk.cutLabel ? `data-cut-card="${idx}"` : ''}>
           <div class="ls-sketch-hdr">
-            <span>✏️ ${escHtml(sk.title || 'Engineering Sketch')}</span>
-            <button type="button" class="btn btn-muted btn-sm" data-ls-dl="${skId}">⬇ Download SVG</button>
+            <span>${sk.type === 'joint_fbd' ? '📌' : (sk.cutLabel ? '✂️' : '✏️')} ${escHtml(sk.title || 'Engineering Sketch')}</span>
+            <button type="button" class="btn btn-muted btn-sm" data-ls-dl="${skId}">⬇ SVG</button>
           </div>
           <div class="ls-sketch-box" id="${skId}">${svg}</div>
         </div>`;
-    }).join('');
+      if (sk.type === 'joint_fbd') jointGridCards.push(block);
+      else if (sk.type === 'truss_section' && sk.cutLabel) cutCards.push(block);
+      else primaryBlocks.push(block);
+    });
 
-    const stepsHtml = (data.steps || []).map(st => `
-      <div class="ls-step-card">
-        <h4>${escHtml(st.title)}</h4>
-        ${st.explanation ? `<p class="ls-step-exp">${renderPrettyMath(st.explanation)}</p>` : ''}
-        ${(st.equations || st.formulas || []).map(eq => `<div class="formula-line">${renderPrettyMath(eq)}</div>`).join('')}
-      </div>`).join('');
+    const sketchesHtml = [
+      primaryBlocks.join(''),
+      cutCards.length > 0 ? `<div class="ls-fbd-grid ${cutCards.length === 1 ? 'single-col' : ''}" id="lsCutCardsGrid">${cutCards.join('')}</div>` : '',
+      jointGridCards.length > 0 ? `
+        <div class="ls-subsec-hdr">📌 Individual Joint Free-Body Diagrams (${jointGridCards.length} Joints)</div>
+        <div class="ls-fbd-grid">${jointGridCards.join('')}</div>` : ''
+    ].filter(Boolean).join('');
+
+    // Build Step-by-Step Calculation cards WITH inline FBD diagram right next to every matching step!
+    const stepsHtml = (data.steps || []).map((st, sIdx) => {
+      const linkedIdx = Number.isInteger(st._linkedIdx) ? st._linkedIdx : null;
+      const linkedSk = linkedIdx !== null ? data.sketches[linkedIdx] : null;
+      const linkedSvg = linkedIdx !== null ? renderedSvgs[linkedIdx] : '';
+      const eqsHtml = (st.equations || st.formulas || []).map(eq => `<div class="formula-line">${renderPrettyMath(eq)}</div>`).join('');
+      const hasInlineDiagram = Boolean(linkedSvg && linkedSk && (linkedSk.type === 'joint_fbd' || linkedSk.cutLabel || linkedSk.type === 'internal_cut'));
+      return `
+        <div class="ls-step-card">
+          <h4>${escHtml(st.title || `Step ${sIdx + 1}`)}</h4>
+          ${st.explanation ? `<p class="ls-step-exp">${renderPrettyMath(st.explanation)}</p>` : ''}
+          ${hasInlineDiagram ? `
+            <div class="ls-step-split">
+              <div class="ls-step-fbd">
+                <div class="ls-step-fbd-lbl">${linkedSk.cutLabel ? `✂ Cut ${escHtml(linkedSk.cutLabel)} FBD` : `📌 ${escHtml(linkedSk.title || 'Step FBD')}`}</div>
+                ${linkedSvg}
+              </div>
+              <div class="ls-step-eqs">${eqsHtml}</div>
+            </div>
+          ` : eqsHtml}
+        </div>`;
+    }).join('');
 
     return `
       <div class="ls-sheet">
@@ -8460,12 +9106,14 @@ CRITICAL QUALITY RULES:
 
         ${sketchesHtml ? `
           <div class="ls-card">
-            <div class="ls-card-title"><span>📐 Auto-Generated Engineering Sketches &amp; Cut Diagrams</span><span class="ls-badge amber">Vector SVG</span></div>
+            <div class="ls-card-title"><span>📐 Auto-Generated Engineering Sketches, Joint FBDs &amp; Cut Diagrams</span><span class="ls-badge amber">Vector SVG</span></div>
+            ${legendHtml}
+            ${cutFilterHtml}
             ${sketchesHtml}
           </div>` : ''}
 
         <div class="ls-card">
-          <div class="ls-card-title"><span>📝 Complete Step-by-Step Calculation Method (Full Derivation)</span></div>
+          <div class="ls-card-title"><span>📝 Complete Step-by-Step Calculation Method (With Per-Step Diagrams)</span></div>
           ${givenRows ? `
             <table class="ls-given-table">
               <thead><tr><th>Symbol</th><th>Given Value</th><th>Notes</th></tr></thead>
@@ -9181,6 +9829,19 @@ CRITICAL QUALITY RULES:
         const svg = box?.querySelector('svg');
         if (!svg) return;
         downloadBlob(svg.outerHTML, `${btn.getAttribute('data-ls-dl')}.svg`, 'image/svg+xml;charset=utf-8');
+      });
+    });
+    // Interactive Multi-Cut Selector Pills (Show All Cuts / Cut a-a / Cut b-b / Cut c-c)
+    vp.querySelectorAll('button[data-cut-filter]').forEach(pill => {
+      pill.addEventListener('click', () => {
+        const sel = pill.getAttribute('data-cut-filter');
+        vp.querySelectorAll('button[data-cut-filter]').forEach(p => p.classList.toggle('active', p === pill));
+        const cards = vp.querySelectorAll('[data-cut-card]');
+        cards.forEach(card => {
+          card.style.display = (sel === 'all' || card.getAttribute('data-cut-card') === sel) ? '' : 'none';
+        });
+        const grid = vp.querySelector('#lsCutCardsGrid');
+        if (grid) grid.classList.toggle('single-col', sel !== 'all' || cards.length === 1);
       });
     });
   }
@@ -11003,8 +11664,9 @@ CRITICAL QUALITY RULES:
           <div class="ls-demo-grid">
             <button type="button" class="ls-demo-btn" data-ls-demo="lec1_tributary">Lec 1 · Q3 Loading</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec2_stability">Lec 2 · Stability Q4</button>
-            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_sections">Lec 3 · Truss Sections</button>
-            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal">Lec 4 · Cut N, V, M</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_joints">Lec 3 · Joints (Fink 30°)</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_sections">Lec 3 · Multi-Cut Sections</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal" style="grid-column:1/-1;">Lec 4 · Internal Cut (N, V, M)</button>
           </div>
         </div>
       `;
