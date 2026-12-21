@@ -7955,7 +7955,7 @@ CRITICAL QUALITY RULES:
   async function callSharedProxy(promptText, dataUrl, onStatus) {
     if (onStatus) onStatus('🤖 Solving with 2D STT Shared AI (no API key needed)…');
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 65000) : null;
     let resp;
     try {
       resp = await fetch(SHARED_PROXY_URL, {
@@ -7967,7 +7967,7 @@ CRITICAL QUALITY RULES:
     } catch (fetchErr) {
       if (timer) clearTimeout(timer);
       throw new Error(fetchErr?.name === 'AbortError'
-        ? 'Shared AI timed out (45s). Please click Solve again.'
+        ? 'Shared AI timed out (65s). Please click Solve again.'
         : `Could not reach Shared AI server (${fetchErr?.message || 'network error'}).`);
     }
     if (timer) clearTimeout(timer);
@@ -7975,7 +7975,7 @@ CRITICAL QUALITY RULES:
     if (!resp.ok || !json.ok || !json.data) {
       throw new Error(json?.error || `Shared AI error (HTTP ${resp.status})`);
     }
-    return { ok: true, data: json.data, modelUsed: `Shared AI · ${json.modelUsed || 'Mistral AI'}` };
+    return { ok: true, data: json.data, modelUsed: `Shared AI · ${json.modelUsed || 'Groq'}` };
   }
 
   async function callVisionJson(dataUrl, promptText, apiKey, onStatus, providerId) {
@@ -8352,7 +8352,7 @@ CRITICAL QUALITY RULES:
             <div class="ls-spinner"></div>
             <div style="font-size:16px;font-weight:800;margin-top:14px;color:var(--text-main,#f1f5f9);">Analyzing Your Structural Analysis Exercise…</div>
             <div id="lsCenterStatusText" style="font-size:13px;color:#38bdf8;font-weight:600;margin-top:6px;">${escHtml(solvingState.text || 'Reading diagram & solving step-by-step…')}</div>
-            <div style="font-size:11.5px;color:var(--text-muted,#94a3b8);margin-top:6px;">If one Gemini model is busy, 2D STT automatically switches to the next fast model.</div>
+            <div style="font-size:11.5px;color:var(--text-muted,#94a3b8);margin-top:6px;">Powered by 2D STT Shared AI — automatically switches models if busy.</div>
             ${solvingState.img ? `<img src="${solvingState.img}" alt="Analyzing exercise" style="max-width:420px;max-height:220px;border-radius:10px;border:1px solid var(--border,#334155);margin-top:16px;object-fit:contain;" />` : ''}
           </div>
         </div>`;
