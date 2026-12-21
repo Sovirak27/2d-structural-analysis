@@ -6520,8 +6520,9 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
    */
   async function aiScanExerciseImage(dataUrl, apiKey, onStatus, providerId) {
     const key = (apiKey || '').trim();
-    if (!key) {
-      throw new Error('Please paste your free AI API key first (Mistral ~2,000/day, GitHub Models, OpenRouter, Gemini, or Groq).');
+    const hasShared = Boolean(global.LectureSolver && typeof global.LectureSolver.hasSharedProxy === 'function' && global.LectureSolver.hasSharedProxy());
+    if (!key && !hasShared) {
+      throw new Error('Please paste your free AI API key first (Google Gemini Free, OpenRouter Free, or Groq Free).');
     }
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
     if (!match) {
@@ -6735,57 +6736,59 @@ CRITICAL ENGINEERING RULES:
   const KEY_STORAGE = '2dstt_gemini_api_key';
   const FALLBACK_KEY_STORAGE = 'mechmat_gemini_api_key';
   const PROVIDER_STORAGE = 'stt_ai_provider';
+  const SHARED_PROXY_URL = 'https://2dstt-ai.fankoko70.workers.dev';
+  const USE_CUSTOM_KEY_STORAGE = 'stt_use_custom_key';
 
   const PROVIDERS = [
     {
-      id: 'mistral',
-      name: '🔥 Mistral AI Free (~2,000/day · Best Limit)',
-      short: 'Mistral AI',
-      keyStorage: 'stt_mistral_api_key',
-      keyUrl: 'https://console.mistral.ai/api-keys',
-      placeholder: 'Paste free Mistral API key',
-      endpoint: 'https://api.mistral.ai/v1/chat/completions',
-      models: ['pixtral-large-latest', 'mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest']
-    },
-    {
-      id: 'github',
-      name: '🐙 GitHub Models Free (GPT-4o · Your GitHub)',
-      short: 'GitHub Models',
-      keyStorage: 'stt_github_api_key',
-      keyUrl: 'https://github.com/settings/tokens',
-      placeholder: 'Paste GitHub token (ghp_... or github_pat_...)',
-      endpoint: 'https://models.inference.ai.azure.com/chat/completions',
-      models: ['gpt-4o', 'gpt-4o-mini', 'Llama-3.2-90B-Vision-Instruct']
-    },
-    {
-      id: 'openrouter',
-      name: '🌐 OpenRouter Free (50/day · Free Vision)',
-      short: 'OpenRouter',
-      keyStorage: 'stt_openrouter_api_key',
-      keyUrl: 'https://openrouter.ai/keys',
-      placeholder: 'Paste OpenRouter key (sk-or-...)',
-      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-      models: ['qwen/qwen2.5-vl-72b-instruct:free', 'google/gemma-3-27b-it:free', 'mistralai/mistral-small-3.1-24b-instruct:free', 'meta-llama/llama-4-scout:free']
-    },
-    {
       id: 'gemini',
-      name: '✨ Google Gemini Free (20/day per model)',
+      name: '✨ Google Gemini Free (No Card · Best for Everyone)',
       short: 'Google Gemini',
       keyStorage: KEY_STORAGE,
       keyUrl: 'https://aistudio.google.com/apikey',
-      placeholder: 'Paste Gemini key (AIza...)',
+      placeholder: 'Paste free Gemini key (AIza...)',
       endpoint: '',
       models: ['gemini-2.5-flash', 'gemini-3.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']
     },
     {
+      id: 'openrouter',
+      name: '🌐 OpenRouter Free (No Card · 50/day · Auto-Free)',
+      short: 'OpenRouter',
+      keyStorage: 'stt_openrouter_api_key',
+      keyUrl: 'https://openrouter.ai/keys',
+      placeholder: 'Paste free OpenRouter key (sk-or-...)',
+      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+      models: ['openrouter/free', 'nvidia/nemotron-nano-12b-v2-vl:free', 'google/gemma-3-27b-it:free', 'mistralai/mistral-small-3.1-24b-instruct:free']
+    },
+    {
       id: 'groq',
-      name: '⚡ Groq Free (100/day · Ultra-Fast)',
+      name: '⚡ Groq Free (No Card · 100/day · Ultra-Fast)',
       short: 'Groq',
       keyStorage: 'stt_groq_api_key',
       keyUrl: 'https://console.groq.com/keys',
-      placeholder: 'Paste Groq key (gsk_...)',
+      placeholder: 'Paste free Groq key (gsk_...)',
       endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-      models: ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']
+      models: ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3.8-27b']
+    },
+    {
+      id: 'github',
+      name: '🐙 GitHub Models Free (GPT-4o · Models:Read Token)',
+      short: 'GitHub Models',
+      keyStorage: 'stt_github_api_key',
+      keyUrl: 'https://github.com/settings/personal-access-tokens/new',
+      placeholder: 'Paste GitHub Fine-Grained token (github_pat_...)',
+      endpoint: 'https://models.github.ai/inference/chat/completions',
+      models: ['openai/gpt-4o', 'openai/gpt-4o-mini', 'meta/llama-3.2-90b-vision-instruct']
+    },
+    {
+      id: 'mistral',
+      name: '🔥 Mistral AI (Legacy Free / Paid Key)',
+      short: 'Mistral AI',
+      keyStorage: 'stt_mistral_api_key',
+      keyUrl: 'https://console.mistral.ai/api-keys',
+      placeholder: 'Paste Mistral API key',
+      endpoint: 'https://api.mistral.ai/v1/chat/completions',
+      models: ['pixtral-large-latest', 'mistral-medium-latest', 'mistral-large-latest', 'mistral-small-latest']
     }
   ];
 
@@ -6810,9 +6813,12 @@ CRITICAL ENGINEERING RULES:
     try {
       const p = localStorage.getItem(PROVIDER_STORAGE);
       if (p && PROVIDERS.some(x => x.id === p)) return p;
+      if (getSavedApiKey('mistral')) return 'mistral';
       if (getSavedApiKey('gemini')) return 'gemini';
-      return 'mistral';
-    } catch (e) { return 'mistral'; }
+      if (getSavedApiKey('openrouter')) return 'openrouter';
+      if (getSavedApiKey('groq')) return 'groq';
+      return 'gemini';
+    } catch (e) { return 'gemini'; }
   }
 
   function saveProvider(pid) {
@@ -6828,6 +6834,18 @@ CRITICAL ENGINEERING RULES:
       if (pid === 'gemini') return localStorage.getItem(FALLBACK_KEY_STORAGE) || '';
       return '';
     } catch (e) { return ''; }
+  }
+
+  function hasSharedProxy() {
+    return Boolean(SHARED_PROXY_URL && SHARED_PROXY_URL.trim());
+  }
+
+  function isUsingCustomKey() {
+    try { return localStorage.getItem(USE_CUSTOM_KEY_STORAGE) === '1'; } catch (e) { return false; }
+  }
+
+  function setUsingCustomKey(flag) {
+    try { localStorage.setItem(USE_CUSTOM_KEY_STORAGE, flag ? '1' : '0'); } catch (e) {}
   }
 
   function saveApiKey(key, providerId) {
@@ -7675,6 +7693,51 @@ CRITICAL QUALITY RULES:
     return null;
   }
 
+  function compressImageForAi(dataUrl, maxDim, quality) {
+    return new Promise(resolve => {
+      try {
+        if (!dataUrl || dataUrl.length < 350000) return resolve(dataUrl);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const limit = maxDim || 1440;
+            const scale = Math.min(1, limit / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            const out = cv.toDataURL('image/jpeg', quality || 0.88);
+            resolve(out && out.length < dataUrl.length ? out : dataUrl);
+          } catch (e) { resolve(dataUrl); }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      } catch (e) { resolve(dataUrl); }
+    });
+  }
+
+  function friendlyProviderError(prov, msg, status) {
+    const m = String(msg || '');
+    if (prov.id === 'mistral' && /subscription|payment|billing|plan/i.test(m)) {
+      return 'Mistral now requires a card on brand-new accounts. Switch Free AI Provider above to "Google Gemini Free" or "OpenRouter Free" (100% free, no credit card)!';
+    }
+    if (prov.id === 'openrouter' && /data policy|privacy|no endpoints found/i.test(m)) {
+      return 'OpenRouter Free needs 1 quick free setting: open openrouter.ai/settings/privacy → turn ON "Free model publication", then retry (or use Google Gemini Free above)!';
+    }
+    if (prov.id === 'github' && (status === 401 || status === 403 || /permission|models|unauthorized|forbidden|failed to fetch/i.test(m))) {
+      return 'GitHub Models requires a Fine-Grained Token with Account Permission "Models: Read-only" (and some browsers block it via CORS). Switch to "Google Gemini Free" or "OpenRouter Free" above — they work in every browser!';
+    }
+    if (/failed to fetch|networkerror|cors|load failed/i.test(m)) {
+      return `${prov.short} blocked direct browser access (CORS or network). Switch Free AI Provider above to "Google Gemini Free" or "OpenRouter Free" (both support every browser directly)!`;
+    }
+    return `${prov.short}: ${m}`;
+  }
+
   async function callOpenAiCompatibleVision(prov, key, promptText, dataUrl, onStatus) {
     let modelsToTry = [...prov.models];
     if (prov.id === 'openrouter') {
@@ -7686,6 +7749,19 @@ CRITICAL QUALITY RULES:
             .filter(m => String(m.id || '').endsWith(':free') && Array.isArray(m.architecture?.input_modalities) && m.architecture.input_modalities.includes('image'))
             .map(m => m.id);
           if (liveFree.length > 0) modelsToTry = Array.from(new Set([...liveFree.slice(0, 6), ...modelsToTry]));
+        }
+      } catch (e) {}
+    } else if (prov.id === 'groq') {
+      try {
+        const mr = await fetch('https://api.groq.com/openai/v1/models', {
+          headers: { 'Authorization': `Bearer ${key}` }
+        });
+        if (mr.ok) {
+          const mj = await mr.json();
+          const liveVis = (mj.data || [])
+            .map(m => String(m.id || ''))
+            .filter(id => /llama-4|vision|qwen.*27b|vl/i.test(id));
+          if (liveVis.length > 0) modelsToTry = Array.from(new Set([...liveVis, ...modelsToTry]));
         }
       } catch (e) {}
     }
@@ -7733,7 +7809,9 @@ CRITICAL QUALITY RULES:
         });
       } catch (fetchErr) {
         if (timer) clearTimeout(timer);
-        lastErr = new Error(`${prov.short} (${modelName}): ${fetchErr?.name === 'AbortError' ? 'Timed out (32s)' : (fetchErr?.message || 'Network error')}`);
+        const rawMsg = fetchErr?.name === 'AbortError' ? 'Timed out (32s)' : (fetchErr?.message || 'Failed to fetch');
+        lastErr = new Error(friendlyProviderError(prov, rawMsg, 0));
+        if (/failed to fetch|cors|networkerror/i.test(rawMsg)) break;
         continue;
       }
       if (timer) clearTimeout(timer);
@@ -7741,9 +7819,12 @@ CRITICAL QUALITY RULES:
       const json = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         const msg = json?.error?.message || json?.message || `HTTP ${resp.status}`;
-        const isAuth = resp.status === 401 || (resp.status === 403 && /unauthorized|invalid|token|key/i.test(msg));
-        if (isAuth) throw new Error(`${prov.short} API Key Error: ${msg}`);
-        lastErr = new Error(`${prov.short} (${modelName}): ${msg}`);
+        const isAuth = resp.status === 401 || (resp.status === 403 && /unauthorized|invalid|token|key|subscription|permission/i.test(msg));
+        if (isAuth) throw new Error(friendlyProviderError(prov, msg, resp.status));
+        if (prov.id === 'openrouter' && /data policy|privacy/i.test(msg)) {
+          throw new Error(friendlyProviderError(prov, msg, resp.status));
+        }
+        lastErr = new Error(friendlyProviderError(prov, `${modelName}: ${msg}`, resp.status));
         continue;
       }
 
@@ -7753,7 +7834,7 @@ CRITICAL QUALITY RULES:
       if (parsed) return { ok: true, data: parsed, modelUsed: `${prov.short} · ${modelName}` };
       lastErr = new Error(`${prov.short} (${modelName}): Non-JSON response`);
     }
-    throw lastErr || new Error(`${prov.short} could not complete this request. Try another free provider above.`);
+    throw lastErr || new Error(`${prov.short} could not complete this request. Try "Google Gemini Free" or "OpenRouter Free" above.`);
   }
 
   async function callGeminiVision(key, promptText, mimeType, base64Data, onStatus) {
@@ -7871,24 +7952,69 @@ CRITICAL QUALITY RULES:
     throw lastErr || new Error('Google Gemini servers are temporarily busy.');
   }
 
+  async function callSharedProxy(promptText, dataUrl, onStatus) {
+    if (onStatus) onStatus('🤖 Solving with 2D STT Shared AI (no API key needed)…');
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+    let resp;
+    try {
+      resp = await fetch(SHARED_PROXY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl ? ctrl.signal : undefined,
+        body: JSON.stringify({ promptText, dataUrl })
+      });
+    } catch (fetchErr) {
+      if (timer) clearTimeout(timer);
+      throw new Error(fetchErr?.name === 'AbortError'
+        ? 'Shared AI timed out (45s). Please click Solve again.'
+        : `Could not reach Shared AI server (${fetchErr?.message || 'network error'}).`);
+    }
+    if (timer) clearTimeout(timer);
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok || !json.ok || !json.data) {
+      throw new Error(json?.error || `Shared AI error (HTTP ${resp.status})`);
+    }
+    return { ok: true, data: json.data, modelUsed: `Shared AI · ${json.modelUsed || 'Mistral AI'}` };
+  }
+
   async function callVisionJson(dataUrl, promptText, apiKey, onStatus, providerId) {
     const key = (apiKey || '').trim();
-    if (!key) throw new Error('Please paste your free API key first (Mistral ~2,000/day, GitHub Models, OpenRouter, Gemini, or Groq).');
-    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(dataUrl || '');
-    if (!match) throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
+    const wantCustom = isUsingCustomKey() && Boolean(key);
+    if (!hasSharedProxy() && !key) {
+      throw new Error('Please paste your free API key first (Google Gemini Free, OpenRouter Free, or Groq Free — no credit card required).');
+    }
+    if (!/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.test(dataUrl || '')) {
+      throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
+    }
 
+    // Automatically compress huge phone photos / 4K screenshots (<300 KB) so every free AI provider accepts them fast!
+    const optimizedUrl = await compressImageForAi(dataUrl, 1440, 0.88);
+    const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(optimizedUrl || dataUrl);
     const mimeType = match[1];
     const base64Data = match[2];
-    const activePid = detectProviderFromKey(key, providerId || getSavedProvider());
 
-    const queue = [{ pid: activePid, key }];
+    // 1. Default zero-setup path: use Shared Cloudflare AI Proxy so every classmate uses the exact same model!
+    let sharedErr = null;
+    if (hasSharedProxy() && !wantCustom) {
+      try {
+        return await callSharedProxy(promptText, optimizedUrl, onStatus);
+      } catch (err) {
+        sharedErr = err;
+        if (!key) throw err;
+        if (onStatus) onStatus('🔄 Shared AI busy — trying your saved personal key…');
+      }
+    }
+
+    const activePid = detectProviderFromKey(key, providerId || getSavedProvider());
+    const queue = key ? [{ pid: activePid, key }] : [];
     for (const p of PROVIDERS) {
-      if (p.id === activePid) continue;
+      if (key && p.id === activePid) continue;
       const otherKey = getSavedApiKey(p.id);
       if (otherKey && otherKey.trim()) queue.push({ pid: p.id, key: otherKey.trim() });
     }
 
-    let firstErr = null;
+    let firstErr = sharedErr;
     for (let q = 0; q < queue.length; q++) {
       const item = queue[q];
       const prov = PROVIDERS.find(p => p.id === item.pid) || PROVIDERS[0];
@@ -7899,10 +8025,16 @@ CRITICAL QUALITY RULES:
         if (item.pid === 'gemini') {
           return await callGeminiVision(item.key, promptText, mimeType, base64Data, onStatus);
         }
-        return await callOpenAiCompatibleVision(prov, item.key, promptText, dataUrl, onStatus);
+        return await callOpenAiCompatibleVision(prov, item.key, promptText, optimizedUrl, onStatus);
       } catch (err) {
         if (!firstErr) firstErr = err;
       }
+    }
+    if (hasSharedProxy() && wantCustom) {
+      try {
+        if (onStatus) onStatus('🔄 Personal key hit limit — switching to 2D STT Shared AI…');
+        return await callSharedProxy(promptText, optimizedUrl, onStatus);
+      } catch (e) {}
     }
     throw firstErr || new Error('Could not reach AI provider.');
   }
@@ -8348,6 +8480,10 @@ CRITICAL QUALITY RULES:
     LECTURES,
     PROVIDERS,
     OFFLINE_DEMOS,
+    SHARED_PROXY_URL,
+    hasSharedProxy,
+    isUsingCustomKey,
+    setUsingCustomKey,
     detectProviderFromKey,
     getSavedProvider,
     saveProvider,
@@ -9064,7 +9200,7 @@ CRITICAL QUALITY RULES:
       if (state.activeStep === 'lectureSolver') renderContextPanel();
       return;
     }
-    if (!key) {
+    if (!key && !LS.hasSharedProxy()) {
       const provObj = LS.PROVIDERS.find(p => p.id === pid) || LS.PROVIDERS[0];
       state.lectureStatus = { type: 'err', text: `⚠ Please paste your free ${provObj.short} API key first (click "Get Free Key ↗").` };
       if (state.activeStep === 'lectureSolver') renderContextPanel();
@@ -9117,8 +9253,8 @@ CRITICAL QUALITY RULES:
     const reader = new FileReader();
     reader.onload = () => {
       state.lectureImg = reader.result;
-      const hasKey = Boolean(window.LectureSolver && window.LectureSolver.getSavedApiKey().trim());
-      if (state.lectureAutoSolve && hasKey) {
+      const hasReadyAi = Boolean(window.LectureSolver && (window.LectureSolver.hasSharedProxy() || window.LectureSolver.getSavedApiKey().trim()));
+      if (state.lectureAutoSolve && hasReadyAi) {
         runLectureSolve();
       } else {
         state.lectureStatus = { type: 'ok', text: '✅ Exercise picture loaded! Click "Solve Lecture Exercise & Auto-Sketch" below.' };
@@ -10510,27 +10646,52 @@ CRITICAL QUALITY RULES:
             </div>
             <div class="helper-note">Tip: Press <strong>Ctrl + V</strong> anywhere here to paste a screenshot!</div>
 
-            <!-- AI AUTO-SCAN EXERCISE CARD (Shared 5 Free AI Providers + Auto-Failover!) -->
+            <!-- AI AUTO-SCAN EXERCISE CARD (Zero-Key Shared AI + Optional Custom Key!) -->
             <div class="ai-scan-card">
               <div class="ai-scan-hdr">
                 <span>🤖 AI Auto-Scan Exercise</span>
-                <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" class="ai-key-link">Get Free Key ↗</a>
+                ${LS && LS.hasSharedProxy() ? '<span style="color:#4ade80;font-size:0.72rem;font-weight:700;">● Shared AI Ready</span>' : `<a href="${activeProv.keyUrl}" target="_blank" rel="noopener" class="ai-key-link">Get Free Key ↗</a>`}
               </div>
-              <div class="field">
-                <label for="aiProviderSelect">Free AI Provider ${savedOthers.length ? `<span style="color:#38bdf8">(Backup: ${savedOthers.join(', ')})</span>` : ''}</label>
-                <select id="aiProviderSelect">${provOpts}</select>
-              </div>
-              <div class="field">
-                <label style="display:flex;justify-content:space-between;align-items:center">
-                  <span>${activeProv.short} Key ${savedKey ? '<span style="color:#4ade80">(Saved ✓)</span>' : ''}</span>
-                  ${savedKey ? '<button type="button" id="btnClearAiKey" class="icon-act del" style="font-size:0.68rem">Clear</button>' : ''}
-                </label>
-                <input type="password" id="aiApiKeyInput" placeholder="${activeProv.placeholder}" value="${savedKey}">
-              </div>
+              ${LS && LS.hasSharedProxy() ? `
+                <div style="font-size:11px;color:#86efac;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);border-radius:7px;padding:6px 8px;margin-bottom:6px;">
+                  ✓ <strong>No API Key Needed!</strong> Everyone uses the same built-in 2D STT AI automatically.
+                </div>
+                <details style="margin-bottom:6px;" ${LS.isUsingCustomKey() ? 'open' : ''}>
+                  <summary style="cursor:pointer;font-size:11px;color:#94a3b8;user-select:none;">⚙ Optional: Use My Own API Key ${LS.isUsingCustomKey() && savedKey ? '(Active)' : ''}</summary>
+                  <div class="field-stack" style="margin-top:6px;">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;cursor:pointer;">
+                      <input type="checkbox" id="aiUseCustomChk" ${LS.isUsingCustomKey() ? 'checked' : ''} /> Override Shared AI with my own key
+                    </label>
+                    <div class="field">
+                      <label for="aiProviderSelect">Free AI Provider ${savedOthers.length ? `<span style="color:#38bdf8">(Backup: ${savedOthers.join(', ')})</span>` : ''}</label>
+                      <select id="aiProviderSelect">${provOpts}</select>
+                    </div>
+                    <div class="field">
+                      <label style="display:flex;justify-content:space-between;align-items:center">
+                        <span>${activeProv.short} Key ${savedKey ? '<span style="color:#4ade80">(Saved ✓)</span>' : ''}</span>
+                        <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" class="ai-key-link">Get Key ↗</a>
+                      </label>
+                      <input type="password" id="aiApiKeyInput" placeholder="${activeProv.placeholder}" value="${savedKey}">
+                    </div>
+                  </div>
+                </details>
+              ` : `
+                <div class="field">
+                  <label for="aiProviderSelect">Free AI Provider ${savedOthers.length ? `<span style="color:#38bdf8">(Backup: ${savedOthers.join(', ')})</span>` : ''}</label>
+                  <select id="aiProviderSelect">${provOpts}</select>
+                </div>
+                <div class="field">
+                  <label style="display:flex;justify-content:space-between;align-items:center">
+                    <span>${activeProv.short} Key ${savedKey ? '<span style="color:#4ade80">(Saved ✓)</span>' : ''}</span>
+                    ${savedKey ? '<button type="button" id="btnClearAiKey" class="icon-act del" style="font-size:0.68rem">Clear</button>' : ''}
+                  </label>
+                  <input type="password" id="aiApiKeyInput" placeholder="${activeProv.placeholder}" value="${savedKey}">
+                </div>
+              `}
               <button type="button" id="btnAiAutoScan" class="btn btn-ai" ${!hasImg || (state.aiStatus && state.aiStatus.type === 'busy') ? 'disabled' : ''}>
                 ${state.aiStatus && state.aiStatus.type === 'busy' ? '⏳ Reading Exercise Photo…' : '✨ AI Auto-Scan & Solve'}
               </button>
-              ${state.aiStatus ? `<div class="ai-status ${state.aiStatus.type}">${state.aiStatus.text}</div>` : `<div class="helper-note" style="margin:0">Shares keys with Lecture Solver (AI). Reads lengths, supports, hinges &amp; loads and solves SFD, BMD &amp; Calculation Method automatically.</div>`}
+              ${state.aiStatus ? `<div class="ai-status ${state.aiStatus.type}">${state.aiStatus.text}</div>` : `<div class="helper-note" style="margin:0">Reads lengths, supports, hinges &amp; loads from your photo and solves SFD, BMD &amp; Calculation Method automatically.</div>`}
             </div>
 
             ${hasImg ? `
@@ -10659,6 +10820,10 @@ CRITICAL QUALITY RULES:
         $('btnScanSample')?.addEventListener('click', () => {
           if (!photoScanner) renderScannerStage();
           photoScanner.loadSampleExercisePhoto();
+        });
+        $('aiUseCustomChk')?.addEventListener('change', e => {
+          if (LS) LS.setUsingCustomKey(e.target.checked);
+          renderContextPanel();
         });
         $('aiProviderSelect')?.addEventListener('change', e => {
           if (LS) LS.saveProvider(e.target.value);
@@ -10790,18 +10955,42 @@ CRITICAL QUALITY RULES:
           <textarea id="lsUserNote" rows="2" placeholder="e.g. Classify all structures (SD/SID/US) and explain why, or solve by Method of Sections..." style="width:100%;border-radius:7px;padding:7px;font-size:12px;background:var(--bg-input,#0f172a);color:var(--text-main,#f1f5f9);border:1px solid var(--border,#334155);resize:vertical;">${state.lectureNote || ''}</textarea>
         </div>
 
-        <div class="field">
-          <label for="lsProviderSelect">Free AI Provider ${savedOthers.length ? `(Backup: ${savedOthers.join(', ')})` : ''}</label>
-          <select id="lsProviderSelect">${provOpts}</select>
-        </div>
-
-        <div class="field">
-          <label for="lsApiKey" style="display:flex;justify-content:space-between;align-items:center;">
-            <span>${activeProv.short} Key ${savedKey ? '(Saved ✓)' : ''}</span>
-            <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" style="color:#38bdf8;font-size:10.5px;text-decoration:none;">Get Free Key ↗</a>
-          </label>
-          <input type="password" id="lsApiKey" value="${savedKey}" placeholder="${activeProv.placeholder}" />
-        </div>
+        ${LS.hasSharedProxy() ? `
+          <div style="font-size:11.5px;color:#86efac;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);border-radius:8px;padding:7px 9px;margin:8px 0;">
+            ✓ <strong>Shared 2D STT AI Active</strong> — No API key needed! Upload any exercise &amp; solve immediately.
+          </div>
+          <details style="margin-bottom:8px;" ${LS.isUsingCustomKey() ? 'open' : ''}>
+            <summary style="cursor:pointer;font-size:11px;color:#94a3b8;user-select:none;">⚙ Optional: Use My Own API Key ${LS.isUsingCustomKey() && savedKey ? '(Active)' : ''}</summary>
+            <div style="margin-top:6px;">
+              <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;margin-bottom:6px;cursor:pointer;">
+                <input type="checkbox" id="lsUseCustomChk" ${LS.isUsingCustomKey() ? 'checked' : ''} /> Override Shared AI with my own key
+              </label>
+              <div class="field">
+                <label for="lsProviderSelect">Free AI Provider ${savedOthers.length ? `(Backup: ${savedOthers.join(', ')})` : ''}</label>
+                <select id="lsProviderSelect">${provOpts}</select>
+              </div>
+              <div class="field">
+                <label for="lsApiKey" style="display:flex;justify-content:space-between;align-items:center;">
+                  <span>${activeProv.short} Key ${savedKey ? '(Saved ✓)' : ''}</span>
+                  <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" style="color:#38bdf8;font-size:10.5px;text-decoration:none;">Get Free Key ↗</a>
+                </label>
+                <input type="password" id="lsApiKey" value="${savedKey}" placeholder="${activeProv.placeholder}" />
+              </div>
+            </div>
+          </details>
+        ` : `
+          <div class="field">
+            <label for="lsProviderSelect">Free AI Provider ${savedOthers.length ? `(Backup: ${savedOthers.join(', ')})` : ''}</label>
+            <select id="lsProviderSelect">${provOpts}</select>
+          </div>
+          <div class="field">
+            <label for="lsApiKey" style="display:flex;justify-content:space-between;align-items:center;">
+              <span>${activeProv.short} Key ${savedKey ? '(Saved ✓)' : ''}</span>
+              <a href="${activeProv.keyUrl}" target="_blank" rel="noopener" style="color:#38bdf8;font-size:10.5px;text-decoration:none;">Get Free Key ↗</a>
+            </label>
+            <input type="password" id="lsApiKey" value="${savedKey}" placeholder="${activeProv.placeholder}" />
+          </div>
+        `}
 
         <button type="button" id="btnLsSolve" class="btn btn-blue" ${state.lectureSolving ? 'disabled' : ''} style="width:100%;background:linear-gradient(135deg,#7c3aed,#2563eb);font-weight:700;padding:10px;${state.lectureSolving ? 'opacity:0.65;cursor:wait;' : ''}">${state.lectureSolving ? '⏳ Solving Exercise…' : '✨ Solve Lecture Exercise &amp; Auto-Sketch'}</button>
         <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#94a3b8);margin-top:6px;cursor:pointer;">
@@ -10822,12 +11011,16 @@ CRITICAL QUALITY RULES:
 
       $('lsLectureSelect').addEventListener('change', e => { state.lectureFilter = e.target.value; });
       $('lsUserNote').addEventListener('input', e => { state.lectureNote = e.target.value; });
-      $('lsProviderSelect').addEventListener('change', e => {
+      $('lsUseCustomChk')?.addEventListener('change', e => {
+        LS.setUsingCustomKey(e.target.checked);
+        renderContextPanel();
+      });
+      $('lsProviderSelect')?.addEventListener('change', e => {
         LS.saveProvider(e.target.value);
         renderContextPanel();
       });
-      $('lsApiKey').addEventListener('change', e => {
-        const detected = LS.saveApiKey(e.target.value, $('lsProviderSelect').value);
+      $('lsApiKey')?.addEventListener('change', e => {
+        const detected = LS.saveApiKey(e.target.value, $('lsProviderSelect')?.value);
         if (detected !== activeProvId) renderContextPanel();
       });
 
