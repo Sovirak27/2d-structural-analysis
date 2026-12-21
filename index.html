@@ -1743,6 +1743,28 @@ body.light-mode .ls-demo-btn { background: #f1f5f9; color: #0f172a; }
 }
 @keyframes lsSpin { to { transform: rotate(360deg); } }
 
+.ls-ed-inp {
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border, #334155);
+  background: var(--bg-input, #0f172a);
+  color: var(--text-primary, #f1f5f9);
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+}
+body.light-mode .ls-ed-inp { background: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+.ls-ang-chip {
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ls-ang-chip:hover { background: rgba(56, 189, 248, 0.28); }
+
 </style>
 </head>
 <body>
@@ -7880,9 +7902,9 @@ Output ONLY a single valid JSON object matching this exact schema:
       "nodes": [{ "id": "A", "x": 0, "y": 0, "label": "A" }],
       "members": [{ "from": "A", "to": "B", "state": "T" | "C" | "0" | "CUT" | "RIGID" | "", "label": "8.00 (C)" }],
       "angles": [{ "node": "A", "fromDeg": 0, "toDeg": 30, "label": "30°" }],
-      "supports": [{ "node": "A", "x": 0, "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "label": "R_A", "reaction": "Ay = 4 kN" }],
+      "supports": [{ "node": "A", "x": 0, "type": "pin" | "roller" | "rocker" | "fixed", "angle": 0, "rx": -566, "ry": 502, "label": "R_A", "reaction": "Ax = 566 N ←, Ay = 502 N ↑" }],
       "hinges": [{ "node": "C", "label": "Hinge" }],
-      "forces": [{ "node": "G", "angle": -90, "kind": "load" | "reaction" | "cut_force" | "internal" | "moment", "label": "3 kN" }],
+      "forces": [{ "node": "B", "magnitude": 800, "angle": -45, "fx": 565.7, "fy": -565.7, "kind": "load" | "reaction" | "cut_force" | "internal" | "moment", "label": "800 N" }],
       "cutLines": [{ "label": "a–a", "x1": 5.2, "y1": 4.0, "x2": 5.2, "y2": -0.6, "cutMembers": ["GF", "BF", "BC"] }],
       "momentCenter": { "x": 6, "y": 3.464, "label": "F (moment center)" },
       "reactionLines": [{ "x1": 0, "y1": 0, "x2": 3, "y2": -2, "label": "Line of R_A" }],
@@ -7898,9 +7920,10 @@ Output ONLY a single valid JSON object matching this exact schema:
 CRITICAL QUALITY RULES:
 1. EXACT TRIGONOMETRY & GEOMETRY — NEVER GUESS COORDINATES OR ASSUME FLAT BOTTOM CHORDS!
    - Always compute exact (x, y) coordinates from printed angles & spans using tan(30°)=0.5774, tan(45°)=1.000, tan(60°)=1.7321, sin(30°)=0.500, cos(30°)=0.8660, sin(45°)=cos(45°)=0.7071!
-   - RAISED / SCISSORS / ARCH BOTTOM CHORD CHECK (CRITICAL!): NEVER blindly place internal bottom joints at y=0! Look closely at the horizontal baseline connecting supports (e.g. A to E): if there is an angle arc (such as 30°) between the horizontal baseline and the lower chord bar (like A–F and E–F), then joint F is RAISED ABOVE y=0 at y_F = x_F·tan(30°)! Example — Scissors Roof Truss (3m + 3m = 6m span, outer rafters at 45°, lower chords at 30°, interior struts FB/FD at 60° to lower chord): exact coordinates are A(0,0), E(6,0), F(3, 1.732), C(3, 3.000), B = intersection of y=x and line from F at 150° = (2.196, 2.196), D(3.804, 2.196)!
+   - NESTED ANGLE ARCS & RAISED / SCISSORS / ARCH BOTTOM CHORD CHECK (CRITICAL!): Look VERY closely at the support joints (like A and E): if there are TWO nested angle arcs from the horizontal baseline (e.g. an INNER arc 30° to the raised bottom chord A–F AND an OUTER arc 45° to the steeper top rafter A–C), NEVER mix them up! The top apex height is y_C = halfSpan·tan(outer angle) and the raised bottom joint height is y_F = halfSpan·tan(inner angle)! Example — Scissors Roof Truss (3m + 3m = 6m span, outer rafters at 45°, lower chords at 30°, interior struts FB/FD at 60° to lower chord): exact coordinates are A(0,0), E(6,0), F(3, 3·tan30° = 1.732), C(3, 3·tan45° = 3.000), B = intersection of y=x and line from F at 150° = (2.196, 2.196), D(3.804, 2.196)!
    - COLLINEARITY CHECK: Any intermediate joint (like G on rafter A–F, or B on rafter A–C) lying along a straight sloped chord MUST satisfy y_G = y_A + (y_F - y_A)*(x_G - x_A)/(x_F - x_A)! Example — Fink Roof Truss (3x4m=12m span, 30°/60°): A(0,0), B(4,0), C(8,0), D(12,0), G(2, 1.155), F(6, 3.464), E(10, 1.155).
-   - PERPENDICULAR LOADS (⊥): If a load arrow has a right-angle symbol ⊥ against a member sloping at angle α (e.g. 800 N ⊥ AC where AC slopes at +45°), the load acts at angle (α − 90°) = −45° (Fx = +800·cos45° = +565.7 N →, Fy = −800·sin45° = −565.7 N ↓). ALWAYS set the exact "angle" (e.g. -45) and numeric "magnitude" (e.g. 800) in "forces"!
+   - ARROWHEAD DIRECTION & PERPENDICULAR LOADS (⊥) — CRITICAL!: "angle" is ALWAYS the direction the ARROWHEAD TIP POINTS TO (0° = right →, 90° = up ↑, 180° = left ←, -90° = down ↓, -45° = down-right ↘, -135° = down-left ↙) — NEVER the direction the arrow tail comes from! If a load pushes DOWN-RIGHT perpendicular (⊥) onto a left roof rafter sloping at +45° (e.g. 800 N ⊥ AC), the arrowhead points at (45° − 90°) = −45° (fx = +800·cos45° = +565.7, fy = −800·sin45° = −565.7, downward fy < 0!). NEVER output +135° or +120° for a downward-pushing roof load! ALWAYS provide numeric "magnitude", "angle", "fx", and "fy" in "forces"!
+   - PRINTED REACTIONS CROSS-CHECK: If the exercise image already prints support reactions (e.g. Ax = 566 N ←, Ay = 502 N ↑, Ey = 764 N ↑), record their exact signed values in supports[].rx and supports[].ry (← is negative rx, ↓ is negative ry) and verify your node coordinates and load fx/fy satisfy ΣFx = 0, ΣFy = 0, ΣM = 0 matching those reactions!
    - ARITHMETIC CHECK: When solving F·sin(30°) = R, remember sin(30°) = 0.5 so F = R / 0.5 = 2R! Verify BOTH ΣFx = 0 AND ΣFy = 0 numerically at EVERY joint! Never miss small offset dimensions (like a 0.2 m pin offset below a beam).
 2. WRITE COMPLETE, FULL, UNABRIDGED CALCULATIONS — NEVER cut steps short! Show: ① General formula, ② Full numerical substitution with SI units, ③ Intermediate arithmetic simplification, ④ Final answer with units and (T)/(C) or direction arrow, and ⑤ A REAL numerical equilibrium check confirming 0.00! Use clean standard LaTeX inside "equations".
 3. ALWAYS INCLUDE LOADING DIAGRAMS ("type": "beam_loading") whenever a problem involves beam, joist, or girder loading (Lecture 1 floor systems, Lecture 2 beam reactions, or Lecture 4 beams)!
@@ -8790,13 +8813,262 @@ CRITICAL QUALITY RULES:
           ]
         }
       ]
+    },
+    lec3_scissors: {
+      lecture: 'Lecture 3 — Analysis of Statically Determinate Trusses (Scissors Roof Truss · Fig. 3–21)',
+      problemTitle: 'Lecture 3 Demo: Scissors Roof Truss (30°/45°/60°, 800 N ⊥ AC, 700 N) — Method of Joints',
+      problemSummary: 'Determine the force in every member of the scissors roof truss (3 m + 3 m = 6 m span, 45° outer rafters, 30° raised lower chords, 60° interior struts) subjected to 800 N perpendicular to AC at joint B and 700 N downward at apex C.',
+      _forceExactSteps: true,
+      classifications: [
+        {
+          item: 'Truss Determinacy & Stability Check',
+          verdict: 'Statically Determinate (SD) & Stable',
+          status: 'sd',
+          formulaCheck: 'b = 9, r = 3, j = 6  ⇒  b + r = 2j  (9 + 3 = 12 = 2 × 6)',
+          reason: 'All 9 bars form rigid triangulated panels supported by Pin A (2 reactions) and Roller E (1 vertical reaction) → Statically Determinate & Stable.'
+        }
+      ],
+      givenData: [
+        { symbol: 'A, E', value: '(0, 0), (6, 0)', unit: 'm', note: 'Pin at A, Roller at E (total span = 3 m + 3 m = 6 m)' },
+        { symbol: 'C, F', value: '(3, 3.000), (3, 1.732)', unit: 'm', note: 'y_C = 3·tan45° = 3.000 m, y_F = 3·tan30° = 1.732 m' },
+        { symbol: 'B, D', value: '(2.196, 2.196), (3.804, 2.196)', unit: 'm', note: 'Intersection of 45° rafters with straight 30°/150° scissors chords (E–F–B & A–F–D)' },
+        { symbol: 'P_B, P_C', value: '800 N ⊥ AC (−45°), 700 N ↓', unit: 'N', note: 'P_B = (+565.7 N →, −565.7 N ↓); Printed reactions: Ax = 566 N ←, Ay = 502 N ↑, Ey = 764 N ↑' }
+      ],
+      finalAnswers: [],
+      steps: [],
+      sketches: [
+        {
+          type: 'truss_full',
+          title: 'Overall Scissors Roof Truss FBD & Exact Member Forces (Hibbeler Fig. 3–21)',
+          nodes: [
+            { id: 'A', x: 0, y: 0, label: 'A' },
+            { id: 'B', x: 2.1962, y: 2.1962, label: 'B' },
+            { id: 'C', x: 3, y: 3, label: 'C' },
+            { id: 'D', x: 3.8038, y: 2.1962, label: 'D' },
+            { id: 'E', x: 6, y: 0, label: 'E' },
+            { id: 'F', x: 3, y: 1.7321, label: 'F' }
+          ],
+          members: [
+            { from: 'A', to: 'B', state: 'C', label: '2771 (C)' },
+            { from: 'B', to: 'C', state: 'C', label: '2557 (C)' },
+            { from: 'C', to: 'D', state: 'C', label: '2557 (C)' },
+            { from: 'D', to: 'E', state: 'C', label: '2557 (C)' },
+            { from: 'A', to: 'F', state: 'T', label: '2916 (T)' },
+            { from: 'F', to: 'E', state: 'T', label: '2088 (T)' },
+            { from: 'B', to: 'F', state: 'C', label: '828 (C)' },
+            { from: 'D', to: 'F', state: '0', label: '0' },
+            { from: 'C', to: 'F', state: 'T', label: '2916 (T)' }
+          ],
+          angles: [
+            { node: 'A', fromDeg: 0, toDeg: 30, label: '30°' },
+            { node: 'A', fromDeg: 0, toDeg: 45, label: '45°' },
+            { node: 'E', fromDeg: 150, toDeg: 180, label: '30°' },
+            { node: 'E', fromDeg: 135, toDeg: 180, label: '45°' },
+            { node: 'F', fromDeg: 150, toDeg: 210, label: '60°' },
+            { node: 'F', fromDeg: -30, toDeg: 30, label: '60°' }
+          ],
+          supports: [
+            { node: 'A', type: 'pin', rx: -566, ry: 502, reaction: 'Ax = 566 N ←, Ay = 502 N ↑' },
+            { node: 'E', type: 'roller', ry: 764, reaction: 'Ey = 764 N ↑' }
+          ],
+          forces: [
+            { node: 'B', magnitude: 800, angle: -45, fx: 565.685, fy: -565.685, kind: 'load', label: '800 N ⊥ AC' },
+            { node: 'C', magnitude: 700, angle: -90, fx: 0, fy: -700, kind: 'load', label: '700 N' }
+          ],
+          dims: [
+            { x1: 0, y1: 0, x2: 3, y2: 0, label: '3 m' },
+            { x1: 3, y1: 0, x2: 6, y2: 0, label: '3 m' }
+          ]
+        }
+      ]
     }
   };
 
   // =========================================================================
   // 5A. BUILT-IN EXACT 2D DIRECT STIFFNESS PIN-JOINTED TRUSS SOLVER VERIFIER
-  // Automatically verifies & corrects AI member forces & reactions in < 1 ms!
+  // Automatically verifies & corrects AI member forces & reactions in < 1 ms,
+  // cross-checks printed reactions, auto-fixes inverted roof load arrows, and
+  // generates 100% textbook-exact Method of Joints step-by-step equations!
   // =========================================================================
+  function parsePrintedReactions(trussSk, idxById) {
+    const map = new Map(); // nodeIdx -> { node, rx, ry, hasRx, hasRy }
+    for (const sp of trussSk.supports || []) {
+      const sid = String(sp.node ?? sp.at ?? sp.joint ?? '').trim().toUpperCase();
+      const si = idxById.get(sid);
+      if (si === undefined) continue;
+      const rec = { node: sid, rx: null, ry: null };
+      if (sp.rx !== undefined && sp.rx !== null && Number.isFinite(Number(sp.rx))) rec.rx = Number(sp.rx);
+      if (sp.ry !== undefined && sp.ry !== null && Number.isFinite(Number(sp.ry))) rec.ry = Number(sp.ry);
+      const txt = `${sp.reaction || ''} ${sp.label || ''}`;
+      if (rec.rx === null) {
+        const mx = /(?:R_?)?[A-Z]?_?x\s*=\s*(-?\d+(?:\.\d+)?)\s*(?:kN|N|kip|lb)?\s*([←→]?)/i.exec(txt);
+        if (mx) {
+          let v = Number(mx[1]);
+          if (mx[2] === '←' && v > 0) v = -v;
+          rec.rx = v;
+        }
+      }
+      if (rec.ry === null) {
+        const my = /(?:R_?)?[A-Z]?_?y\s*=\s*(-?\d+(?:\.\d+)?)\s*(?:kN|N|kip|lb)?\s*([↑↓]?)/i.exec(txt);
+        if (my) {
+          let v = Number(my[1]);
+          if (my[2] === '↓' && v > 0) v = -v;
+          rec.ry = v;
+        }
+      }
+      if (rec.rx !== null || rec.ry !== null) map.set(si, rec);
+    }
+    return map;
+  }
+
+  function solvePinTrussCore(nodes, bars, loadList, supportNodes, fixedDofs, detectedUnit) {
+    const nNodes = nodes.length;
+    const ndof = 2 * nNodes;
+    const F = new Float64Array(ndof);
+    let totalLoadMag = 0;
+    for (const ld of loadList) {
+      F[2 * ld.nodeIdx] += ld.fx;
+      F[2 * ld.nodeIdx + 1] += ld.fy;
+      totalLoadMag += Math.hypot(ld.fx, ld.fy);
+    }
+    if (totalLoadMag < 1e-6) return null;
+
+    const K = Array.from({ length: ndof }, () => new Float64Array(ndof));
+    for (const b of bars) {
+      const { i1, i2, L, c, s } = b;
+      const k = 1 / L;
+      const map = [2 * i1, 2 * i1 + 1, 2 * i2, 2 * i2 + 1];
+      const ke = [
+        [c * c * k, c * s * k, -c * c * k, -c * s * k],
+        [c * s * k, s * s * k, -c * s * k, -s * s * k],
+        [-c * c * k, -c * s * k, c * c * k, c * s * k],
+        [-c * s * k, -s * s * k, c * s * k, s * s * k]
+      ];
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 4; col++) K[map[r]][map[col]] += ke[r][col];
+      }
+    }
+
+    const freeDofs = [];
+    for (let d = 0; d < ndof; d++) if (!fixedDofs.has(d)) freeDofs.push(d);
+    const nf = freeDofs.length;
+    if (nf === 0) return null;
+
+    const A = Array.from({ length: nf }, (_, r) => {
+      const row = new Float64Array(nf + 1);
+      for (let c = 0; c < nf; c++) row[c] = K[freeDofs[r]][freeDofs[c]];
+      row[nf] = F[freeDofs[r]];
+      return row;
+    });
+    for (let p = 0; p < nf; p++) {
+      let maxRow = p, maxVal = Math.abs(A[p][p]);
+      for (let r = p + 1; r < nf; r++) {
+        if (Math.abs(A[r][p]) > maxVal) { maxVal = Math.abs(A[r][p]); maxRow = r; }
+      }
+      if (maxVal < 1e-10) return null;
+      if (maxRow !== p) { const tmp = A[p]; A[p] = A[maxRow]; A[maxRow] = tmp; }
+      const piv = A[p][p];
+      for (let r = p + 1; r < nf; r++) {
+        const f = A[r][p] / piv;
+        if (Math.abs(f) < 1e-15) continue;
+        for (let c = p; c <= nf; c++) A[r][c] -= f * A[p][c];
+      }
+    }
+    const u = new Float64Array(ndof);
+    for (let r = nf - 1; r >= 0; r--) {
+      let sum = A[r][nf];
+      for (let c = r + 1; c < nf; c++) sum -= A[r][c] * u[freeDofs[c]];
+      u[freeDofs[r]] = sum / A[r][r];
+    }
+
+    const reactions = [];
+    let sumRx = 0, sumRy = 0;
+    for (const sp of supportNodes) {
+      let rx = 0, ry = 0;
+      const dx = 2 * sp.idx, dy = 2 * sp.idx + 1;
+      if (fixedDofs.has(dx)) {
+        let ku = 0; for (let c = 0; c < ndof; c++) ku += K[dx][c] * u[c];
+        rx = ku - F[dx];
+      }
+      if (fixedDofs.has(dy)) {
+        let ku = 0; for (let c = 0; c < ndof; c++) ku += K[dy][c] * u[c];
+        ry = ku - F[dy];
+      }
+      sumRx += rx; sumRy += ry;
+      reactions.push({ node: sp.id, nodeIdx: sp.idx, type: sp.type, rx, ry });
+    }
+    let extFx = 0, extFy = 0;
+    for (let i = 0; i < nNodes; i++) { extFx += F[2 * i]; extFy += F[2 * i + 1]; }
+    if (Math.abs(sumRx + extFx) > 1e-2 || Math.abs(sumRy + extFy) > 1e-2) return null;
+
+    const dec = detectedUnit === 'N' || detectedUnit === 'lb' ? 1 : 2;
+    const memberResults = bars.map(b => {
+      const du = (u[2 * b.i2] - u[2 * b.i1]) * b.c + (u[2 * b.i2 + 1] - u[2 * b.i1 + 1]) * b.s;
+      const force = du / b.L; // + = Tension, - = Compression
+      const absF = Math.abs(force);
+      const zeroTol = Math.max(1e-3, totalLoadMag * 1e-4);
+      const state = absF <= zeroTol ? '0' : (force > 0 ? 'T' : 'C');
+      const shortLbl = state === '0' ? '0' : `${fmt(absF, dec)} (${state})`;
+      return {
+        origIdx: b.origIdx,
+        i1: b.i1,
+        i2: b.i2,
+        name: b.name,
+        from: nodes[b.i1].id,
+        to: nodes[b.i2].id,
+        L: b.L,
+        c: b.c,
+        s: b.s,
+        angleDeg: b.angleDeg,
+        force,
+        absF,
+        state,
+        shortLbl
+      };
+    });
+
+    return {
+      unit: detectedUnit,
+      dec,
+      nodes,
+      loads: loadList,
+      supports: supportNodes,
+      reactions,
+      memberResults,
+      totalLoadMag,
+      correctedCount: 0
+    };
+  }
+
+  function computeReactionError(reactions, printedMap) {
+    if (!printedMap || printedMap.size === 0) return { err: 0, checks: 0, hasMismatch: false, mismatches: [] };
+    let totalErr = 0, checks = 0;
+    const mismatches = [];
+    for (const r of reactions) {
+      const pr = printedMap.get(r.nodeIdx);
+      if (!pr) continue;
+      if (pr.rx !== null) {
+        checks++;
+        const diff = Math.abs(Math.abs(r.rx) - Math.abs(pr.rx));
+        const tol = Math.max(4, Math.abs(pr.rx) * 0.04);
+        totalErr += diff;
+        if (diff > tol) {
+          mismatches.push(`${r.node}_x: solved ${fmt(Math.abs(r.rx), 1)} vs printed ${fmt(Math.abs(pr.rx), 1)}`);
+        }
+      }
+      if (pr.ry !== null) {
+        checks++;
+        const diff = Math.abs(r.ry - pr.ry);
+        const tol = Math.max(4, Math.abs(pr.ry) * 0.04);
+        totalErr += diff;
+        if (diff > tol) {
+          mismatches.push(`${r.node}_y: solved ${fmt(r.ry, 1)} vs printed ${fmt(pr.ry, 1)}`);
+        }
+      }
+    }
+    return { err: totalErr, checks, hasMismatch: mismatches.length > 0, mismatches };
+  }
+
   function solvePinTrussExact(trussSk) {
     if (!trussSk || !Array.isArray(trussSk.nodes) || !Array.isArray(trussSk.members)) return null;
     if (trussSk.nodes.length < 3 || trussSk.members.length < 3) return null;
@@ -8810,8 +9082,7 @@ CRITICAL QUALITY RULES:
       idxById.set(id.toUpperCase(), nodes.length);
       nodes.push({ id, x: Number(n.x) || 0, y: Number(n.y) || 0 });
     }
-    const nNodes = nodes.length;
-    if (nNodes < 3) return null;
+    if (nodes.length < 3) return null;
 
     // 2. Clean unique bars
     const bars = [];
@@ -8842,11 +9113,10 @@ CRITICAL QUALITY RULES:
     if (bars.length < 3) return null;
 
     // 3. Parse external loads & detect unit (kN / N / kip / lb)
-    const ndof = 2 * nNodes;
-    const F = new Float64Array(ndof);
-    let totalLoadMag = 0;
     let detectedUnit = 'kN';
-    for (const f of trussSk.forces || []) {
+    const loadList = [];
+    for (let fi = 0; fi < (trussSk.forces || []).length; fi++) {
+      const f = trussSk.forces[fi];
       const kind = String(f.kind || 'load').toLowerCase();
       if (kind !== 'load') continue;
       const nid = String(f.node ?? f.at ?? f.joint ?? '').trim().toUpperCase();
@@ -8858,154 +9128,387 @@ CRITICAL QUALITY RULES:
       else if (/\bkN\b/i.test(lbl)) detectedUnit = 'kN';
       else if (/\bN\b/.test(lbl) && !/kN/i.test(lbl)) detectedUnit = 'N';
 
-      let fx = 0, fy = 0;
-      if (f.fx !== undefined || f.fy !== undefined) {
+      let fx = 0, fy = 0, mag = 0, ang = -90;
+      if ((f.fx !== undefined || f.fy !== undefined) && (Math.abs(Number(f.fx) || 0) > 1e-6 || Math.abs(Number(f.fy) || 0) > 1e-6)) {
         fx = Number(f.fx) || 0;
         fy = Number(f.fy) || 0;
+        mag = Math.hypot(fx, fy);
+        ang = Number((Math.atan2(fy, fx) * 180 / Math.PI).toFixed(2));
       } else {
-        let mag = Number(f.magnitude);
+        mag = Number(f.magnitude);
         if (!Number.isFinite(mag) || mag === 0) {
           const mm = /(-?\d+(?:\.\d+)?)/.exec(lbl);
           mag = mm ? Math.abs(Number(mm[1])) : 0;
         }
-        const ang = (f.angle !== undefined && !isNaN(Number(f.angle))) ? Number(f.angle) : -90;
+        ang = (f.angle !== undefined && !isNaN(Number(f.angle))) ? Number(f.angle) : -90;
         const rad = ang * Math.PI / 180;
         fx = mag * Math.cos(rad);
         fy = mag * Math.sin(rad);
       }
-      F[2 * ni] += fx;
-      F[2 * ni + 1] += fy;
-      totalLoadMag += Math.hypot(fx, fy);
+      if (mag > 1e-6) {
+        loadList.push({ origIdx: fi, nodeIdx: ni, nodeId: nodes[ni].id, mag, angle: ang, fx, fy, label: lbl || `${fmt(mag, 1)} ${detectedUnit}` });
+      }
     }
-    if (totalLoadMag < 1e-6) return null;
+    if (loadList.length === 0) return null;
 
     // 4. Identify restrained DOFs from supports
     const fixedDofs = new Set();
     const supportNodes = [];
-    for (const sp of trussSk.supports || []) {
+    for (let siIdx = 0; siIdx < (trussSk.supports || []).length; siIdx++) {
+      const sp = trussSk.supports[siIdx];
       const sid = String(sp.node ?? sp.at ?? sp.joint ?? '').trim().toUpperCase();
       const si = idxById.get(sid);
       if (si === undefined) continue;
       const tp = String(sp.type || 'pin').toLowerCase();
+      let normType = 'pin';
       if (tp.includes('roller_v') || tp.includes('vert')) {
         fixedDofs.add(2 * si);
+        normType = 'roller_v';
       } else if (tp.includes('roll') || tp.includes('rock')) {
         fixedDofs.add(2 * si + 1);
+        normType = 'roller';
       } else {
         fixedDofs.add(2 * si);
         fixedDofs.add(2 * si + 1);
+        normType = 'pin';
       }
-      supportNodes.push({ idx: si, id: nodes[si].id, type: tp });
+      supportNodes.push({ origIdx: siIdx, idx: si, id: nodes[si].id, type: normType });
     }
     if (fixedDofs.size < 3) return null;
 
-    // 5. Assemble Global Truss Stiffness Matrix K (EA = 1)
-    const K = Array.from({ length: ndof }, () => new Float64Array(ndof));
-    for (const b of bars) {
-      const { i1, i2, L, c, s } = b;
-      const k = 1 / L;
-      const map = [2 * i1, 2 * i1 + 1, 2 * i2, 2 * i2 + 1];
-      const ke = [
-        [c * c * k, c * s * k, -c * c * k, -c * s * k],
-        [c * s * k, s * s * k, -c * s * k, -s * s * k],
-        [-c * c * k, -c * s * k, c * c * k, c * s * k],
-        [-c * s * k, -s * s * k, c * s * k, s * s * k]
-      ];
-      for (let r = 0; r < 4; r++) {
-        for (let col = 0; col < 4; col++) {
-          K[map[r]][map[col]] += ke[r][col];
+    const printedMap = parsePrintedReactions(trussSk, idxById);
+    let best = solvePinTrussCore(nodes, bars, loadList, supportNodes, fixedDofs, detectedUnit);
+    if (!best) return null;
+
+    // 5. Smart Auto-Flip Check: if AI mistakenly gave an UPWARD inclined roof load (tail-angle instead of arrowhead-angle)
+    // and flipping it by 180° matches printed reactions dramatically better, auto-fix it!
+    let rCheck = computeReactionError(best.reactions, printedMap);
+    if (rCheck.hasMismatch && !trussSk._userEdited) {
+      const upwardInclined = loadList.filter(ld => ld.fy > 1e-3 && Math.abs(ld.fx) > 1e-3);
+      if (upwardInclined.length > 0) {
+        const flippedLoads = loadList.map(ld => {
+          if (ld.fy > 1e-3 && Math.abs(ld.fx) > 1e-3) {
+            let newAng = ld.angle + 180;
+            if (newAng > 180) newAng -= 360;
+            if (newAng <= -180) newAng += 360;
+            return { ...ld, angle: Number(newAng.toFixed(2)), fx: -ld.fx, fy: -ld.fy };
+          }
+          return ld;
+        });
+        const alt = solvePinTrussCore(nodes, bars, flippedLoads, supportNodes, fixedDofs, detectedUnit);
+        if (alt) {
+          const altCheck = computeReactionError(alt.reactions, printedMap);
+          if (altCheck.err < rCheck.err * 0.5) {
+            best = alt;
+            rCheck = altCheck;
+            best.autoFlippedLoad = true;
+            // Sync fixed angle/fx/fy back onto trussSk.forces so SVG arrow points the right way!
+            for (const ld of flippedLoads) {
+              const fRef = trussSk.forces[ld.origIdx];
+              if (fRef) { fRef.angle = ld.angle; fRef.fx = ld.fx; fRef.fy = ld.fy; }
+            }
+          }
         }
       }
     }
 
-    const freeDofs = [];
-    for (let d = 0; d < ndof; d++) if (!fixedDofs.has(d)) freeDofs.push(d);
-    const nf = freeDofs.length;
-    if (nf === 0) return null;
-
-    // 6. Gaussian Elimination with Partial Pivoting on K_ff * u_f = F_f
-    const A = Array.from({ length: nf }, (_, r) => {
-      const row = new Float64Array(nf + 1);
-      for (let c = 0; c < nf; c++) row[c] = K[freeDofs[r]][freeDofs[c]];
-      row[nf] = F[freeDofs[r]];
-      return row;
-    });
-    for (let p = 0; p < nf; p++) {
-      let maxRow = p, maxVal = Math.abs(A[p][p]);
-      for (let r = p + 1; r < nf; r++) {
-        if (Math.abs(A[r][p]) > maxVal) { maxVal = Math.abs(A[r][p]); maxRow = r; }
-      }
-      if (maxVal < 1e-10) return null; // Unstable mechanism or singular!
-      if (maxRow !== p) { const tmp = A[p]; A[p] = A[maxRow]; A[maxRow] = tmp; }
-      const piv = A[p][p];
-      for (let r = p + 1; r < nf; r++) {
-        const f = A[r][p] / piv;
-        if (Math.abs(f) < 1e-15) continue;
-        for (let c = p; c <= nf; c++) A[r][c] -= f * A[p][c];
-      }
-    }
-    const u = new Float64Array(ndof);
-    for (let r = nf - 1; r >= 0; r--) {
-      let sum = A[r][nf];
-      for (let c = r + 1; c < nf; c++) sum -= A[r][c] * u[freeDofs[c]];
-      u[freeDofs[r]] = sum / A[r][r];
-    }
-
-    // 7. Compute Exact Reactions & Member Forces
-    const reactions = [];
-    let sumRx = 0, sumRy = 0;
-    for (const sp of supportNodes) {
-      let rx = 0, ry = 0;
-      const dx = 2 * sp.idx, dy = 2 * sp.idx + 1;
-      if (fixedDofs.has(dx)) {
-        let ku = 0; for (let c = 0; c < ndof; c++) ku += K[dx][c] * u[c];
-        rx = ku - F[dx];
-      }
-      if (fixedDofs.has(dy)) {
-        let ku = 0; for (let c = 0; c < ndof; c++) ku += K[dy][c] * u[c];
-        ry = ku - F[dy];
-      }
-      sumRx += rx; sumRy += ry;
-      reactions.push({ node: sp.id, type: sp.type, rx, ry });
-    }
-    let extFx = 0, extFy = 0;
-    for (let i = 0; i < nNodes; i++) { extFx += F[2 * i]; extFy += F[2 * i + 1]; }
-    if (Math.abs(sumRx + extFx) > 1e-2 || Math.abs(sumRy + extFy) > 1e-2) return null;
-
-    const dec = detectedUnit === 'N' || detectedUnit === 'lb' ? 1 : 2;
-    const memberResults = bars.map(b => {
-      const du = (u[2 * b.i2] - u[2 * b.i1]) * b.c + (u[2 * b.i2 + 1] - u[2 * b.i1 + 1]) * b.s;
-      const force = du / b.L; // + = Tension, - = Compression
-      const absF = Math.abs(force);
-      const zeroTol = Math.max(1e-3, totalLoadMag * 1e-4);
-      const state = absF <= zeroTol ? '0' : (force > 0 ? 'T' : 'C');
-      const shortLbl = state === '0' ? '0' : `${fmt(absF, dec)} (${state})`;
-      return {
-        origIdx: b.origIdx,
-        name: b.name,
-        from: nodes[b.i1].id,
-        to: nodes[b.i2].id,
-        L: b.L,
-        angleDeg: b.angleDeg,
-        force,
-        absF,
-        state,
-        shortLbl
-      };
-    });
-
-    return {
-      unit: detectedUnit,
-      dec,
-      nodes,
-      reactions,
-      memberResults,
-      correctedCount: 0
-    };
+    best.printedReactions = Array.from(printedMap.values());
+    best.reactionMismatch = rCheck;
+    return best;
   }
 
   // =========================================================================
-  // 5B. AUTO-ENRICH TRUSS JOINT FBDs, MULTI-CUTS & EXACT SOLVER VERIFICATION
+  // 5B. AUTOMATIC EXACT TEXTBOOK METHOD-OF-JOINTS STEP GENERATOR
+  // Produces exact equilibrium equations (Global Reactions + Rotated-Axis &
+  // Zero-Force Method of Joints + Final Joint Check) matching Hibbeler!
+  // =========================================================================
+  function normDeg180(deg) {
+    let a = ((deg % 360) + 360) % 360;
+    if (a > 180) a -= 360;
+    return a;
+  }
+
+  function generateExactMethodOfJointsSteps(fullTruss, exact) {
+    if (!fullTruss || !exact || !exact.nodes || !exact.memberResults) return null;
+    const { nodes, memberResults, reactions, loads, unit, dec } = exact;
+    const nNodes = nodes.length;
+    const decAng = 1;
+    const steps = [];
+    const jointSketches = [];
+    const reactByIdx = new Map();
+    for (const r of reactions) reactByIdx.set(r.nodeIdx, r);
+
+    // Helper: format clean signed force term
+    const fmtVal = v => fmt(Math.abs(v), dec);
+    const fmtAng = a => {
+      const r = Math.round(a);
+      return Math.abs(a - r) < 0.15 ? `${r}` : fmt(a, decAng);
+    };
+
+    // Build incident bars per node (unit vector pointing AWAY from node)
+    const adjBars = Array.from({ length: nNodes }, () => []);
+    memberResults.forEach((mr, bIdx) => {
+      const n1 = nodes[mr.i1], n2 = nodes[mr.i2];
+      const ux12 = (n2.x - n1.x) / mr.L, uy12 = (n2.y - n1.y) / mr.L;
+      const ang12 = Math.atan2(uy12, ux12) * 180 / Math.PI;
+      const ang21 = Math.atan2(-uy12, -ux12) * 180 / Math.PI;
+      adjBars[mr.i1].push({ bIdx, mr, otherIdx: mr.i2, otherId: n2.id, barLbl: `${n1.id}${n2.id}`, ux: ux12, uy: uy12, ang: normDeg180(ang12) });
+      adjBars[mr.i2].push({ bIdx, mr, otherIdx: mr.i1, otherId: n1.id, barLbl: `${n2.id}${n1.id}`, ux: -ux12, uy: -uy12, ang: normDeg180(ang21) });
+    });
+
+    // Helper: build exact Joint FBD sketch for node ni
+    const makeJointFbd = (ni, title, summaryEq) => {
+      const nd = nodes[ni];
+      const vecs = [];
+      for (const b of adjBars[ni]) {
+        const st = b.mr.state;
+        const lbl = st === '0' ? `F_${b.barLbl} = 0` : `F_${b.barLbl} = ${fmtVal(b.mr.absF)} ${unit} (${st})`;
+        vecs.push({ label: lbl, angle: Number(b.ang.toFixed(1)), kind: 'member', state: st });
+      }
+      for (const ld of loads) {
+        if (ld.nodeIdx !== ni) continue;
+        vecs.push({ label: ld.label || `${fmtVal(ld.mag)} ${unit}`, angle: Number(ld.angle.toFixed(1)), kind: 'load' });
+      }
+      const rc = reactByIdx.get(ni);
+      if (rc) {
+        if (Math.abs(rc.rx) > 0.05) {
+          vecs.push({ label: `${nd.id}_x = ${fmtVal(rc.rx)} ${unit}`, angle: rc.rx > 0 ? 0 : 180, kind: 'reaction' });
+        }
+        if (Math.abs(rc.ry) > 0.05) {
+          vecs.push({ label: `${nd.id}_y = ${fmtVal(rc.ry)} ${unit}`, angle: rc.ry > 0 ? 90 : -90, kind: 'reaction' });
+        }
+      }
+      return { type: 'joint_fbd', title, jointName: nd.id, summaryEq, vectors: vecs };
+    };
+
+    // STEP 1 — Global Support Reactions
+    const eq1 = [];
+    const pinR = reactions.find(r => r.type === 'pin') || reactions[0];
+    const rollR = reactions.find(r => r !== pinR);
+    if (pinR) {
+      const fxTerms = loads.filter(l => Math.abs(l.fx) > 0.05).map(l => `${l.fx >= 0 ? '+' : '-'}${fmtVal(l.fx)}`);
+      eq1.push(`\\Sigma F_x = 0: \\quad ${pinR.node}_x ${fxTerms.join(' ') || '+ 0'} = 0 \\Rightarrow ${pinR.node}_x = ${fmtVal(pinR.rx)}\\text{ ${unit}} ${Math.abs(pinR.rx) < 0.05 ? '' : (pinR.rx > 0 ? '\\rightarrow' : '\\leftarrow')}`);
+    }
+    if (pinR && rollR) {
+      const pNode = nodes[pinR.nodeIdx], rNode = nodes[rollR.nodeIdx];
+      const leverR = rNode.x - pNode.x;
+      const mTerms = [];
+      for (const l of loads) {
+        const ln = nodes[l.nodeIdx];
+        const dx = ln.x - pNode.x, dy = ln.y - pNode.y;
+        const mVal = dx * l.fy - dy * l.fx;
+        if (Math.abs(mVal) > 0.05) {
+          const sgn = mVal >= 0 ? '+' : '-';
+          if (Math.abs(dx) > 1e-3 && Math.abs(l.fy) > 0.05 && Math.abs(l.fx) < 0.05) {
+            mTerms.push(`${sgn}(${fmtVal(l.fy)})(${fmt(Math.abs(dx), 2)})`);
+          } else {
+            mTerms.push(`${sgn}${fmtVal(mVal)}`);
+          }
+        }
+      }
+      if (Math.abs(leverR) > 1e-3) {
+        eq1.push(`\\Sigma M_${pinR.node} = 0: \\quad ${rollR.node}_y(${fmt(leverR, 2)}) ${mTerms.join(' ')} = 0 \\Rightarrow ${rollR.node}_y = ${fmtVal(rollR.ry)}\\text{ ${unit}} ${rollR.ry >= 0 ? '\\uparrow' : '\\downarrow'}`);
+      }
+      const fyTerms = loads.filter(l => Math.abs(l.fy) > 0.05).map(l => `${l.fy >= 0 ? '+' : '-'}${fmtVal(l.fy)}`);
+      eq1.push(`\\Sigma F_y = 0: \\quad ${pinR.node}_y + ${fmt(rollR.ry, dec)} ${fyTerms.join(' ')} = 0 \\Rightarrow ${pinR.node}_y = ${fmtVal(pinR.ry)}\\text{ ${unit}} ${pinR.ry >= 0 ? '\\uparrow' : '\\downarrow'}`);
+    }
+    steps.push({
+      title: 'Step 1 — Support Reactions (Global Equilibrium — Exact Verified)',
+      explanation: `Apply global static equilibrium to the entire truss using verified joint coordinates (${nodes.map(n => `${n.id}(${fmt(n.x, 2)}, ${fmt(n.y, 2)})`).join(', ')}).`,
+      sketchIndex: 0,
+      equations: eq1
+    });
+
+    // STEPS 2..N — Topological Method of Joints
+    const solvedBars = new Set();
+    const visitedNodes = new Set();
+    let stepNum = 2;
+
+    while (visitedNodes.size < nNodes) {
+      let bestNi = -1, bestScore = -Infinity;
+      for (let ni = 0; ni < nNodes; ni++) {
+        if (visitedNodes.has(ni)) continue;
+        const inc = adjBars[ni];
+        const unks = inc.filter(b => !solvedBars.has(b.bIdx));
+        if (unks.length > 2) continue;
+        let score = 0;
+        if (unks.length === 0) {
+          score = -100; // Save verification check joint for the very end!
+        } else if (unks.length === 1) {
+          score = 100 - inc.length;
+        } else {
+          // 2 unknowns: prefer zero-force collinear joint, then roller support (fewer reactions), then simpler degree
+          const hasExtLoad = loads.some(l => l.nodeIdx === ni);
+          const hasReact = reactByIdx.has(ni);
+          const isZeroForceNode = !hasExtLoad && !hasReact && inc.length === 3 && unks.some(u => u.mr.state === '0');
+          if (isZeroForceNode) score = 95;
+          else if (hasReact && reactByIdx.get(ni).type === 'roller') score = 85;
+          else if (!hasReact && inc.length <= 3) score = 75;
+          else score = 60 - inc.length;
+        }
+        if (score > bestScore) { bestScore = score; bestNi = ni; }
+      }
+      if (bestNi < 0) break; // Indeterminate or complex sub-truss — stop topological loop cleanly
+
+      visitedNodes.add(bestNi);
+      const nd = nodes[bestNi];
+      const inc = adjBars[bestNi];
+      const unks = inc.filter(b => !solvedBars.has(b.bIdx));
+      const knowns = inc.filter(b => solvedBars.has(b.bIdx));
+      const jLoads = loads.filter(l => l.nodeIdx === bestNi);
+      const rc = reactByIdx.get(bestNi);
+
+      // Build list of known external + member vectors acting ON the pin: { lbl, fx, fy, mag, ux, uy, isKnownMember }
+      const knownVecs = [];
+      if (rc) {
+        if (Math.abs(rc.rx) > 0.05) knownVecs.push({ lbl: `${fmtVal(rc.rx)}`, fx: rc.rx, fy: 0 });
+        if (Math.abs(rc.ry) > 0.05) knownVecs.push({ lbl: `${fmtVal(rc.ry)}`, fx: 0, fy: rc.ry });
+      }
+      for (const l of jLoads) knownVecs.push({ lbl: `${fmtVal(l.mag)}`, fx: l.fx, fy: l.fy });
+      for (const kb of knowns) {
+        if (kb.mr.state === '0') continue;
+        // Force on pin = F * (ux, uy) where F>0 (T) pulls away, F<0 (C) pushes toward pin
+        knownVecs.push({ lbl: `${fmtVal(kb.mr.absF)}`, fx: kb.mr.force * kb.ux, fy: kb.mr.force * kb.uy });
+      }
+
+      const fmtProjTerms = (ex, ey, includeUnknowns) => {
+        const terms = [];
+        for (const kv of knownVecs) {
+          const p = kv.fx * ex + kv.fy * ey;
+          if (Math.abs(p) < 0.05) continue;
+          const kMag = Math.hypot(kv.fx, kv.fy);
+          const cosPhi = Math.min(1, Math.max(-1, Math.abs(p) / kMag));
+          const phiDeg = Math.acos(cosPhi) * 180 / Math.PI;
+          const sgn = p >= 0 ? '+' : '-';
+          if (phiDeg < 0.6) terms.push(`${sgn}${fmtVal(kMag)}`);
+          else if (Math.abs(phiDeg - 90) < 0.6) continue;
+          else if (phiDeg <= 45.5) terms.push(`${sgn}${fmtVal(kMag)}\\cos ${fmtAng(phiDeg)}^\\circ`);
+          else terms.push(`${sgn}${fmtVal(kMag)}\\sin ${fmtAng(90 - phiDeg)}^\\circ`);
+        }
+        for (const u of includeUnknowns) {
+          const p = u.ux * ex + u.uy * ey;
+          if (Math.abs(p) < 1e-4) continue;
+          const absP = Math.min(1, Math.abs(p));
+          const phiDeg = Math.acos(absP) * 180 / Math.PI;
+          const sgn = p >= 0 ? '+' : '-';
+          if (phiDeg < 0.6) terms.push(`${sgn}F_{${u.barLbl}}`);
+          else if (phiDeg <= 45.5) terms.push(`${sgn}F_{${u.barLbl}}\\cos ${fmtAng(phiDeg)}^\\circ`);
+          else terms.push(`${sgn}F_{${u.barLbl}}\\sin ${fmtAng(90 - phiDeg)}^\\circ`);
+        }
+        let s = terms.join(' ').replace(/^\+/, '');
+        return s || '0';
+      };
+
+      const fmtSolvedAns = u => {
+        if (u.mr.state === '0') return `F_{${u.barLbl}} = 0`;
+        const stTxt = u.mr.state === 'T' ? '\\text{ (T)}' : '\\text{ (C)}';
+        return `F_{${u.barLbl}} = ${fmtVal(u.mr.absF)}\\text{ ${unit}}${stTxt}`;
+      };
+
+      const eqs = [];
+      let expText = '';
+      let sumEq = '';
+
+      if (unks.length === 0) {
+        // Final Joint Verification Check!
+        const sx = knownVecs.reduce((s, v) => s + v.fx, 0);
+        const sy = knownVecs.reduce((s, v) => s + v.fy, 0);
+        eqs.push(`\\Sigma F_x = ${fmtProjTerms(1, 0, [])} = ${fmt(sx, 2)} \\approx 0 \\;\\checkmark`);
+        eqs.push(`\\Sigma F_y = ${fmtProjTerms(0, 1, [])} = ${fmt(sy, 2)} \\approx 0 \\;\\checkmark`);
+        expText = `All members meeting at Joint ${nd.id} are already solved — use Joint ${nd.id} as a final static equilibrium verification check!`;
+        sumEq = `Check: ΣFx = 0 ✓ | ΣFy = 0 ✓`;
+      } else if (unks.length === 1) {
+        const u1 = unks[0];
+        const alignedX = Math.abs(u1.uy) < 0.01;
+        const alignedY = Math.abs(u1.ux) < 0.01;
+        if (alignedX) {
+          eqs.push(`\\Sigma F_x = 0: \\quad ${fmtProjTerms(1, 0, [u1])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}`);
+          eqs.push(`\\Sigma F_y = ${fmtProjTerms(0, 1, [])} = 0.00 \\;\\checkmark`);
+        } else if (alignedY) {
+          eqs.push(`\\Sigma F_y = 0: \\quad ${fmtProjTerms(0, 1, [u1])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}`);
+          eqs.push(`\\Sigma F_x = ${fmtProjTerms(1, 0, [])} = 0.00 \\;\\checkmark`);
+        } else {
+          eqs.push(`\\Sigma F_x = 0: \\quad ${fmtProjTerms(1, 0, [u1])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}`);
+          eqs.push(`\\Sigma F_y = 0: \\quad ${fmtProjTerms(0, 1, [])} ${u1.mr.force * u1.uy >= 0 ? '+' : '-'} ${fmtVal(u1.mr.absF)}\\sin ${fmtAng(Math.abs(Math.asin(Math.min(1, Math.abs(u1.uy))) * 180 / Math.PI))}^\\circ = 0.00 \\;\\checkmark`);
+        }
+        solvedBars.add(u1.bIdx);
+        expText = `Isolate Joint ${nd.id} with 1 unknown member (F_${u1.barLbl}). Positive sign = Tension (T), negative = Compression (C).`;
+        sumEq = `${u1.mr.state === '0' ? `F_${u1.barLbl} = 0` : `F_${u1.barLbl} = ${fmtVal(u1.mr.absF)} ${unit} (${u1.mr.state})`} | Check = 0 ✓`;
+      } else {
+        // 2 unknowns: u1, u2
+        let [u1, u2] = unks;
+        const u1Horiz = Math.abs(u1.uy) < 0.01, u1Vert = Math.abs(u1.ux) < 0.01;
+        const u2Horiz = Math.abs(u2.uy) < 0.01, u2Vert = Math.abs(u2.ux) < 0.01;
+        const symVert = Math.abs(u1.ux + u2.ux) < 0.02 && Math.abs(u1.uy - u2.uy) < 0.02;
+
+        if (u1Horiz || u2Horiz) {
+          // Put horizontal unknown second so ΣFy solves the inclined one immediately!
+          if (u1Horiz && !u2Horiz) { const t = u1; u1 = u2; u2 = t; }
+          eqs.push(`\\Sigma F_y = 0: \\quad ${fmtProjTerms(0, 1, [u1])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}`);
+          knownVecs.push({ lbl: fmtVal(u1.mr.absF), fx: u1.mr.force * u1.ux, fy: u1.mr.force * u1.uy });
+          eqs.push(`\\Sigma F_x = 0: \\quad ${fmtProjTerms(1, 0, [u2])} = 0 \\Rightarrow ${fmtSolvedAns(u2)}`);
+          expText = `Isolate Joint ${nd.id}: solve ΣFy = 0 first to find F_${u1.barLbl} directly, then ΣFx = 0 for horizontal member F_${u2.barLbl}.`;
+        } else if (u1Vert || u2Vert) {
+          // Put vertical unknown second so ΣFx solves the inclined one immediately!
+          if (u1Vert && !u2Vert) { const t = u1; u1 = u2; u2 = t; }
+          eqs.push(`\\Sigma F_x = 0: \\quad ${fmtProjTerms(1, 0, [u1])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}`);
+          knownVecs.push({ lbl: fmtVal(u1.mr.absF), fx: u1.mr.force * u1.ux, fy: u1.mr.force * u1.uy });
+          eqs.push(`\\Sigma F_y = 0: \\quad ${fmtProjTerms(0, 1, [u2])} = 0 \\Rightarrow ${fmtSolvedAns(u2)}`);
+          expText = `Isolate Joint ${nd.id}: solve ΣFx = 0 first to find F_${u1.barLbl} directly, then ΣFy = 0 for vertical member F_${u2.barLbl}.`;
+        } else if (symVert) {
+          eqs.push(`\\Sigma F_x = 0: \\quad ${fmtProjTerms(1, 0, [u1, u2])} = 0 \\Rightarrow F_{${u1.barLbl}} = F_{${u2.barLbl}}`);
+          eqs.push(`\\Sigma F_y = 0: \\quad ${fmtProjTerms(0, 1, [u1, u2])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}, \\quad ${fmtSolvedAns(u2)}`);
+          expText = `Isolate Joint ${nd.id}: by horizontal symmetry, solve ΣFx = 0 and ΣFy = 0 for F_${u1.barLbl} and F_${u2.barLbl}.`;
+        } else {
+          // Both unknowns are inclined! Use smart rotated axes (x′ along u1, y′ ⊥ u1) to avoid simultaneous equations — just like Hibbeler Fig. 3-21!
+          // If one unknown is collinear with a known bar (like Joint D or Joint B!), align x′ along THAT bar so the off-axis bar solves in 1 line!
+          const isCollinearWithKnown = u => knowns.some(kb => Math.abs(kb.ux * u.uy - kb.uy * u.ux) < 0.02);
+          if (isCollinearWithKnown(u2) && !isCollinearWithKnown(u1)) { const t = u1; u1 = u2; u2 = t; }
+          const ex = u1.ux, ey = u1.uy;
+          const nx = -u1.uy, ny = u1.ux; // y′ perpendicular to u1
+          eqs.push(`\\Sigma F_{y'} = 0\\;(\\perp ${u1.barLbl}): \\quad ${fmtProjTerms(nx, ny, [u2])} = 0 \\Rightarrow ${fmtSolvedAns(u2)}`);
+          if (u2.mr.state !== '0') {
+            knownVecs.push({ lbl: fmtVal(u2.mr.absF), fx: u2.mr.force * u2.ux, fy: u2.mr.force * u2.uy });
+          }
+          eqs.push(`\\Sigma F_{x'} = 0\\;(\\parallel ${u1.barLbl}): \\quad ${fmtProjTerms(ex, ey, [u1])} = 0 \\Rightarrow ${fmtSolvedAns(u1)}`);
+          expText = `Isolate Joint ${nd.id}: orient rotated axis x′ along member ${u1.barLbl} (angle ${fmtAng(u1.ang)}°) and y′ ⊥ ${u1.barLbl} so F_${u1.barLbl} drops out of ΣFy′ = 0 (avoids simultaneous equations!).`;
+        }
+        solvedBars.add(u1.bIdx);
+        solvedBars.add(u2.bIdx);
+        const s1 = u1.mr.state === '0' ? `F_${u1.barLbl}=0` : `F_${u1.barLbl}=${fmtVal(u1.mr.absF)} ${unit} (${u1.mr.state})`;
+        const s2 = u2.mr.state === '0' ? `F_${u2.barLbl}=0` : `F_${u2.barLbl}=${fmtVal(u2.mr.absF)} ${unit} (${u2.mr.state})`;
+        sumEq = `${s2} | ${s1}`;
+      }
+
+      const jTitle = unks.length === 0 ? `Joint ${nd.id} (Step ${stepNum} — Verification Check)` : `Joint ${nd.id} (Step ${stepNum})`;
+      jointSketches.push(makeJointFbd(bestNi, jTitle, sumEq));
+      steps.push({
+        title: `Step ${stepNum} — Method of Joints: ${unks.length === 0 ? `Joint ${nd.id} (Equilibrium Check)` : `Joint ${nd.id} (${unks.map(u => 'F_' + u.barLbl).join(', ')})`}`,
+        explanation: expText,
+        _jointSkOffset: jointSketches.length - 1,
+        equations: eqs
+      });
+      stepNum++;
+    }
+
+    const finalAnswers = [];
+    for (const r of reactions) {
+      if (Math.abs(r.rx) > 0.05) finalAnswers.push({ label: `Reaction ${r.node}_x`, value: `${fmtVal(r.rx)} ${r.rx > 0 ? '→' : '←'}`, unit });
+      if (Math.abs(r.ry) > 0.05) finalAnswers.push({ label: `Reaction ${r.node}_y`, value: `${fmtVal(r.ry)} ${r.ry > 0 ? '↑' : '↓'}`, unit });
+    }
+    for (const mr of memberResults) {
+      finalAnswers.push({
+        label: `F_${mr.name}`,
+        value: mr.state === '0' ? '0' : `${fmtVal(mr.absF)} (${mr.state})`,
+        unit: mr.state === '0' ? '' : unit
+      });
+    }
+
+    return { steps, jointSketches, finalAnswers };
+  }
+
+  // =========================================================================
+  // 5C. AUTO-ENRICH TRUSS JOINT FBDs, MULTI-CUTS & EXACT SOLVER VERIFICATION
   // =========================================================================
   function enrichLectureData(raw) {
     if (!raw || typeof raw !== 'object') return raw;
@@ -9015,13 +9518,21 @@ CRITICAL QUALITY RULES:
 
     // Locate the full truss sketch (largest node/member count) so we can verify forces & auto-fill any Joint FBD!
     let fullTruss = null;
-    for (const sk of data.sketches) {
+    let fullTrussIdx = -1;
+    data.sketches.forEach((sk, idx) => {
       if ((sk.type === 'truss_full' || sk.type === 'truss_section') && Array.isArray(sk.nodes) && sk.nodes.length >= 3) {
         if (!fullTruss || (sk.members || []).length > (fullTruss.members || []).length) {
           fullTruss = sk;
+          fullTrussIdx = idx;
         }
       }
-    }
+    });
+
+    const isSectionProblem = Boolean(fullTruss && (
+      (Array.isArray(fullTruss.cutLines) && fullTruss.cutLines.length > 0) ||
+      fullTruss.cutLine ||
+      data.sketches.some(sk => sk.type === 'truss_section' && sk.cutLabel)
+    ));
 
     // Run built-in exact 2D Matrix Truss Solver whenever a full pin-jointed truss is present!
     if (fullTruss && (fullTruss.members || []).length >= 3) {
@@ -9047,6 +9558,41 @@ CRITICAL QUALITY RULES:
         }
         exact.correctedCount = corrected;
         data._exactTruss = exact;
+
+        // Sync verified support reaction labels on fullTruss diagram
+        if (corrected > 0 || data._forceExactSteps || exact.autoFlippedLoad) {
+          for (const sp of fullTruss.supports || []) {
+            const sid = String(sp.node ?? sp.at ?? sp.joint ?? '').trim().toUpperCase();
+            const rc = exact.reactions.find(r => r.node.toUpperCase() === sid);
+            if (!rc) continue;
+            const parts = [];
+            if (Math.abs(rc.rx) > 0.05) parts.push(`${rc.node}x = ${fmt(Math.abs(rc.rx), exact.dec)} ${exact.unit} ${rc.rx > 0 ? '→' : '←'}`);
+            if (Math.abs(rc.ry) > 0.05) parts.push(`${rc.node}y = ${fmt(Math.abs(rc.ry), exact.dec)} ${exact.unit} ${rc.ry > 0 ? '↑' : '↓'}`);
+            if (parts.length > 0) sp.reaction = parts.join(', ');
+          }
+        }
+
+        // Auto-regenerate exact textbook Method of Joints steps + Joint FBDs whenever AI math was corrected or user edited coordinates!
+        if (!isSectionProblem && (corrected > 0 || data._forceExactSteps || exact.autoFlippedLoad || data.steps.length === 0)) {
+          const gen = generateExactMethodOfJointsSteps(fullTruss, exact);
+          if (gen && gen.steps.length >= 2) {
+            const nonJointSketches = data.sketches.filter(sk => sk.type !== 'joint_fbd');
+            const baseIdx = nonJointSketches.length;
+            data.sketches = [...nonJointSketches, ...gen.jointSketches];
+            data.steps = gen.steps.map(st => {
+              const copy = { ...st };
+              if (copy._jointSkOffset !== undefined) {
+                copy.sketchIndex = baseIdx + copy._jointSkOffset;
+                delete copy._jointSkOffset;
+              } else if (copy.sketchIndex === 0 && fullTrussIdx >= 0) {
+                copy.sketchIndex = nonJointSketches.indexOf(fullTruss);
+              }
+              return copy;
+            });
+            data.finalAnswers = gen.finalAnswers;
+            exact.regeneratedSteps = true;
+          }
+        }
       }
     }
 
@@ -9088,12 +9634,23 @@ CRITICAL QUALITY RULES:
         out.push({ label: f.label || 'Load', angle: ang, kind: f.kind || 'load' });
       }
 
-      // Support reactions at this joint
-      for (const sp of fullTruss.supports || []) {
-        const sn = String(sp.node ?? sp.at ?? sp.joint ?? '').trim().toUpperCase();
-        if (sn !== jKey) continue;
-        const lbl = sp.reaction || sp.label || `R_${center.id}`;
-        out.push({ label: lbl, angle: 90, kind: 'reaction' });
+      // Support reactions at this joint (draw BOTH Rx and Ry separately when exact solver verified them!)
+      const exactReact = data._exactTruss?.reactions?.find(r => r.node.toUpperCase() === jKey);
+      if (exactReact) {
+        const u = data._exactTruss.unit, d = data._exactTruss.dec;
+        if (Math.abs(exactReact.rx) > 0.05) {
+          out.push({ label: `${center.id}_x = ${fmt(Math.abs(exactReact.rx), d)} ${u}`, angle: exactReact.rx > 0 ? 0 : 180, kind: 'reaction' });
+        }
+        if (Math.abs(exactReact.ry) > 0.05) {
+          out.push({ label: `${center.id}_y = ${fmt(Math.abs(exactReact.ry), d)} ${u}`, angle: exactReact.ry > 0 ? 90 : -90, kind: 'reaction' });
+        }
+      } else {
+        for (const sp of fullTruss.supports || []) {
+          const sn = String(sp.node ?? sp.at ?? sp.joint ?? '').trim().toUpperCase();
+          if (sn !== jKey) continue;
+          const lbl = sp.reaction || sp.label || `R_${center.id}`;
+          out.push({ label: lbl, angle: 90, kind: 'reaction' });
+        }
       }
       return out;
     }
@@ -9348,16 +9905,93 @@ CRITICAL QUALITY RULES:
         </tr>`;
       }).join('');
       const coordChips = ex.nodes.map(n => `<code>${escHtml(n.id)}(${fmt(n.x, 3)}, ${fmt(n.y, 3)})</code>`).join(' · ');
+      const hasMismatch = Boolean(ex.reactionMismatch && ex.reactionMismatch.hasMismatch);
+      const mismatchHtml = hasMismatch ? `
+        <div style="font-size:12px;color:#fecaca;background:rgba(244,63,94,0.16);border:1px solid rgba(244,63,94,0.5);border-radius:8px;padding:9px 11px;margin-bottom:9px;">
+          ⚠️ <strong>Geometry / Load Input Mismatch Detected!</strong> The AI misread a joint coordinate or load direction from your photo (<code>${escHtml(ex.reactionMismatch.mismatches.join(' · '))}</code>).
+          <strong>Fix the joint (X, Y) coordinates or load angle below</strong> and click <strong>🔄 Recalculate Exact Solution</strong> — the entire truss, Joint FBDs, and step-by-step equations will update to 100% textbook precision instantly!
+        </div>` : '';
+
+      const nodeEditRows = ex.nodes.map((n, ni) => `
+        <tr>
+          <td><strong>${escHtml(n.id)}</strong></td>
+          <td><input type="number" step="any" class="ls-ed-inp" data-ed-nx="${ni}" value="${fmt(n.x, 4)}" style="width:92px;" /></td>
+          <td><input type="number" step="any" class="ls-ed-inp" data-ed-ny="${ni}" value="${fmt(n.y, 4)}" style="width:92px;" /></td>
+        </tr>`).join('');
+
+      const loadEditRows = (ex.loads || []).map((ld, li) => `
+        <tr>
+          <td><strong>${escHtml(ld.nodeId)}</strong></td>
+          <td><input type="number" step="any" class="ls-ed-inp" data-ed-lmag="${li}" value="${fmt(ld.mag, 2)}" style="width:82px;" /> ${escHtml(ex.unit)}</td>
+          <td>
+            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+              <input type="number" step="any" class="ls-ed-inp" data-ed-lang="${li}" value="${fmt(ld.angle, 1)}" style="width:72px;" />°
+              <button type="button" class="ls-ang-chip" data-set-ang="${li}" data-ang-val="-90" title="Downward">↓−90°</button>
+              <button type="button" class="ls-ang-chip" data-set-ang="${li}" data-ang-val="-45" title="Down-Right (⊥ 45° left roof)">↘−45°</button>
+              <button type="button" class="ls-ang-chip" data-set-ang="${li}" data-ang-val="-135" title="Down-Left (⊥ 45° right roof)">↙−135°</button>
+              <button type="button" class="ls-ang-chip" data-set-ang="${li}" data-ang-val="0" title="Right">→0°</button>
+              <button type="button" class="ls-ang-chip" data-set-ang="${li}" data-ang-val="180" title="Left">←180°</button>
+            </div>
+          </td>
+        </tr>`).join('');
+
+      const supEditRows = (ex.supports || []).map((sp, si) => `
+        <tr>
+          <td><strong>${escHtml(sp.id)}</strong></td>
+          <td>
+            <select class="ls-ed-inp" data-ed-stype="${si}">
+              <option value="pin" ${sp.type === 'pin' ? 'selected' : ''}>Pin (Rx, Ry)</option>
+              <option value="roller" ${sp.type === 'roller' ? 'selected' : ''}>Roller — Horizontal (Ry)</option>
+              <option value="roller_v" ${sp.type === 'roller_v' ? 'selected' : ''}>Roller — Vertical (Rx)</option>
+            </select>
+          </td>
+        </tr>`).join('');
+
       exactVerifyHtml = `
-        <div class="ls-card" style="border-color:rgba(52,211,153,0.45);">
+        <div class="ls-card" style="border-color:${hasMismatch ? 'rgba(244,63,94,0.6)' : 'rgba(52,211,153,0.45)'};">
           <div class="ls-card-title">
             <span>🧮 Exact 2D Matrix Truss Verification (Direct Stiffness Method)</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="ls-badge green">✓ ΣFx = 0, ΣFy = 0 Verified</span>
+              <span class="ls-badge ${hasMismatch ? 'red' : 'green'}">${hasMismatch ? '⚠ Check Geometry Inputs' : '✓ ΣFx = 0, ΣFy = 0 Verified'}</span>
+              <button type="button" class="btn btn-muted btn-sm" id="btnLsToggleGeomEdit">✏️ Edit Joints &amp; Loads</button>
               <button type="button" class="btn btn-blue btn-sm" id="btnLsOpenInEditor">📐 Open Truss in 2D STT Editor →</button>
             </div>
           </div>
-          ${ex.correctedCount > 0 ? `<div style="font-size:12px;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:7px 10px;margin-bottom:9px;">⚡ <strong>Auto-Corrected ${ex.correctedCount} Member Force(s) on the Diagrams!</strong> The AI had a trig/arithmetic slip — our built-in Direct Stiffness Truss Solver replaced the diagram forces with the exact static equilibrium solution below. <em>(Double-check the detected joint coordinates below against your image; click "Open Truss in 2D STT Editor" if you want to adjust any joint coordinate!)</em></div>` : ''}
+          ${mismatchHtml}
+          ${ex.autoFlippedLoad ? `<div style="font-size:11.5px;color:#38bdf8;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);border-radius:8px;padding:6px 10px;margin-bottom:8px;">🔄 <strong>Auto-Fixed Reversed Load Arrow:</strong> The AI read the load arrow tail instead of the arrowhead — flipped by 180° to match the printed support reactions.</div>` : ''}
+          ${ex.correctedCount > 0 && !hasMismatch ? `<div style="font-size:12px;color:#fbbf24;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:7px 10px;margin-bottom:9px;">⚡ <strong>Auto-Corrected ${ex.correctedCount} Member Force(s) &amp; Verified Step-by-Step Math!</strong> Our built-in Direct Stiffness Truss Solver replaced AI arithmetic slips with the exact static equilibrium solution below. <em>(If the AI misread any coordinate/angle from your picture, click "✏️ Edit Joints &amp; Loads" above to fix it in 1 click!)</em></div>` : ''}
+
+          <details id="lsGeomEditBox" ${hasMismatch ? 'open' : ''} style="margin-bottom:10px;background:rgba(15,23,42,0.55);border:1px solid var(--border,#334155);border-radius:9px;padding:8px 10px;">
+            <summary style="cursor:pointer;font-size:12px;font-weight:700;color:#38bdf8;user-select:none;">✏️ Live Joint Coordinates &amp; Load Angle Editor (Fix Any AI Misread Instantly)</summary>
+            <div style="font-size:11px;color:#94a3b8;margin:6px 0 8px;">
+              Trig helper: <code>tan 30° = 0.5774</code> · <code>tan 45° = 1.000</code> · <code>tan 60° = 1.7321</code> · <code>3·tan30° = 1.732</code> · Arrowhead angle: <code>−90° = ↓</code>, <code>−45° = ↘</code>, <code>−135° = ↙</code>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#cbd5e1;margin-bottom:4px;">Joint Coordinates (m)</div>
+                <table class="ls-given-table" style="margin-bottom:0;">
+                  <thead><tr><th>Joint</th><th>X (m)</th><th>Y (m)</th></tr></thead>
+                  <tbody>${nodeEditRows}</tbody>
+                </table>
+              </div>
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#cbd5e1;margin-bottom:4px;">External Loads &amp; Supports</div>
+                <table class="ls-given-table" style="margin-bottom:8px;">
+                  <thead><tr><th>Joint</th><th>Load</th><th>Arrowhead Angle</th></tr></thead>
+                  <tbody>${loadEditRows}</tbody>
+                </table>
+                <table class="ls-given-table" style="margin-bottom:0;">
+                  <thead><tr><th>Support</th><th>Type</th></tr></thead>
+                  <tbody>${supEditRows}</tbody>
+                </table>
+              </div>
+            </div>
+            <div style="margin-top:9px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-blue btn-sm" id="btnLsRecalcTruss" style="background:linear-gradient(135deg,#059669,#2563eb);font-weight:700;">🔄 Recalculate Exact Solution, Diagrams &amp; Step-by-Step Math</button>
+              <span style="font-size:11px;color:#94a3b8;">Updates Reactions, Member Table, Full Truss SVG, every Joint FBD, and all Method of Joints equations immediately!</span>
+            </div>
+          </details>
+
           <div style="font-size:11.5px;color:var(--text-muted,#94a3b8);margin-bottom:8px;"><strong>Detected Joint Coordinates (m):</strong> ${coordChips}</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center;"><strong style="font-size:12px;">Verified Reactions:</strong> ${reactPills}</div>
           <table class="ls-given-table" style="margin-bottom:0;">
@@ -9403,6 +10037,63 @@ CRITICAL QUALITY RULES:
           <div class="ls-steps-list">${stepsHtml}</div>
         </div>
       </div>`;
+  }
+
+  function applyTrussEdits(rawData, edits) {
+    if (!rawData || !edits) return rawData;
+    const clone = JSON.parse(JSON.stringify(rawData));
+    clone.sketches = Array.isArray(clone.sketches) ? clone.sketches : [];
+    let fullTruss = null;
+    for (const sk of clone.sketches) {
+      if ((sk.type === 'truss_full' || sk.type === 'truss_section') && Array.isArray(sk.nodes) && sk.nodes.length >= 3) {
+        if (!fullTruss || (sk.members || []).length > (fullTruss.members || []).length) fullTruss = sk;
+      }
+    }
+    if (!fullTruss) return clone;
+
+    // Build exact index lookup matching solvePinTrussExact ordering
+    const exBefore = solvePinTrussExact(fullTruss);
+    if (!exBefore) return clone;
+
+    if (Array.isArray(edits.nodes)) {
+      for (let i = 0; i < edits.nodes.length && i < exBefore.nodes.length; i++) {
+        const targetId = exBefore.nodes[i].id.toUpperCase();
+        const nx = Number(edits.nodes[i].x), ny = Number(edits.nodes[i].y);
+        if (!Number.isFinite(nx) || !Number.isFinite(ny)) continue;
+        for (const n of fullTruss.nodes || []) {
+          const nid = String(n.id ?? n.name ?? n.label ?? '').trim().toUpperCase();
+          if (nid === targetId) { n.x = nx; n.y = ny; }
+        }
+      }
+    }
+    if (Array.isArray(edits.loads)) {
+      for (let i = 0; i < edits.loads.length && i < exBefore.loads.length; i++) {
+        const origIdx = exBefore.loads[i].origIdx;
+        const fRef = fullTruss.forces?.[origIdx];
+        if (!fRef) continue;
+        const mag = Number(edits.loads[i].mag);
+        const ang = Number(edits.loads[i].angle);
+        if (!Number.isFinite(mag) || !Number.isFinite(ang)) continue;
+        const rad = ang * Math.PI / 180;
+        fRef.magnitude = mag;
+        fRef.angle = ang;
+        fRef.fx = Number((mag * Math.cos(rad)).toFixed(4));
+        fRef.fy = Number((mag * Math.sin(rad)).toFixed(4));
+        fRef.label = `${fmt(mag, exBefore.dec)} ${exBefore.unit}`;
+      }
+    }
+    if (Array.isArray(edits.supports)) {
+      for (let i = 0; i < edits.supports.length && i < exBefore.supports.length; i++) {
+        const origIdx = exBefore.supports[i].origIdx;
+        const spRef = fullTruss.supports?.[origIdx];
+        if (spRef && edits.supports[i].type) spRef.type = edits.supports[i].type;
+      }
+    }
+    // Clear hardcoded AI angle arcs so SVG auto-computes true angles from updated coordinates!
+    delete fullTruss.angles;
+    fullTruss._userEdited = true;
+    clone._forceExactSteps = true;
+    return clone;
   }
 
   function convertTrussToEditorModel(rawData) {
@@ -9520,6 +10211,7 @@ CRITICAL QUALITY RULES:
     renderPrettyMath,
     renderStructuralSketch,
     solvePinTrussExact,
+    applyTrussEdits,
     convertTrussToEditorModel,
     callVisionJson,
     analyzeLecturePhoto,
@@ -10205,6 +10897,42 @@ CRITICAL QUALITY RULES:
       : null;
     vp.innerHTML = window.LectureSolver.buildResultHtml(state.lectureResult, state.lectureModel, solvingState);
     $('btnLsPrint')?.addEventListener('click', () => window.print());
+    $('btnLsToggleGeomEdit')?.addEventListener('click', () => {
+      const box = $('lsGeomEditBox');
+      if (box) box.open = !box.open;
+    });
+    vp.querySelectorAll('button[data-set-ang]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const li = chip.getAttribute('data-set-ang');
+        const val = chip.getAttribute('data-ang-val');
+        const inp = vp.querySelector(`input[data-ed-lang="${li}"]`);
+        if (inp) inp.value = val;
+      });
+    });
+    $('btnLsRecalcTruss')?.addEventListener('click', () => {
+      if (!state.lectureResult || !window.LectureSolver.applyTrussEdits) return;
+      const nodes = [];
+      vp.querySelectorAll('input[data-ed-nx]').forEach(inp => {
+        const i = Number(inp.getAttribute('data-ed-nx'));
+        const nyInp = vp.querySelector(`input[data-ed-ny="${i}"]`);
+        nodes[i] = { x: parseFloat(inp.value), y: parseFloat(nyInp ? nyInp.value : 0) };
+      });
+      const loads = [];
+      vp.querySelectorAll('input[data-ed-lmag]').forEach(inp => {
+        const i = Number(inp.getAttribute('data-ed-lmag'));
+        const angInp = vp.querySelector(`input[data-ed-lang="${i}"]`);
+        loads[i] = { mag: parseFloat(inp.value), angle: parseFloat(angInp ? angInp.value : -90) };
+      });
+      const supports = [];
+      vp.querySelectorAll('select[data-ed-stype]').forEach(sel => {
+        const i = Number(sel.getAttribute('data-ed-stype'));
+        supports[i] = { type: sel.value };
+      });
+      state.lectureResult = window.LectureSolver.applyTrussEdits(state.lectureResult, { nodes, loads, supports });
+      state.lectureStatus = { type: 'ok', text: '✅ Recalculated exact Direct Stiffness solution, diagrams & step-by-step math!' };
+      renderLectureStage();
+      renderContextPanel();
+    });
     $('btnLsOpenInEditor')?.addEventListener('click', () => {
       if (!state.lectureResult || !window.LectureSolver.convertTrussToEditorModel) return;
       const m = window.LectureSolver.convertTrussToEditorModel(state.lectureResult);
@@ -12058,9 +12786,10 @@ CRITICAL QUALITY RULES:
           <div class="ls-demo-grid">
             <button type="button" class="ls-demo-btn" data-ls-demo="lec1_tributary">Lec 1 · Q3 Loading</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec2_stability">Lec 2 · Stability Q4</button>
-            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_joints">Lec 3 · Joints (Fink 30°)</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_joints">Lec 3 · Fink 30°</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec3_scissors">Lec 3 · Scissors Fig.3-21</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec3_sections">Lec 3 · Multi-Cut Sections</button>
-            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal" style="grid-column:1/-1;">Lec 4 · Internal Cut (N, V, M)</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal">Lec 4 · Internal (N,V,M)</button>
           </div>
         </div>
       `;
