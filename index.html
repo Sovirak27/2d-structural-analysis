@@ -6861,7 +6861,9 @@ CRITICAL ENGINEERING RULES:
   const KEY_STORAGE = '2dstt_gemini_api_key';
   const FALLBACK_KEY_STORAGE = 'mechmat_gemini_api_key';
   const PROVIDER_STORAGE = 'stt_ai_provider';
-  const SHARED_PROXY_URL = 'https://2dstt-ai.fankoko70.workers.dev';
+  const SHARED_PROXY_URL = 'https://eqljketzrdokjncbmmys.supabase.co/functions/v1/rapid-function';
+  const SHARED_PROXY_APIKEY = 'sb_publishable_R78FKSoO1n88NBin_7jbWA_uHtIiJrz';
+  const FALLBACK_PROXY_URL = 'https://2dstt-ai.fankoko70.workers.dev';
   const USE_CUSTOM_KEY_STORAGE = 'stt_use_custom_key';
 
   const PROVIDERS = [
@@ -8237,34 +8239,40 @@ CRITICAL QUALITY RULES:
   }
 
   async function callSharedProxy(promptText, dataUrl, onStatus) {
-    if (onStatus) onStatus('🤖 Solving with 2D STT Shared AI (no API key needed)…');
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 65000) : null;
-    let resp;
-    try {
-      resp = await fetch(SHARED_PROXY_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: ctrl ? ctrl.signal : undefined,
-        body: JSON.stringify({ promptText, dataUrl })
-      });
-    } catch (fetchErr) {
-      if (timer) clearTimeout(timer);
-      throw new Error(fetchErr?.name === 'AbortError'
-        ? 'Shared AI timed out (65s). Please click Solve again.'
-        : `Could not reach Shared AI server (${fetchErr?.message || 'network error'}).`);
+    const endpoints = [
+      { url: SHARED_PROXY_URL, name: 'Supabase AI (Gemini)', headers: { 'Content-Type': 'application/json', 'apikey': SHARED_PROXY_APIKEY } },
+      { url: FALLBACK_PROXY_URL, name: 'Cloudflare Backup AI', headers: { 'Content-Type': 'application/json' } }
+    ];
+    const errs = [];
+    for (let idx = 0; idx < endpoints.length; idx++) {
+      const ep = endpoints[idx];
+      if (onStatus) onStatus(idx === 0 ? '🤖 Solving with 2D STT Shared AI (Google Gemini)…' : '🔄 Primary AI busy — trying backup AI…');
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 70000) : null;
+      try {
+        const resp = await fetch(ep.url, {
+          method: 'POST',
+          headers: ep.headers,
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify({ promptText, dataUrl })
+        });
+        if (timer) clearTimeout(timer);
+        const json = await resp.json().catch(() => ({}));
+        if (resp.ok && json.ok && json.data) {
+          return {
+            ok: true,
+            data: json.data,
+            modelUsed: `Shared AI · ${json.modelUsed || 'Gemini'}`,
+            providerNotes: Array.isArray(json.providerNotes) ? json.providerNotes : []
+          };
+        }
+        errs.push(`${ep.name}: ${json?.error || json?.message || 'HTTP ' + resp.status}`);
+      } catch (fetchErr) {
+        if (timer) clearTimeout(timer);
+        errs.push(`${ep.name}: ${fetchErr?.name === 'AbortError' ? 'timed out (70s)' : (fetchErr?.message || 'network error')}`);
+      }
     }
-    if (timer) clearTimeout(timer);
-    const json = await resp.json().catch(() => ({}));
-    if (!resp.ok || !json.ok || !json.data) {
-      throw new Error(json?.error || `Shared AI error (HTTP ${resp.status})`);
-    }
-    return {
-      ok: true,
-      data: json.data,
-      modelUsed: `Shared AI · ${json.modelUsed || 'Groq'}`,
-      providerNotes: Array.isArray(json.providerNotes) ? json.providerNotes : []
-    };
+    throw new Error(errs.join(' | ') || 'Shared AI error');
   }
 
   async function callVisionJson(dataUrl, promptText, apiKey, onStatus, providerId) {
@@ -8277,8 +8285,8 @@ CRITICAL QUALITY RULES:
       throw new Error('Please upload, drag-and-drop, or paste (Ctrl+V) an exercise photo first.');
     }
 
-    // Automatically compress huge phone photos / 4K screenshots (<300 KB) so every free AI provider accepts them fast!
-    const optimizedUrl = await compressImageForAi(dataUrl, 1440, 0.88);
+    // Automatically compress huge phone photos / 4K screenshots (<220 KB) so Gemini & Groq stay fast and under token limits!
+    const optimizedUrl = await compressImageForAi(dataUrl, 1152, 0.84);
     const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(optimizedUrl || dataUrl);
     const mimeType = match[1];
     const base64Data = match[2];
