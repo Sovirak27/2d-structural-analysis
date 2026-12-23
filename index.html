@@ -2489,6 +2489,8 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
             fyMult = 1;
           } else if (dir === 'projected_y') {
             fyMult = -Math.abs(c);
+          } else if (dir === 'projected_x') {
+            fxMult = Math.abs(s);
           } else if (dir === 'global_x') {
             fxMult = 1;
           }
@@ -3680,7 +3682,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
             let tx = 0, ty = -1;
             if (dir === 'global_y' || dir === 'projected_y') { tx = 0; ty = -1; }
             else if (dir === 'global_y_up') { tx = 0; ty = 1; }
-            else if (dir === 'global_x') { tx = -1; ty = 0; }
+            else if (dir === 'global_x' || dir === 'projected_x') { tx = -1; ty = 0; }
             else if (dir === 'local_y') { tx = -s; ty = -c; }
             else if (dir === 'local_y_up') { tx = s; ty = c; }
 
@@ -3970,7 +3972,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
         let tx = 0, ty = -1;
         if (dir === 'global_y' || dir === 'projected_y') { tx = 0; ty = -1; }
         else if (dir === 'global_y_up') { tx = 0; ty = 1; }
-        else if (dir === 'global_x') { tx = -1; ty = 0; }
+        else if (dir === 'global_x' || dir === 'projected_x') { tx = -1; ty = 0; }
         else if (dir === 'local_y') { tx = -s; ty = -c; }
         else if (dir === 'local_y_up') { tx = s; ty = c; }
 
@@ -4695,6 +4697,1163 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
 </script>
   <script>
 /**
+ * 2D STT — CE 301 Lecture 4 Advanced Engines:
+ *   Point 4: Shear & Moment Diagrams for a Frame
+ *            (Exploded Member FBDs + Rigid Corner Joint Equilibrium + Inclined Load Resolution + Per-Member SFD/BMD)
+ *   Point 5: Moment Diagrams Constructed by the Method of Superposition
+ *            (Cantilever Left / Cantilever Right / Cantilever from Support / Simply Supported Decomposition)
+ *
+ * Works 100% mathematically & automatically for ANY beam or frame built in 2D STT!
+ */
+(function (global) {
+  'use strict';
+
+  function fmt(v, d) {
+    if (!Number.isFinite(v) || Math.abs(v) < 1e-6) return '0';
+    const abs = Math.abs(v);
+    const dec = d !== undefined ? d : (abs >= 100 ? 2 : (abs >= 10 ? 2 : 3));
+    return Number(v.toFixed(dec)).toString();
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // =========================================================================
+  // POINT 4: FRAME DISASSEMBLY, JOINT EQUILIBRIUM & PER-MEMBER SFD / BMD
+  // =========================================================================
+
+  /**
+   * Compute global forces & moment exerted BY a member ON its start & end joints,
+   * and BY the joints ON the member (matching Hibbeler Lecture 4 Fig. 4-16c & 4-17c).
+   */
+  function getMemberEndActions(mr) {
+    const ef = mr.endForces;
+    const c = mr.c;
+    const s = mr.s;
+    // Forces exerted BY joint ON member (local & global):
+    // Start face (left): Fx'_onM = -N_start, Fy'_onM = +V_start, M_onM = -M_start (CCW+)
+    const startOnMember = {
+      N: -ef.N_start,
+      V: ef.V_start,
+      M: -ef.M_start,
+      Fx: -ef.N_start * c - ef.V_start * s,
+      Fy: -ef.N_start * s + ef.V_start * c
+    };
+    // End face (right): Fx'_onM = +N_end, Fy'_onM = -V_end, M_onM = +M_end (CCW+)
+    const endOnMember = {
+      N: ef.N_end,
+      V: -ef.V_end,
+      M: ef.M_end,
+      Fx: ef.N_end * c + ef.V_end * s,
+      Fy: ef.N_end * s - ef.V_end * c
+    };
+    // Equal & opposite forces exerted BY member ON each joint:
+    const startOnJoint = {
+      Fx: -startOnMember.Fx,
+      Fy: -startOnMember.Fy,
+      M: -startOnMember.M
+    };
+    const endOnJoint = {
+      Fx: -endOnMember.Fx,
+      Fy: -endOnMember.Fy,
+      M: -endOnMember.M
+    };
+    return { startOnMember, endOnMember, startOnJoint, endOnJoint };
+  }
+
+  /**
+   * Collect local axial (qx) and perpendicular (qy) distributed load breakdown for a member
+   * (crucial for inclined members like Lecture 4 Example 12 Fig. 4-17d!).
+   */
+  function getMemberLocalDistLoads(model, mr) {
+    const list = [];
+    const c = mr.c, s = mr.s;
+    for (const dl of model.distLoads || []) {
+      if (dl.memberId !== mr.id) continue;
+      const a = Math.max(0, Math.min(mr.L, Math.min(Number(dl.start) || 0, Number(dl.end) || mr.L)));
+      const b = Math.max(0, Math.min(mr.L, Math.max(Number(dl.start) || 0, Number(dl.end) || mr.L)));
+      if (b - a < 1e-5) continue;
+      const w1 = Number(dl.w1) || 0;
+      const w2 = Number(dl.w2) || 0;
+      const dir = dl.direction || 'global_y';
+      let fx1 = 0, fy1 = 0, fx2 = 0, fy2 = 0;
+      let qx1 = 0, qy1 = 0, qx2 = 0, qy2 = 0;
+      if (dir === 'local_y') {
+        qy1 = -w1; qy2 = -w2;
+      } else if (dir === 'local_y_up') {
+        qy1 = w1; qy2 = w2;
+      } else {
+        let fxMult = 0, fyMult = 0;
+        if (dir === 'global_y') fyMult = -1;
+        else if (dir === 'global_y_up') fyMult = 1;
+        else if (dir === 'projected_y') fyMult = -Math.abs(c);
+        else if (dir === 'global_x') fxMult = 1;
+        else if (dir === 'projected_x') fxMult = Math.abs(s);
+        fx1 = w1 * fxMult; fy1 = w1 * fyMult;
+        fx2 = w2 * fxMult; fy2 = w2 * fyMult;
+        qx1 = fx1 * c + fy1 * s;
+        qy1 = -fx1 * s + fy1 * c;
+        qx2 = fx2 * c + fy2 * s;
+        qy2 = -fx2 * s + fy2 * c;
+      }
+      list.push({ a, b, w1, w2, dir, qx1, qy1, qx2, qy2 });
+    }
+    return list;
+  }
+
+  function renderMemberExplodedFbdSvg(model, mr, u) {
+    const W = 380, H = 176;
+    const act = getMemberEndActions(mr);
+    const dls = getMemberLocalDistLoads(model, mr);
+    const angDeg = (Math.atan2(mr.y2 - mr.y1, mr.x2 - mr.x1) * 180) / Math.PI;
+    const isVert = Math.abs(Math.abs(angDeg) - 90) < 1;
+
+    // Draw member oriented horizontally along its local axis s ∈ [0, L] so N, V, M & resolved loads are crystal clear!
+    const xA = 76, xB = 304, yC = 92;
+    const scaleX = (xB - xA) / (mr.L || 1);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="cut-svg" style="width:100%;height:auto;display:block">`;
+    svg += `<defs>
+      <marker id="l4aB-${mr.id}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#38bdf8"/></marker>
+      <marker id="l4aG-${mr.id}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#22c55e"/></marker>
+      <marker id="l4aR-${mr.id}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#f97316"/></marker>
+      <marker id="l4aC-${mr.id}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#22d3ee"/></marker>
+    </defs>`;
+
+    svg += `<text x="10" y="16" fill="#94a3b8" font-size="10.5" font-weight="700">${esc(mr.label)} (${esc(mr.startJointLabel)}→${esc(mr.endJointLabel)}, L=${fmt(mr.L, 2)} ${esc(u.length)}, θ=${fmt(angDeg, 1)}°)</text>`;
+
+    // Member body bar
+    svg += `<rect x="${xA}" y="${yC - 7}" width="${xB - xA}" height="14" rx="2" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="2"/>`;
+    svg += `<circle cx="${xA}" cy="${yC}" r="3.5" fill="#e2e8f0"/><circle cx="${xB}" cy="${yC}" r="3.5" fill="#e2e8f0"/>`;
+    svg += `<text x="${xA}" y="${yC + 24}" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="800">${esc(mr.startJointLabel)}</text>`;
+    svg += `<text x="${xB}" y="${yC + 24}" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="800">${esc(mr.endJointLabel)}</text>`;
+
+    // Resolved local perpendicular distributed loads
+    for (const dl of dls) {
+      const px1 = xA + dl.a * scaleX;
+      const px2 = xA + dl.b * scaleX;
+      const maxQ = Math.max(Math.abs(dl.qy1), Math.abs(dl.qy2));
+      if (maxQ > 1e-5) {
+        const down = (dl.qy1 + dl.qy2) <= 0;
+        const h1 = 12 + (Math.abs(dl.qy1) / maxQ) * 18;
+        const h2 = 12 + (Math.abs(dl.qy2) / maxQ) * 18;
+        const yBase = down ? yC - 8 : yC + 8;
+        const dirS = down ? -1 : 1;
+        svg += `<polygon points="${px1},${yBase} ${px1},${yBase + dirS * h1} ${px2},${yBase + dirS * h2} ${px2},${yBase}" fill="rgba(249,115,22,0.18)" stroke="#f97316" stroke-width="1.3"/>`;
+        for (let k = 0; k <= 5; k++) {
+          const t = k / 5;
+          const xx = px1 + (px2 - px1) * t;
+          const hh = h1 + (h2 - h1) * t;
+          svg += `<line x1="${xx}" y1="${yBase + dirS * hh}" x2="${xx}" y2="${yBase + dirS * 2}" stroke="#f97316" stroke-width="1.2" marker-end="url(#l4aR-${mr.id})"/>`;
+        }
+        const lbl = Math.abs(dl.qy1 - dl.qy2) < 1e-4 ? `${fmt(Math.abs(dl.qy1), 2)} ${u.distLoad} ⊥` : `${fmt(Math.abs(dl.qy1), 1)}→${fmt(Math.abs(dl.qy2), 1)} ⊥`;
+        svg += `<text x="${(px1 + px2) / 2}" y="${down ? yBase - Math.max(h1, h2) - 5 : yBase + Math.max(h1, h2) + 12}" text-anchor="middle" fill="#fb923c" font-size="9.5" font-weight="700">${esc(lbl)}</text>`;
+      }
+      const maxAx = Math.max(Math.abs(dl.qx1), Math.abs(dl.qx2));
+      if (maxAx > 1e-5) {
+        const right = (dl.qx1 + dl.qx2) >= 0;
+        svg += `<text x="${(px1 + px2) / 2}" y="${yC + 37}" text-anchor="middle" fill="#22d3ee" font-size="9.2" font-weight="700">Axial: ${fmt(Math.abs(dl.qx1), 2)} ${esc(u.distLoad)} ${right ? '→' : '←'}</text>`;
+      }
+    }
+
+    // Member point loads (resolved locally)
+    for (const pl of model.pointLoads || []) {
+      if (pl.memberId !== mr.id) continue;
+      const a = Math.max(0, Math.min(mr.L, Number(pl.distance) || 0));
+      const px = xA + a * scaleX;
+      const mag = Number(pl.magnitude) || 0;
+      if (Math.abs(mag) > 1e-6) {
+        const dir = pl.direction || 'global_y';
+        let fx = 0, fy = 0;
+        if (dir === 'global_y') fy = -mag;
+        else if (dir === 'global_y_up') fy = mag;
+        else if (dir === 'global_x') fx = mag;
+        else if (dir === 'local_y') { fx = mag * mr.s; fy = -mag * mr.c; }
+        else if (dir === 'angled') {
+          const rad = ((Number(pl.angle) || -90) * Math.PI) / 180;
+          fx = mag * Math.cos(rad); fy = mag * Math.sin(rad);
+        }
+        const qy = -fx * mr.s + fy * mr.c;
+        const down = qy <= 0;
+        const y1 = down ? yC - 42 : yC + 42;
+        const y2 = down ? yC - 9 : yC + 9;
+        svg += `<line x1="${px}" y1="${y1}" x2="${px}" y2="${y2}" stroke="#f97316" stroke-width="2" marker-end="url(#l4aR-${mr.id})"/>`;
+        svg += `<text x="${px}" y="${down ? y1 - 4 : y1 + 11}" text-anchor="middle" fill="#fb923c" font-size="9.5" font-weight="800">${fmt(Math.abs(qy), 2)} ${esc(u.force)}</text>`;
+      }
+    }
+
+    // End Shear V arrows on member
+    if (Math.abs(act.startOnMember.V) > 1e-5) {
+      const up = act.startOnMember.V > 0;
+      svg += `<line x1="${xA}" y1="${up ? yC + 44 : yC - 44}" x2="${xA}" y2="${up ? yC + 10 : yC - 10}" stroke="#22c55e" stroke-width="2" marker-end="url(#l4aG-${mr.id})"/>`;
+      svg += `<text x="${xA - 6}" y="${up ? yC + 48 : yC - 46}" text-anchor="end" fill="#4ade80" font-size="9.5" font-weight="700">V=${fmt(Math.abs(act.startOnMember.V), 2)}</text>`;
+    }
+    if (Math.abs(act.endOnMember.V) > 1e-5) {
+      const up = act.endOnMember.V > 0;
+      svg += `<line x1="${xB}" y1="${up ? yC + 44 : yC - 44}" x2="${xB}" y2="${up ? yC + 10 : yC - 10}" stroke="#22c55e" stroke-width="2" marker-end="url(#l4aG-${mr.id})"/>`;
+      svg += `<text x="${xB + 6}" y="${up ? yC + 48 : yC - 46}" text-anchor="start" fill="#4ade80" font-size="9.5" font-weight="700">V=${fmt(Math.abs(act.endOnMember.V), 2)}</text>`;
+    }
+
+    // End Axial N arrows on member
+    if (Math.abs(act.startOnMember.N) > 1e-5) {
+      const right = act.startOnMember.N > 0;
+      svg += `<line x1="${right ? xA - 42 : xA - 10}" y1="${yC}" x2="${right ? xA - 10 : xA - 42}" y2="${yC}" stroke="#22d3ee" stroke-width="1.9" marker-end="url(#l4aC-${mr.id})"/>`;
+      svg += `<text x="${xA - 45}" y="${yC + 3}" text-anchor="end" fill="#22d3ee" font-size="9.2" font-weight="700">N=${fmt(Math.abs(act.startOnMember.N), 1)}</text>`;
+    }
+    if (Math.abs(act.endOnMember.N) > 1e-5) {
+      const right = act.endOnMember.N > 0;
+      svg += `<line x1="${right ? xB + 10 : xB + 42}" y1="${yC}" x2="${right ? xB + 42 : xB + 10}" y2="${yC}" stroke="#22d3ee" stroke-width="1.9" marker-end="url(#l4aC-${mr.id})"/>`;
+      svg += `<text x="${xB + 45}" y="${yC + 3}" text-anchor="start" fill="#22d3ee" font-size="9.2" font-weight="700">N=${fmt(Math.abs(act.endOnMember.N), 1)}</text>`;
+    }
+
+    // End Moment arcs on member
+    if (Math.abs(act.startOnMember.M) > 1e-4) {
+      const ccw = act.startOnMember.M > 0;
+      svg += `<path d="${ccw ? `M ${xA - 14} ${yC - 18} A 16 16 0 0 0 ${xA - 14} ${yC + 18}` : `M ${xA - 14} ${yC + 18} A 16 16 0 0 1 ${xA - 14} ${yC - 18}`}" fill="none" stroke="#a855f7" stroke-width="2"/>`;
+      svg += `<text x="${xA - 12}" y="${yC - 24}" text-anchor="middle" fill="#c084fc" font-size="9.5" font-weight="800">M=${fmt(Math.abs(act.startOnMember.M), 2)} ${ccw ? '↺' : '↻'}</text>`;
+    }
+    if (Math.abs(act.endOnMember.M) > 1e-4) {
+      const ccw = act.endOnMember.M > 0;
+      svg += `<path d="${ccw ? `M ${xB + 14} ${yC + 18} A 16 16 0 0 0 ${xB + 14} ${yC - 18}` : `M ${xB + 14} ${yC - 18} A 16 16 0 0 1 ${xB + 14} ${yC + 18}`}" fill="none" stroke="#a855f7" stroke-width="2"/>`;
+      svg += `<text x="${xB + 12}" y="${yC - 24}" text-anchor="middle" fill="#c084fc" font-size="9.5" font-weight="800">M=${fmt(Math.abs(act.endOnMember.M), 2)} ${ccw ? '↺' : '↻'}</text>`;
+    }
+
+    // Bottom length bar
+    svg += `<line x1="${xA}" y1="${H - 18}" x2="${xB}" y2="${H - 18}" stroke="#64748b" stroke-width="1"/>`;
+    svg += `<text x="${(xA + xB) / 2}" y="${H - 6}" text-anchor="middle" fill="#94a3b8" font-size="9.5">L = ${fmt(mr.L, 2)} ${esc(u.length)}${isVert ? ' (Vertical Member)' : ''}</text>`;
+    svg += `</svg>`;
+    return svg;
+  }
+
+  /**
+   * Render clean textbook per-member Shear V(x) & Moment M(x) SVG pair (Slide 49 & Slide 52 style).
+   */
+  function renderMemberSfdBmdSvg(mr, u, tensionSidePositive) {
+    const W = 400, H = 228;
+    const padL = 46, padR = 24, wPlot = W - padL - padR;
+    const samples = mr.samples || [];
+    if (samples.length < 2) return '';
+
+    const signM = tensionSidePositive ? -1 : 1; // Hibbeler compression-side = +M up; RC tension-side = +M down
+    const maxV = Math.max(1e-4, ...samples.map(p => Math.abs(p.V)));
+    const maxM = Math.max(1e-4, ...samples.map(p => Math.abs(p.M)));
+
+    const yV0 = 58, ampV = 34;
+    const yM0 = 166, ampM = 38;
+    const sx = s => padL + (s / (mr.L || 1)) * wPlot;
+
+    let vPts = `${sx(0).toFixed(1)},${yV0}`;
+    let mPts = `${sx(0).toFixed(1)},${yM0}`;
+    for (const p of samples) {
+      const px = sx(p.s).toFixed(1);
+      const pyV = (yV0 - (p.V / maxV) * ampV).toFixed(1);
+      const pyM = (yM0 - ((p.M * signM) / maxM) * ampM).toFixed(1);
+      vPts += ` ${px},${pyV}`;
+      mPts += ` ${px},${pyM}`;
+    }
+    vPts += ` ${sx(mr.L).toFixed(1)},${yV0}`;
+    mPts += ` ${sx(mr.L).toFixed(1)},${yM0}`;
+
+    // Key points for labels
+    const vStart = samples[0].V, vEnd = samples[samples.length - 1].V;
+    const mStart = samples[0].M, mEnd = samples[samples.length - 1].M;
+    let mPeakPt = samples[0];
+    for (const p of samples) if (Math.abs(p.M) > Math.abs(mPeakPt.M)) mPeakPt = p;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="cut-svg" style="width:100%;height:auto;display:block">`;
+
+    // V(x) diagram
+    svg += `<text x="8" y="16" fill="#38bdf8" font-size="10.5" font-weight="800">V (${esc(u.force)}) — ${esc(mr.startJointLabel)}→${esc(mr.endJointLabel)}</text>`;
+    svg += `<line x1="${padL}" y1="${yV0 - ampV - 8}" x2="${padL}" y2="${yV0 + ampV + 8}" stroke="#475569" stroke-width="1"/>`;
+    svg += `<line x1="${padL}" y1="${yV0}" x2="${W - padR}" y2="${yV0}" stroke="#94a3b8" stroke-width="1.2"/>`;
+    svg += `<polygon points="${vPts}" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2"/>`;
+    svg += `<text x="${padL + 3}" y="${vStart >= 0 ? yV0 - (vStart / maxV) * ampV - 4 : yV0 - (vStart / maxV) * ampV + 11}" fill="#7dd3fc" font-size="9.5" font-weight="700">${fmt(vStart, 2)}</text>`;
+    svg += `<text x="${W - padR - 2}" y="${vEnd >= 0 ? yV0 - (vEnd / maxV) * ampV - 4 : yV0 - (vEnd / maxV) * ampV + 11}" text-anchor="end" fill="#7dd3fc" font-size="9.5" font-weight="700">${fmt(vEnd, 2)}</text>`;
+
+    // Mark zero-shear points
+    for (const iv of mr.intervals || []) {
+      for (const zs of iv.zeroShearS || []) {
+        const zx = sx(zs);
+        svg += `<circle cx="${zx.toFixed(1)}" cy="${yV0}" r="3.2" fill="#facc15"/>`;
+        svg += `<text x="${zx.toFixed(1)}" y="${yV0 + 13}" text-anchor="middle" fill="#fde047" font-size="8.8" font-weight="700">x=${fmt(zs, 2)}</text>`;
+      }
+    }
+
+    // M(x) diagram
+    svg += `<text x="8" y="122" fill="#fb923c" font-size="10.5" font-weight="800">M (${esc(u.moment)}) · ${tensionSidePositive ? 'Tension Side (+↓)' : 'Compression Side (+↑)'}</text>`;
+    svg += `<line x1="${padL}" y1="${yM0 - ampM - 8}" x2="${padL}" y2="${yM0 + ampM + 8}" stroke="#475569" stroke-width="1"/>`;
+    svg += `<line x1="${padL}" y1="${yM0}" x2="${W - padR}" y2="${yM0}" stroke="#94a3b8" stroke-width="1.2"/>`;
+    svg += `<polygon points="${mPts}" fill="rgba(249,115,22,0.22)" stroke="#f97316" stroke-width="2"/>`;
+
+    const yMS = yM0 - ((mStart * signM) / maxM) * ampM;
+    const yME = yM0 - ((mEnd * signM) / maxM) * ampM;
+    svg += `<text x="${padL + 3}" y="${yMS <= yM0 ? yMS - 4 : yMS + 11}" fill="#fdba74" font-size="9.5" font-weight="700">${fmt(mStart, 2)}</text>`;
+    svg += `<text x="${W - padR - 2}" y="${yME <= yM0 ? yME - 4 : yME + 11}" text-anchor="end" fill="#fdba74" font-size="9.5" font-weight="700">${fmt(mEnd, 2)}</text>`;
+
+    if (mPeakPt.s > 0.05 * mr.L && mPeakPt.s < 0.95 * mr.L && Math.abs(mPeakPt.M) > 1e-4) {
+      const px = sx(mPeakPt.s);
+      const py = yM0 - ((mPeakPt.M * signM) / maxM) * ampM;
+      svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.4" fill="#facc15"/>`;
+      svg += `<text x="${px.toFixed(1)}" y="${py <= yM0 ? py - 6 : py + 13}" text-anchor="middle" fill="#fde047" font-size="9.5" font-weight="800">M=${fmt(mPeakPt.M, 2)} @ ${fmt(mPeakPt.s, 2)}</text>`;
+    }
+
+    svg += `<text x="${W - padR}" y="${H - 5}" text-anchor="end" fill="#64748b" font-size="9">x = 0 → ${fmt(mr.L, 2)} ${esc(u.length)}</text>`;
+    svg += `</svg>`;
+    return svg;
+  }
+
+  /**
+   * Build the complete Point 4 Frame Analysis section HTML (Exploded Members + Joint Equilibrium + Per-Member SFD/BMD).
+   */
+  function buildFrameSectionHtml(model, result, opts) {
+    if (!result || !result.valid || !result.memberResults || result.memberResults.length < 2) return '';
+    // Skip Frame Disassembly for pure collinear horizontal beams (those use Point 5 Superposition!)
+    if (extractHorizontalBeam(model, result)) return '';
+    const u = result.unit;
+    const tensionSide = Boolean(opts && opts.tensionSidePositive);
+
+    // 1. Collect all multi-member corner joints (degree >= 2)
+    const jointMap = new Map();
+    const keyOf = (x, y) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
+    const ensureJ = (label, x, y) => {
+      const k = keyOf(x, y);
+      if (!jointMap.has(k)) jointMap.set(k, { label, x, y, members: [], extFx: 0, extFy: 0, extMz: 0 });
+      return jointMap.get(k);
+    };
+
+    for (const mr of result.memberResults) {
+      const act = getMemberEndActions(mr);
+      ensureJ(mr.startJointLabel, mr.x1, mr.y1).members.push({
+        memberLabel: mr.label,
+        endName: 'Start',
+        Fx: act.startOnJoint.Fx,
+        Fy: act.startOnJoint.Fy,
+        M: act.startOnJoint.M
+      });
+      ensureJ(mr.endJointLabel, mr.x2, mr.y2).members.push({
+        memberLabel: mr.label,
+        endName: 'End',
+        Fx: act.endOnJoint.Fx,
+        Fy: act.endOnJoint.Fy,
+        M: act.endOnJoint.M
+      });
+    }
+    for (const jl of model.jointLoads || []) {
+      const k = keyOf(jl.x, jl.y);
+      if (jointMap.has(k)) {
+        const j = jointMap.get(k);
+        j.extFx += Number(jl.fx) || 0;
+        j.extFy += Number(jl.fy) || 0;
+        j.extMz += Number(jl.mz) || 0;
+      }
+    }
+    for (const r of result.reactions || []) {
+      const k = keyOf(r.x, r.y);
+      if (jointMap.has(k)) {
+        const j = jointMap.get(k);
+        j.extFx += Number(r.Rx) || 0;
+        j.extFy += Number(r.Ry) || 0;
+        j.extMz += Number(r.Mz) || 0;
+      }
+    }
+
+    const cornerJoints = Array.from(jointMap.values()).filter(j => j.members.length >= 2);
+
+    const jointsHtml = cornerJoints.map(j => {
+      const sumFx = j.extFx + j.members.reduce((a, m) => a + m.Fx, 0);
+      const sumFy = j.extFy + j.members.reduce((a, m) => a + m.Fy, 0);
+      const sumM = j.extMz + j.members.reduce((a, m) => a + m.M, 0);
+      const ok = Math.abs(sumFx) < 0.05 && Math.abs(sumFy) < 0.05 && Math.abs(sumM) < 0.05;
+      return `
+        <div style="background:rgba(15,23,42,0.45);border:1px solid var(--border,#334155);border-radius:10px;padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:#f8fafc;font-size:12.5px;">Corner Joint ${esc(j.label)} (${fmt(j.x, 2)}, ${fmt(j.y, 2)})</strong>
+            <span style="font-size:11px;font-weight:700;color:${ok ? '#4ade80' : '#f87171'};">${ok ? '✓ Equilibrium Verified' : '⚠ Check Joint'}</span>
+          </div>
+          <div style="font-size:11.5px;color:#cbd5e1;line-height:1.6;">
+            ${j.members.map(m => `
+              <div>• From <strong>${esc(m.memberLabel)}</strong>:
+                F<sub>x</sub> = <b>${fmt(m.Fx, 2)}</b> ${esc(u.force)},
+                F<sub>y</sub> = <b>${fmt(m.Fy, 2)}</b> ${esc(u.force)},
+                M = <b>${fmt(m.M, 2)}</b> ${esc(u.moment)} (${m.M >= 0 ? '↺' : '↻'})
+              </div>
+            `).join('')}
+            ${(Math.abs(j.extFx) > 1e-5 || Math.abs(j.extFy) > 1e-5 || Math.abs(j.extMz) > 1e-5) ? `
+              <div style="color:#fb923c;">• External / Support Load at ${esc(j.label)}:
+                F<sub>x</sub> = <b>${fmt(j.extFx, 2)}</b>, F<sub>y</sub> = <b>${fmt(j.extFy, 2)}</b>, M = <b>${fmt(j.extMz, 2)}</b>
+              </div>
+            ` : ''}
+            <div style="margin-top:4px;padding-top:4px;border-top:1px dashed #334155;font-family:var(--font-mono,monospace);font-size:11px;color:#38bdf8;">
+              ΣF<sub>x</sub> = ${fmt(sumFx, 3)} &nbsp;|&nbsp; ΣF<sub>y</sub> = ${fmt(sumFy, 3)} &nbsp;|&nbsp; ΣM<sub>${esc(j.label)}</sub> = ${fmt(sumM, 3)} ${ok ? '✓' : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const membersHtml = result.memberResults.map(mr => {
+      const dls = getMemberLocalDistLoads(model, mr);
+      const resolvedNotes = dls.map(dl => {
+        if (dl.dir === 'projected_x' || dl.dir === 'projected_y' || dl.dir === 'global_x' || dl.dir === 'global_y') {
+          const isInclined = Math.abs(mr.c) > 0.02 && Math.abs(mr.s) > 0.02;
+          if (isInclined) {
+            return `<div class="eq-note" style="color:#7dd3fc;">★ Inclined Load Resolution (Lecture 4 Ex. 12): ${fmt(dl.w1, 2)} ${esc(u.distLoad)} (${esc(dl.dir)}) → Perpendicular <strong>q<sub>⊥</sub> = ${fmt(Math.abs(dl.qy1), 2)} ${esc(u.distLoad)}</strong> &amp; Axial <strong>q<sub>∥</sub> = ${fmt(Math.abs(dl.qx1), 2)} ${esc(u.distLoad)}</strong> along L = ${fmt(mr.L, 2)} ${esc(u.length)}.</div>`;
+          }
+        }
+        return '';
+      }).join('');
+
+      return `
+        <div class="calc-card" style="margin-bottom:12px;">
+          <div class="calc-card-hdr">
+            <span>Frame Member ${esc(mr.label)} (${esc(mr.startJointLabel)} → ${esc(mr.endJointLabel)}) — Isolated FBD &amp; SFD/BMD</span>
+            <span class="calc-tag">L = ${fmt(mr.L, 2)} ${esc(u.length)} · |M|<sub>max</sub> = ${fmt(mr.maxM, 2)} ${esc(u.moment)}</span>
+          </div>
+          <div class="cut-grid">
+            <div class="cut-sketch-box">${renderMemberExplodedFbdSvg(model, mr, u)}</div>
+            <div class="cut-sketch-box">${renderMemberSfdBmdSvg(mr, u, tensionSide)}</div>
+          </div>
+          ${resolvedNotes ? `<div style="padding:0 12px 10px;">${resolvedNotes}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div id="sec-frame-l4" style="margin-top:16px;">
+        <div class="calc-section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span>🏗 Lecture 4 (Point 4) — Frame Disassembly, Joint Equilibrium &amp; Per-Member SFD / BMD</span>
+          <label style="font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;background:rgba(56,189,248,0.12);padding:5px 10px;border-radius:8px;border:1px solid rgba(56,189,248,0.35);">
+            <input type="checkbox" id="chkFrameTensionSide" ${tensionSide ? 'checked' : ''} />
+            Plot Moment on Tension Side (RC Convention) · Unchecked = Hibbeler Compression Side
+          </label>
+        </div>
+
+        ${cornerJoints.length > 0 ? `
+          <div class="calc-card" style="margin-bottom:12px;">
+            <div class="calc-card-hdr"><span>Step 4A — Exploded Rigid Corner Joint Equilibrium Check (Fig. 4–16c / 4–17c)</span></div>
+            <div class="calc-pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">
+              ${jointsHtml}
+            </div>
+          </div>
+        ` : ''}
+
+        ${membersHtml}
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // POINT 5: MOMENT DIAGRAMS BY THE METHOD OF SUPERPOSITION (SLIDES 53–63)
+  // =========================================================================
+
+  /**
+   * Detect if the current 2D STT model is a horizontal collinear beam (1 or more collinear horizontal members).
+   */
+  function extractHorizontalBeam(model, result) {
+    if (!result || !result.valid || !result.memberResults || result.memberResults.length === 0) return null;
+    const y0 = result.memberResults[0].y1;
+    for (const mr of result.memberResults) {
+      if (Math.abs(mr.y1 - y0) > 1e-4 || Math.abs(mr.y2 - y0) > 1e-4) return null;
+    }
+    const xs = [];
+    for (const mr of result.memberResults) { xs.push(mr.x1, mr.x2); }
+    const xMin = Math.min(...xs);
+    const xMax = Math.max(...xs);
+    const L = xMax - xMin;
+    if (L < 1e-5) return null;
+
+    // Collect supports with local x in [0, L]
+    const supports = (result.reactions || []).map(r => ({
+      label: r.jointLabel,
+      type: r.type,
+      x: r.x - xMin,
+      Rx: Number(r.Rx) || 0,
+      Ry: Number(r.Ry) || 0,
+      Mz: Number(r.Mz) || 0
+    })).sort((a, b) => a.x - b.x);
+
+    // Collect ALL statically equivalent vertical forces, couple moments & elementary distributed loads
+    const loads = [];
+    // 1. Support vertical reactions & fixed end moments
+    for (const sup of supports) {
+      if (Math.abs(sup.Ry) > 1e-5) {
+        loads.push({ kind: 'point', isReaction: true, supLabel: sup.label, x: sup.x, fy: sup.Ry, title: `Reaction ${sup.label}_y = ${fmt(Math.abs(sup.Ry), 2)} ${sup.Ry >= 0 ? '↑' : '↓'}` });
+      }
+      if (Math.abs(sup.Mz) > 1e-5) {
+        loads.push({ kind: 'moment', isReaction: true, supLabel: sup.label, x: sup.x, mz: sup.Mz, title: `Fixed Moment M_${sup.label} = ${fmt(Math.abs(sup.Mz), 2)} ${sup.Mz >= 0 ? '↺' : '↻'}` });
+      }
+    }
+    // 2. Joint loads
+    for (const jl of model.jointLoads || []) {
+      const lx = jl.x - xMin;
+      if (Math.abs(jl.fy) > 1e-5) {
+        loads.push({ kind: 'point', isReaction: false, x: lx, fy: Number(jl.fy), title: `Point Load P = ${fmt(Math.abs(jl.fy), 2)} ${jl.fy >= 0 ? '↑' : '↓'} at x = ${fmt(lx, 2)}` });
+      }
+      if (Math.abs(jl.mz) > 1e-5) {
+        loads.push({ kind: 'moment', isReaction: false, x: lx, mz: Number(jl.mz), title: `Couple Moment M₀ = ${fmt(Math.abs(jl.mz), 2)} ${jl.mz >= 0 ? '↺' : '↻'} at x = ${fmt(lx, 2)}` });
+      }
+    }
+    // 3. Member point loads
+    for (const pl of model.pointLoads || []) {
+      const mr = result.memberResults.find(m => m.id === pl.memberId);
+      if (!mr) continue;
+      const a = Math.max(0, Math.min(mr.L, Number(pl.distance) || 0));
+      const lx = (mr.x1 + mr.c * a) - xMin;
+      const mag = Number(pl.magnitude) || 0;
+      const mz = Number(pl.moment) || 0;
+      const dir = pl.direction || 'global_y';
+      let fy = 0;
+      if (dir === 'global_y' || dir === 'local_y') fy = -mag;
+      else if (dir === 'global_y_up') fy = mag;
+      else if (dir === 'angled') fy = mag * Math.sin(((Number(pl.angle) || -90) * Math.PI) / 180);
+      if (Math.abs(fy) > 1e-5) {
+        loads.push({ kind: 'point', isReaction: false, x: lx, fy, title: `Point Load P = ${fmt(Math.abs(fy), 2)} ${fy >= 0 ? '↑' : '↓'} at x = ${fmt(lx, 2)}` });
+      }
+      if (Math.abs(mz) > 1e-5) {
+        loads.push({ kind: 'moment', isReaction: false, x: lx, mz, title: `Couple Moment M₀ = ${fmt(Math.abs(mz), 2)} ${mz >= 0 ? '↺' : '↻'} at x = ${fmt(lx, 2)}` });
+      }
+    }
+    // 4. Distributed loads (split trapezoids into Uniform + Triangular elementary parts!)
+    for (const dl of model.distLoads || []) {
+      const mr = result.memberResults.find(m => m.id === dl.memberId);
+      if (!mr) continue;
+      const a = Math.max(0, Math.min(mr.L, Math.min(Number(dl.start) || 0, Number(dl.end) || mr.L)));
+      const b = Math.max(0, Math.min(mr.L, Math.max(Number(dl.start) || 0, Number(dl.end) || mr.L)));
+      if (b - a < 1e-5) continue;
+      let s1 = (mr.x1 + mr.c * a) - xMin;
+      let s2 = (mr.x1 + mr.c * b) - xMin;
+      let w1 = Number(dl.w1) || 0;
+      let w2 = Number(dl.w2) || 0;
+      if (s1 > s2) { [s1, s2] = [s2, s1]; [w1, w2] = [w2, w1]; }
+      const dir = dl.direction || 'global_y';
+      const sign = (dir === 'global_y_up' || dir === 'local_y_up') ? 1 : -1;
+      if (dir === 'global_x' || dir === 'projected_x') continue;
+      const q1 = sign * w1;
+      const q2 = sign * w2;
+      if (Math.abs(q1 - q2) < 1e-5) {
+        if (Math.abs(q1) > 1e-5) {
+          loads.push({ kind: 'udl', s1, s2, q: q1, title: `Uniform Load w = ${fmt(Math.abs(q1), 2)} on [${fmt(s1, 2)}, ${fmt(s2, 2)}]` });
+        }
+      } else if (Math.abs(q1) < 1e-5) {
+        loads.push({ kind: 'tri', s1, s2, q1: 0, q2, title: `Triangular Load 0 → ${fmt(Math.abs(q2), 2)} on [${fmt(s1, 2)}, ${fmt(s2, 2)}]` });
+      } else if (Math.abs(q2) < 1e-5) {
+        loads.push({ kind: 'tri', s1, s2, q1, q2: 0, title: `Triangular Load ${fmt(Math.abs(q1), 2)} → 0 on [${fmt(s1, 2)}, ${fmt(s2, 2)}]` });
+      } else if (q1 * q2 > 0) {
+        const qMin = Math.abs(q1) < Math.abs(q2) ? q1 : q2;
+        loads.push({ kind: 'udl', s1, s2, q: qMin, title: `Uniform Part w = ${fmt(Math.abs(qMin), 2)} on [${fmt(s1, 2)}, ${fmt(s2, 2)}]` });
+        loads.push({ kind: 'tri', s1, s2, q1: q1 - qMin, q2: q2 - qMin, title: `Triangular Part Δw = ${fmt(Math.abs(q2 - q1), 2)} on [${fmt(s1, 2)}, ${fmt(s2, 2)}]` });
+      } else {
+        loads.push({ kind: 'tri', s1, s2, q1, q2, title: `Linearly Varying Load ${fmt(q1, 2)} → ${fmt(q2, 2)} on [${fmt(s1, 2)}, ${fmt(s2, 2)}]` });
+      }
+    }
+
+    // Merge adjacent identical UDLs on collinear split members (e.g. [0,4] + [4,8] -> [0,8]!)
+    const mergedLoads = [];
+    const udls = loads.filter(l => l.kind === 'udl').sort((a, b) => a.s1 - b.s1);
+    const nonUdls = loads.filter(l => l.kind !== 'udl');
+    for (const udl of udls) {
+      const prev = mergedLoads.length > 0 ? mergedLoads[mergedLoads.length - 1] : null;
+      if (prev && Math.abs(prev.q - udl.q) < 1e-4 && Math.abs(prev.s2 - udl.s1) < 1e-4) {
+        prev.s2 = udl.s2;
+        prev.title = `Uniform Load w = ${fmt(Math.abs(prev.q), 2)} on [${fmt(prev.s1, 2)}, ${fmt(prev.s2, 2)}]`;
+      } else {
+        mergedLoads.push({ ...udl });
+      }
+    }
+    const finalLoads = [...nonUdls, ...mergedLoads];
+
+    // Build exact resultant M(x) sampler from solver2d memberResults
+    const evalExactM = x => {
+      const gx = xMin + x;
+      for (const mr of result.memberResults) {
+        const mn = Math.min(mr.x1, mr.x2) - 1e-5;
+        const mx = Math.max(mr.x1, mr.x2) + 1e-5;
+        if (gx >= mn && gx <= mx) {
+          const s = mr.c >= 0 ? (gx - mr.x1) : (mr.x1 - gx);
+          for (const iv of mr.intervals) {
+            if (s >= iv.s1 - 1e-5 && s <= iv.s2 + 1e-5) {
+              const xi = Math.max(0, Math.min(iv.h, s - iv.s1));
+              return iv.M0 + iv.V0 * xi + 0.5 * iv.c0 * xi * xi + (iv.c1 / 6) * xi * xi * xi;
+            }
+          }
+        }
+      }
+      return 0;
+    };
+
+    return { L, xMin, xMax, supports, loads: finalLoads, evalExactM };
+  }
+
+  /**
+   * Evaluate elementary cantilever bending moment M_i(x) for a single load relative to fixed wall at xFix.
+   * For loads strictly to the LEFT of xFix: fixed at xFix (right), free to the left -> non-zero on [load, xFix].
+   * For loads strictly to the RIGHT of xFix: fixed at xFix (left), free to the right -> non-zero on [xFix, load].
+   */
+  function makeCantileverComponent(ld, xFix, L, u) {
+    const EPS = 1e-4;
+    if (ld.kind === 'point') {
+      if (Math.abs(ld.x - xFix) < EPS) return null; // Load sits right at virtual fixed wall
+      if (ld.x < xFix) {
+        // Load on LEFT side of wall xFix -> M(x) = fy*(x - ld.x) for ld.x <= x <= xFix
+        const arm = xFix - ld.x;
+        const peak = ld.fy * arm;
+        return {
+          load: ld,
+          side: 'left',
+          xFix,
+          curveType: 'Linear',
+          formula: `M(${fmt(xFix, 2)}) = (${fmt(ld.fy, 2)})(${fmt(arm, 2)}) = ${fmt(peak, 2)} ${u.moment}`,
+          peakVal: peak,
+          peakX: xFix,
+          evalM: x => (x >= ld.x - EPS && x <= xFix + EPS) ? ld.fy * Math.max(0, x - ld.x) : 0
+        };
+      } else {
+        // Load on RIGHT side of wall xFix -> M(x) = fy*(ld.x - x) for xFix <= x <= ld.x
+        const arm = ld.x - xFix;
+        const peak = ld.fy * arm;
+        return {
+          load: ld,
+          side: 'right',
+          xFix,
+          curveType: 'Linear',
+          formula: `M(${fmt(xFix, 2)}) = (${fmt(ld.fy, 2)})(${fmt(arm, 2)}) = ${fmt(peak, 2)} ${u.moment}`,
+          peakVal: peak,
+          peakX: xFix,
+          evalM: x => (x >= xFix - EPS && x <= ld.x + EPS) ? ld.fy * Math.max(0, ld.x - x) : 0
+        };
+      }
+    }
+
+    if (ld.kind === 'moment') {
+      if (Math.abs(ld.x - xFix) < EPS) return null;
+      if (ld.x < xFix) {
+        const val = -ld.mz;
+        return {
+          load: ld,
+          side: 'left',
+          xFix,
+          curveType: 'Constant',
+          formula: `M = ${fmt(val, 2)} ${u.moment} (constant on [${fmt(ld.x, 2)}, ${fmt(xFix, 2)}])`,
+          peakVal: val,
+          peakX: (ld.x + xFix) / 2,
+          evalM: x => (x >= ld.x - EPS && x <= xFix + EPS) ? val : 0
+        };
+      } else {
+        const val = ld.mz;
+        return {
+          load: ld,
+          side: 'right',
+          xFix,
+          curveType: 'Constant',
+          formula: `M = ${fmt(val, 2)} ${u.moment} (constant on [${fmt(xFix, 2)}, ${fmt(ld.x, 2)}])`,
+          peakVal: val,
+          peakX: (xFix + ld.x) / 2,
+          evalM: x => (x >= xFix - EPS && x <= ld.x + EPS) ? val : 0
+        };
+      }
+    }
+
+    if (ld.kind === 'udl') {
+      // Handle if UDL spans across xFix by splitting cleanly
+      if (ld.s2 <= xFix + EPS) {
+        const span = ld.s2 - ld.s1;
+        const armToFix = xFix - (ld.s1 + ld.s2) / 2;
+        const peak = ld.q * span * armToFix;
+        return {
+          load: ld,
+          side: 'left',
+          xFix,
+          curveType: 'Parabolic',
+          formula: Math.abs(ld.s2 - xFix) < EPS
+            ? `M = (${fmt(ld.q, 2)})(${fmt(span, 2)})² / 2 = ${fmt(peak, 2)} ${u.moment}`
+            : `M(${fmt(xFix, 2)}) = (${fmt(ld.q * span, 2)})(${fmt(armToFix, 2)}) = ${fmt(peak, 2)} ${u.moment}`,
+          peakVal: peak,
+          peakX: xFix,
+          evalM: x => {
+            if (x > xFix + EPS || x <= ld.s1) return 0;
+            if (x <= ld.s2) return 0.5 * ld.q * Math.pow(x - ld.s1, 2);
+            return ld.q * span * (x - (ld.s1 + ld.s2) / 2);
+          }
+        };
+      } else if (ld.s1 >= xFix - EPS) {
+        const span = ld.s2 - ld.s1;
+        const armToFix = (ld.s1 + ld.s2) / 2 - xFix;
+        const peak = ld.q * span * armToFix;
+        return {
+          load: ld,
+          side: 'right',
+          xFix,
+          curveType: 'Parabolic',
+          formula: Math.abs(ld.s1 - xFix) < EPS
+            ? `M = (${fmt(ld.q, 2)})(${fmt(span, 2)})² / 2 = ${fmt(peak, 2)} ${u.moment}`
+            : `M(${fmt(xFix, 2)}) = (${fmt(ld.q * span, 2)})(${fmt(armToFix, 2)}) = ${fmt(peak, 2)} ${u.moment}`,
+          peakVal: peak,
+          peakX: xFix,
+          evalM: x => {
+            if (x < xFix - EPS || x >= ld.s2) return 0;
+            if (x >= ld.s1) return 0.5 * ld.q * Math.pow(ld.s2 - x, 2);
+            return ld.q * span * ((ld.s1 + ld.s2) / 2 - x);
+          }
+        };
+      }
+      return null;
+    }
+
+    if (ld.kind === 'tri') {
+      const d = ld.s2 - ld.s1;
+      const slope = (ld.q2 - ld.q1) / d;
+      if (ld.s2 <= xFix + EPS) {
+        const evalLeft = x => {
+          if (x > xFix + EPS || x <= ld.s1) return 0;
+          const uEnd = Math.min(x, ld.s2) - ld.s1;
+          // ∫_0^{uEnd} (q1 + slope*u)*(x - (s1 + u)) du
+          const dx = x - ld.s1;
+          return ld.q1 * (dx * uEnd - 0.5 * uEnd * uEnd) + slope * (0.5 * dx * uEnd * uEnd - (uEnd * uEnd * uEnd) / 3);
+        };
+        const peak = evalLeft(xFix);
+        return {
+          load: ld,
+          side: 'left',
+          xFix,
+          curveType: 'Cubic',
+          formula: (Math.abs(ld.q1) < EPS && Math.abs(ld.s2 - xFix) < EPS)
+            ? `M = (${fmt(ld.q2, 2)})(${fmt(d, 2)})² / 6 = ${fmt(peak, 2)} ${u.moment}`
+            : `M(${fmt(xFix, 2)}) = ${fmt(peak, 2)} ${u.moment} (cubic)`,
+          peakVal: peak,
+          peakX: xFix,
+          evalM: evalLeft
+        };
+      } else if (ld.s1 >= xFix - EPS) {
+        const evalRight = x => {
+          if (x < xFix - EPS || x >= ld.s2) return 0;
+          const uStart = Math.max(x, ld.s1) - ld.s1;
+          // ∫_{uStart}^{d} (q1 + slope*u)*((s1 + u) - x) du
+          const c0 = ld.s1 - x;
+          const F = uVal => (ld.q1 * c0) * uVal + 0.5 * (ld.q1 + slope * c0) * uVal * uVal + (slope / 3) * uVal * uVal * uVal;
+          return F(d) - F(uStart);
+        };
+        const peak = evalRight(xFix);
+        return {
+          load: ld,
+          side: 'right',
+          xFix,
+          curveType: 'Cubic',
+          formula: (Math.abs(ld.q1) < EPS && Math.abs(ld.s1 - xFix) < EPS)
+            ? `M(${fmt(xFix, 2)}) = (${fmt(0.5 * ld.q2 * d, 2)})(2·${fmt(d, 2)}/3) = ${fmt(peak, 2)} ${u.moment}`
+            : `M(${fmt(xFix, 2)}) = ${fmt(peak, 2)} ${u.moment} (cubic)`,
+          peakVal: peak,
+          peakX: xFix,
+          evalM: evalRight
+        };
+      }
+      return null;
+    }
+
+    return null;
+  }
+
+  /**
+   * Evaluate elementary Simply-Supported bending moment M_i(x) on [0, L] (Slide 56 & Slide 59!).
+   */
+  function makeSimplySupportedComponent(ld, L, u) {
+    const EPS = 1e-4;
+    if (ld.kind === 'point') {
+      if (ld.x < EPS || Math.abs(ld.x - L) < EPS) return null; // End reaction at simple support
+      const a = ld.x, b = L - a;
+      const R1 = -ld.fy * b / L;
+      const peak = R1 * a; // = -fy * a * b / L
+      return {
+        load: ld,
+        side: 'ss',
+        xFix: null,
+        curveType: 'Triangular (Linear)',
+        formula: `M(${fmt(a, 2)}) = ${fmt(-ld.fy, 2)}·(${fmt(a, 2)})(${fmt(b, 2)}) / ${fmt(L, 2)} = ${fmt(peak, 2)} ${u.moment}`,
+        peakVal: peak,
+        peakX: a,
+        evalM: x => (x <= a) ? R1 * x : R1 * x + ld.fy * (x - a)
+      };
+    }
+
+    if (ld.kind === 'moment') {
+      const a = ld.x;
+      const R1 = -ld.mz / L;
+      if (a < EPS) {
+        const val = -ld.mz;
+        return {
+          load: ld, side: 'ss', xFix: null, curveType: 'Linear',
+          formula: `M(0) = ${fmt(val, 2)} ${u.moment} → M(${fmt(L, 2)}) = 0`,
+          peakVal: val, peakX: 0,
+          evalM: x => val * (1 - x / L)
+        };
+      }
+      if (Math.abs(a - L) < EPS) {
+        const val = ld.mz;
+        return {
+          load: ld, side: 'ss', xFix: null, curveType: 'Linear',
+          formula: `M(0) = 0 → M(${fmt(L, 2)}) = ${fmt(val, 2)} ${u.moment}`,
+          peakVal: val, peakX: L,
+          evalM: x => val * (x / L)
+        };
+      }
+      const mL = R1 * a, mR = mL - ld.mz;
+      const peak = Math.abs(mL) >= Math.abs(mR) ? mL : mR;
+      return {
+        load: ld, side: 'ss', xFix: null, curveType: 'Linear (Step)',
+        formula: `Jump at x=${fmt(a, 2)}: ${fmt(mL, 2)} → ${fmt(mR, 2)} ${u.moment}`,
+        peakVal: peak, peakX: a,
+        evalM: x => (x < a) ? R1 * x : R1 * x - ld.mz
+      };
+    }
+
+    if (ld.kind === 'udl') {
+      const span = ld.s2 - ld.s1;
+      const F = ld.q * span;
+      const xc = (ld.s1 + ld.s2) / 2;
+      const R1 = -F * (L - xc) / L;
+      const evalM = x => {
+        let m = R1 * x;
+        if (x > ld.s1) {
+          const uEnd = Math.min(x, ld.s2) - ld.s1;
+          m += ld.q * uEnd * (x - (ld.s1 + uEnd / 2));
+        }
+        return m;
+      };
+      let peakX = xc, peakVal = evalM(xc);
+      for (let k = 0; k <= 80; k++) {
+        const xx = (L * k) / 80;
+        const mv = evalM(xx);
+        if (Math.abs(mv) > Math.abs(peakVal)) { peakVal = mv; peakX = xx; }
+      }
+      const isFull = ld.s1 < EPS && Math.abs(ld.s2 - L) < EPS;
+      return {
+        load: ld, side: 'ss', xFix: null, curveType: 'Parabolic',
+        formula: isFull
+          ? `M_max = (${fmt(-ld.q, 2)})(${fmt(L, 2)})² / 8 = ${fmt(peakVal, 2)} ${u.moment}`
+          : `M_peak(${fmt(peakX, 2)}) = ${fmt(peakVal, 2)} ${u.moment} (parabolic)`,
+        peakVal, peakX, evalM
+      };
+    }
+
+    if (ld.kind === 'tri') {
+      const d = ld.s2 - ld.s1;
+      const slope = (ld.q2 - ld.q1) / d;
+      const F = 0.5 * (ld.q1 + ld.q2) * d;
+      const xc = ld.s1 + (Math.abs(ld.q1 + ld.q2) > 1e-6 ? d * (ld.q1 + 2 * ld.q2) / (3 * (ld.q1 + ld.q2)) : d / 2);
+      const R1 = -F * (L - xc) / L;
+      const evalM = x => {
+        let m = R1 * x;
+        if (x > ld.s1) {
+          const uEnd = Math.min(x, ld.s2) - ld.s1;
+          const dx = x - ld.s1;
+          m += ld.q1 * (dx * uEnd - 0.5 * uEnd * uEnd) + slope * (0.5 * dx * uEnd * uEnd - (uEnd * uEnd * uEnd) / 3);
+        }
+        return m;
+      };
+      let peakX = xc, peakVal = evalM(xc);
+      for (let k = 0; k <= 80; k++) {
+        const xx = (L * k) / 80;
+        const mv = evalM(xx);
+        if (Math.abs(mv) > Math.abs(peakVal)) { peakVal = mv; peakX = xx; }
+      }
+      return {
+        load: ld, side: 'ss', xFix: null, curveType: 'Cubic',
+        formula: `M_peak(${fmt(peakX, 2)}) = ${fmt(peakVal, 2)} ${u.moment} (cubic)`,
+        peakVal, peakX, evalM
+      };
+    }
+
+    return null;
+  }
+
+  /**
+   * Split any distributed load that crosses an interior cantilever reference point xFix into left & right pieces.
+   */
+  function splitLoadsAtRef(loads, xFix) {
+    const out = [];
+    const EPS = 1e-4;
+    for (const ld of loads) {
+      if ((ld.kind === 'udl' || ld.kind === 'tri') && ld.s1 < xFix - EPS && ld.s2 > xFix + EPS) {
+        if (ld.kind === 'udl') {
+          out.push({ ...ld, s2: xFix, title: `Uniform Load w = ${fmt(Math.abs(ld.q), 2)} on [${fmt(ld.s1, 2)}, ${fmt(xFix, 2)}]` });
+          out.push({ ...ld, s1: xFix, title: `Uniform Load w = ${fmt(Math.abs(ld.q), 2)} on [${fmt(xFix, 2)}, ${fmt(ld.s2, 2)}]` });
+        } else {
+          const t = (xFix - ld.s1) / (ld.s2 - ld.s1);
+          const qMid = ld.q1 + (ld.q2 - ld.q1) * t;
+          out.push({ kind: 'tri', s1: ld.s1, s2: xFix, q1: ld.q1, q2: qMid, title: `Linear Load [${fmt(ld.s1, 2)}, ${fmt(xFix, 2)}]` });
+          out.push({ kind: 'tri', s1: xFix, s2: ld.s2, q1: qMid, q2: ld.q2, title: `Linear Load [${fmt(xFix, 2)}, ${fmt(ld.s2, 2)}]` });
+        }
+      } else {
+        out.push(ld);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Render a crisp single-row SVG pair: [Left: Mini Beam Loading] | [Right: Moment Diagram M(x)]
+   */
+  function renderSuperpositionRowSvg(L, u, mode, xFix, loadsToShow, evalM, maxAbsM, labelTitle, badgeText, accentColor) {
+    const W = 740, H = 128;
+    const bx1 = 36, bx2 = 310, by = 66, bScale = (bx2 - bx1) / (L || 1);
+    const mx1 = 394, mx2 = 708, my0 = 66, mScale = (mx2 - mx1) / (L || 1);
+    const amp = 40;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:rgba(15,23,42,0.45);border:1px solid var(--border,#334155);border-radius:10px;">`;
+    svg += `<defs>
+      <marker id="spArrO" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#f97316"/></marker>
+      <marker id="spArrG" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#22c55e"/></marker>
+    </defs>`;
+
+    // Title left
+    svg += `<text x="12" y="16" fill="#e2e8f0" font-size="10.5" font-weight="800">${esc(labelTitle)}</text>`;
+    if (badgeText) {
+      svg += `<text x="${W - 12}" y="16" text-anchor="end" fill="${accentColor}" font-size="10" font-weight="700">${esc(badgeText)}</text>`;
+    }
+
+    // LEFT: Beam sketch
+    svg += `<rect x="${bx1}" y="${by - 4}" width="${bx2 - bx1}" height="8" rx="1.5" fill="rgba(148,163,184,0.22)" stroke="#94a3b8" stroke-width="1.6"/>`;
+
+    // Virtual supports on left sketch
+    if (mode === 'ss') {
+      // Pin at left, roller at right
+      svg += `<polygon points="${bx1},${by + 4} ${bx1 - 7},${by + 16} ${bx1 + 7},${by + 16}" fill="none" stroke="#38bdf8" stroke-width="1.5"/>`;
+      svg += `<circle cx="${bx2}" cy="${by + 10}" r="5" fill="none" stroke="#38bdf8" stroke-width="1.5"/>`;
+    } else if (xFix !== null) {
+      const fx = bx1 + xFix * bScale;
+      if (xFix < 1e-4) {
+        svg += `<line x1="${fx}" y1="${by - 20}" x2="${fx}" y2="${by + 20}" stroke="#38bdf8" stroke-width="3"/>`;
+      } else if (Math.abs(xFix - L) < 1e-4) {
+        svg += `<line x1="${fx}" y1="${by - 20}" x2="${fx}" y2="${by + 20}" stroke="#38bdf8" stroke-width="3"/>`;
+      } else {
+        svg += `<polygon points="${fx},${by - 14} ${fx + 5},${by} ${fx},${by + 14} ${fx - 5},${by}" fill="#38bdf8"/>`;
+      }
+    }
+
+    // Draw loads on left sketch
+    for (const ld of loadsToShow) {
+      if (ld.kind === 'point') {
+        const px = bx1 + ld.x * bScale;
+        const up = ld.fy > 0;
+        const col = ld.isReaction ? '#22c55e' : '#f97316';
+        const mk = ld.isReaction ? 'url(#spArrG)' : 'url(#spArrO)';
+        svg += `<line x1="${px}" y1="${up ? by + 34 : by - 34}" x2="${px}" y2="${up ? by + 6 : by - 6}" stroke="${col}" stroke-width="2" marker-end="${mk}"/>`;
+        svg += `<text x="${px}" y="${up ? by + 46 : by - 38}" text-anchor="middle" fill="${col}" font-size="9.2" font-weight="700">${fmt(Math.abs(ld.fy), 1)}</text>`;
+      } else if (ld.kind === 'moment') {
+        const px = bx1 + ld.x * bScale;
+        const ccw = ld.mz > 0;
+        svg += `<path d="${ccw ? `M ${px - 9} ${by - 14} A 13 13 0 0 0 ${px - 9} ${by + 14}` : `M ${px - 9} ${by + 14} A 13 13 0 0 1 ${px - 9} ${by - 14}`}" fill="none" stroke="#c084fc" stroke-width="2.2"/>`;
+        svg += `<text x="${px + (ld.x < L / 2 ? 4 : -4)}" y="${by - 18}" text-anchor="${ld.x < L / 2 ? 'start' : 'end'}" fill="#c084fc" font-size="9.2" font-weight="800">${fmt(Math.abs(ld.mz), 1)} ${ccw ? '↺' : '↻'}</text>`;
+      } else if (ld.kind === 'udl') {
+        const p1 = bx1 + ld.s1 * bScale, p2 = bx1 + ld.s2 * bScale;
+        const down = ld.q < 0;
+        const yTop = down ? by - 24 : by + 24;
+        const yBot = down ? by - 5 : by + 5;
+        svg += `<rect x="${p1}" y="${Math.min(yTop, yBot)}" width="${p2 - p1}" height="${Math.abs(yTop - yBot)}" fill="rgba(249,115,22,0.18)" stroke="#f97316" stroke-width="1.2"/>`;
+        svg += `<text x="${(p1 + p2) / 2}" y="${down ? yTop - 4 : yTop + 11}" text-anchor="middle" fill="#fb923c" font-size="9.2" font-weight="700">${fmt(Math.abs(ld.q), 1)} ${esc(u.distLoad)}</text>`;
+      } else if (ld.kind === 'tri') {
+        const p1 = bx1 + ld.s1 * bScale, p2 = bx1 + ld.s2 * bScale;
+        const maxQ = Math.max(Math.abs(ld.q1), Math.abs(ld.q2), 1e-4);
+        const h1 = (Math.abs(ld.q1) / maxQ) * 24;
+        const h2 = (Math.abs(ld.q2) / maxQ) * 24;
+        const down = (ld.q1 + ld.q2) <= 0;
+        const yB = down ? by - 5 : by + 5;
+        const dirS = down ? -1 : 1;
+        svg += `<polygon points="${p1},${yB} ${p1},${yB + dirS * h1} ${p2},${yB + dirS * h2} ${p2},${yB}" fill="rgba(249,115,22,0.18)" stroke="#f97316" stroke-width="1.2"/>`;
+        svg += `<text x="${(p1 + p2) / 2}" y="${down ? yB - 27 : yB + 34}" text-anchor="middle" fill="#fb923c" font-size="9.2" font-weight="700">${fmt(maxQ, 1)} ${esc(u.distLoad)}</text>`;
+      }
+    }
+    svg += `<text x="${(bx1 + bx2) / 2}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="9">L = ${fmt(L, 2)} ${esc(u.length)}</text>`;
+
+    // Divider
+    svg += `<line x1="354" y1="24" x2="354" y2="${H - 12}" stroke="#334155" stroke-dasharray="3,3"/>`;
+
+    // RIGHT: Moment Diagram M(x)
+    svg += `<line x1="${mx1}" y1="${my0 - amp - 6}" x2="${mx1}" y2="${my0 + amp + 6}" stroke="#475569" stroke-width="1"/>`;
+    svg += `<line x1="${mx1}" y1="${my0}" x2="${mx2}" y2="${my0}" stroke="#94a3b8" stroke-width="1.2"/>`;
+
+    const N = 120;
+    const denom = Math.max(maxAbsM, 1e-4);
+    let poly = `${mx1.toFixed(1)},${my0}`;
+    let bestVal = 0, bestX = 0;
+    for (let k = 0; k <= N; k++) {
+      const xx = (L * k) / N;
+      const mv = evalM(xx);
+      if (Math.abs(mv) > Math.abs(bestVal)) { bestVal = mv; bestX = xx; }
+      const px = (mx1 + xx * mScale).toFixed(1);
+      const py = (my0 - (mv / denom) * amp).toFixed(1);
+      poly += ` ${px},${py}`;
+    }
+    poly += ` ${mx2.toFixed(1)},${my0}`;
+    svg += `<polygon points="${poly}" fill="${accentColor === '#38bdf8' ? 'rgba(56,189,248,0.22)' : 'rgba(249,115,22,0.24)'}" stroke="${accentColor}" stroke-width="2"/>`;
+
+    // Label key values at x=0, x=L, x=xFix, and peak
+    const keyPts = [0, L];
+    if (xFix !== null && xFix > 1e-3 && xFix < L - 1e-3) keyPts.push(xFix);
+    if (bestX > 0.04 * L && bestX < 0.96 * L && Math.abs(bestVal) > 1e-3) keyPts.push(bestX);
+    const labeledX = [];
+    for (const kx of keyPts) {
+      if (labeledX.some(ox => Math.abs(ox - kx) < 0.08 * L)) continue;
+      const mv = evalM(kx);
+      if (Math.abs(mv) < 1e-3) continue;
+      labeledX.push(kx);
+      const px = mx1 + kx * mScale;
+      const py = my0 - (mv / denom) * amp;
+      const anchor = kx < 0.1 * L ? 'start' : (kx > 0.9 * L ? 'end' : 'middle');
+      svg += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="#facc15"/>`;
+      svg += `<text x="${px.toFixed(1)}" y="${py <= my0 ? py - 5 : py + 12}" text-anchor="${anchor}" fill="#f8fafc" font-size="9.5" font-weight="800">${fmt(mv, 2)}</text>`;
+    }
+
+    svg += `<text x="${mx2}" y="${H - 6}" text-anchor="end" fill="#64748b" font-size="9">x (0 → ${fmt(L, 2)} ${esc(u.length)})</text>`;
+    svg += `</svg>`;
+    return svg;
+  }
+
+  /**
+   * Build the complete Point 5 Method of Superposition section HTML for ANY horizontal beam!
+   */
+  function buildSuperpositionSectionHtml(model, result, opts) {
+    const beam = extractHorizontalBeam(model, result);
+    if (!beam) return '';
+    const u = result.unit;
+
+    // Pick smart default decomposition mode if not specified
+    let mode = (opts && opts.superposMode) || 'auto';
+    if (mode === 'auto') {
+      const hasFixedL = beam.supports.some(s => s.type === 'fixed' && s.x < 1e-4);
+      const hasFixedR = beam.supports.some(s => s.type === 'fixed' && Math.abs(s.x - beam.L) < 1e-4);
+      const hasTwoEnds = beam.supports.some(s => s.x < 1e-4) && beam.supports.some(s => Math.abs(s.x - beam.L) < 1e-4);
+      if (hasFixedL) mode = 'cant_left';
+      else if (hasFixedR) mode = 'cant_right';
+      else if (hasTwoEnds && beam.supports.length === 2) mode = 'ss';
+      else mode = 'cant_right';
+    }
+
+    let xFix = null;
+    let modeLabel = '';
+    let components = [];
+
+    if (mode === 'ss') {
+      modeLabel = 'Simply Supported Decomposition (Fig. 4–21 / Fig. 4–22b)';
+      for (const ld of beam.loads) {
+        const comp = makeSimplySupportedComponent(ld, beam.L, u);
+        if (comp) components.push(comp);
+      }
+    } else {
+      if (mode === 'cant_left') {
+        xFix = 0;
+        modeLabel = 'Cantilevered from Left End x = 0 (Fig. 4–20 / Fig. 4–22c)';
+      } else if (mode === 'cant_right') {
+        xFix = beam.L;
+        modeLabel = `Cantilevered from Right End x = ${fmt(beam.L, 2)} ${u.length} (Fig. 4–23)`;
+      } else if (mode.startsWith('sup_')) {
+        const idx = Number(mode.slice(4)) || 0;
+        const sup = beam.supports[idx] || beam.supports[0];
+        xFix = sup ? sup.x : 0;
+        modeLabel = `Cantilevered from Support ${sup ? sup.label : ''} at x = ${fmt(xFix, 2)} ${u.length} (Fig. 4–24)`;
+      } else {
+        xFix = beam.L;
+        modeLabel = `Cantilevered from Right End x = ${fmt(beam.L, 2)} ${u.length}`;
+      }
+      const splitLoads = splitLoadsAtRef(beam.loads, xFix);
+      for (const ld of splitLoads) {
+        const comp = makeCantileverComponent(ld, xFix, beam.L, u);
+        if (comp) components.push(comp);
+      }
+    }
+
+    if (components.length === 0) return '';
+
+    // Verify exact superposition sum against solver2d exact M(x)
+    let maxErr = 0;
+    let maxResM = 1e-4;
+    let peakResM = 0, peakResX = 0;
+    for (let k = 0; k <= 100; k++) {
+      const xx = (beam.L * k) / 100;
+      const mExact = beam.evalExactM(xx);
+      const isInteriorSplit = xFix !== null && xFix > 1e-3 && xFix < beam.L - 1e-3;
+      const mSum = components.reduce((s, c) => {
+        if (isInteriorSplit && ((xx < xFix && c.side === 'right') || (xx >= xFix && c.side === 'left'))) return s;
+        return s + c.evalM(xx);
+      }, 0);
+      maxErr = Math.max(maxErr, Math.abs(mExact - mSum));
+      if (Math.abs(mExact) > maxResM) maxResM = Math.abs(mExact);
+      if (Math.abs(mExact) > Math.abs(peakResM)) { peakResM = mExact; peakResX = xx; }
+    }
+    const maxCompM = Math.max(maxResM, ...components.map(c => Math.abs(c.peakVal)));
+    const verified = maxErr < Math.max(0.05, maxResM * 0.005);
+
+    const interiorSupports = beam.supports.filter(s => s.x > 1e-3 && s.x < beam.L - 1e-3);
+
+    const rowsHtml = components.map((comp, idx) => `
+      <div style="text-align:center;font-size:16px;font-weight:900;color:#38bdf8;margin:4px 0;">${idx === 0 ? '═' : '＋'}</div>
+      ${renderSuperpositionRowSvg(
+        beam.L, u, mode === 'ss' ? 'ss' : 'cant', xFix,
+        [comp.load],
+        comp.evalM,
+        Math.max(Math.abs(comp.peakVal), maxResM * 0.45),
+        `Component ${idx + 1}: ${comp.load.title}`,
+        `${comp.curveType} · ${comp.formula}`,
+        '#38bdf8'
+      )}
+    `).join('');
+
+    return `
+      <div id="sec-superposition-l4" style="margin-top:16px;">
+        <div class="calc-section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span>📚 Lecture 4 (Point 5) — Moment Diagram by the Method of Superposition</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:11px;color:#94a3b8;font-weight:600;">Decompose As:</span>
+            <select id="selSuperposMode" style="background:var(--bg-input,#1e293b);color:var(--text-primary,#f8fafc);border:1px solid var(--border,#334155);border-radius:7px;padding:4px 8px;font-size:11.5px;font-weight:600;">
+              <option value="cant_left" ${mode === 'cant_left' ? 'selected' : ''}>Cantilevered from Left End (x = 0)</option>
+              <option value="cant_right" ${mode === 'cant_right' ? 'selected' : ''}>Cantilevered from Right End (x = ${fmt(beam.L, 2)} ${esc(u.length)})</option>
+              ${interiorSupports.map(s => {
+                const sIdx = beam.supports.indexOf(s);
+                return `<option value="sup_${sIdx}" ${mode === `sup_${sIdx}` ? 'selected' : ''}>Cantilevered from Support ${esc(s.label)} (x = ${fmt(s.x, 2)} ${esc(u.length)})</option>`;
+              }).join('')}
+              <option value="ss" ${mode === 'ss' ? 'selected' : ''}>Simply Supported Beam (x = 0 to ${fmt(beam.L, 2)} ${esc(u.length)})</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="calc-card">
+          <div class="calc-card-hdr">
+            <span>${esc(modeLabel)}</span>
+            <span class="calc-tag" style="color:${verified ? '#4ade80' : '#fbbf24'};">
+              ${verified ? `✓ ΣM_i(x) = M_exact(x) Verified (Err ${fmt(maxErr, 4)})` : `Max Δ = ${fmt(maxErr, 3)}`}
+            </span>
+          </div>
+          <div class="calc-pad">
+            ${renderSuperpositionRowSvg(
+              beam.L, u, mode === 'ss' ? 'ss' : 'cant', xFix,
+              beam.loads.filter(l => !l.isReaction || (mode !== 'ss' && (xFix === null || Math.abs(l.x - xFix) > 1e-4))),
+              beam.evalExactM,
+              maxResM,
+              `Resultant Beam & Total Moment Diagram M(x)`,
+              `Peak M = ${fmt(peakResM, 2)} ${u.moment} @ x = ${fmt(peakResX, 2)} ${u.length}`,
+              '#f97316'
+            )}
+            ${rowsHtml}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  global.Lec4Engines = {
+    buildFrameSectionHtml,
+    buildSuperpositionSectionHtml,
+    extractHorizontalBeam
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/**
  * 2D STT — Step-by-Step Calculation Method & Section-Cut FBD Sketch Generator
  * Produces textbook-style structural engineering derivations:
  *   1. Member Geometry (ΔX, ΔY, L, θ, cosθ, sinθ) & Static Determinacy
@@ -4806,6 +5965,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
       if (dir === 'global_y') fyMult = -1;
       else if (dir === 'global_y_up') fyMult = 1;
       else if (dir === 'projected_y') fyMult = -Math.abs(c);
+      else if (dir === 'projected_x') fxMult = Math.abs(s);
       else if (dir === 'global_x') fxMult = 1;
       else if (dir === 'local_y') { fxMult = s; fyMult = -c; }
       else if (dir === 'local_y_up') { fxMult = -s; fyMult = c; }
@@ -5080,7 +6240,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
   /**
    * Build the full HTML Calculation Method sheet.
    */
-  function buildCalculationSheetHtml(model, result, customCut) {
+  function buildCalculationSheetHtml(model, result, customCut, opts) {
     if (!result || !result.valid) {
       return `
         <div class="calc-empty">
@@ -5387,6 +6547,10 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
         <!-- PART 3: METHOD OF SECTIONS (CUT-BY-CUT) -->
         <div class="calc-section-title">Step 2 — Method of Sections: Shear Force V(s) &amp; Bending Moment M(s) Cuts</div>
         ${cutsHtml}
+
+        <!-- PART 4 & 5: LECTURE 4 FRAME SFD/BMD & METHOD OF SUPERPOSITION -->
+        ${window.Lec4Engines ? window.Lec4Engines.buildFrameSectionHtml(model, result, opts) : ''}
+        ${window.Lec4Engines ? window.Lec4Engines.buildSuperpositionSectionHtml(model, result, opts) : ''}
       </div>
     `;
   }
@@ -6924,7 +8088,9 @@ CRITICAL ENGINEERING RULES:
     { id: 'lec1', num: 'Lec 1', title: 'Introduction & Tributary Loads', topics: 'Structural types, one-way/two-way slabs, tributary areas, beam/girder loads' },
     { id: 'lec2', num: 'Lec 2', title: 'Determinacy, Stability & Reactions', topics: 'SD / SID / Unstable (r vs 3n), concurrent/parallel reactions, hinges, FBD reactions' },
     { id: 'lec3', num: 'Lec 3', title: 'Trusses: Joints & Sections', topics: 'Truss stability (b+r vs 2j), zero-force members, Method of Joints & Method of Sections' },
-    { id: 'lec4', num: 'Lec 4', title: 'Internal Loadings (N, V, M)', topics: 'Cut-section FBD for N, V, M at points, shear/moment equations & diagrams' }
+    { id: 'lec4', num: 'Lec 4', title: 'Internal Loadings, Frame SFD/BMD & Superposition', topics: 'Cut-section N/V/M, shear & moment functions/diagrams for beams & frames (Pt 4), Method of Superposition (Pt 5)' },
+    { id: 'lec4_frame', num: 'Lec 4 · Pt 4', title: 'Frame Shear & Moment Diagrams', topics: 'Disassemble frame into members + rigid corner joints, resolve inclined loads, per-member V(x) & M(x)' },
+    { id: 'lec4_superpos', num: 'Lec 4 · Pt 5', title: 'Method of Superposition (BMD)', topics: 'Cantilever & simply supported moment diagram decomposition (Fig. 4-19 to 4-24)' }
   ];
 
   function detectProviderFromKey(key, fallbackId) {
@@ -7185,6 +8351,8 @@ CRITICAL ENGINEERING RULES:
     if (sk.type === 'joint_fbd') return renderJointFbdSketch(sk);
     if (sk.type === 'tributary_plan') return renderTributarySketch(sk);
     if (sk.type === 'beam_loading') return renderBeamLoadingSketch(sk);
+    if (sk.type === 'sfd_bmd_curve') return renderSfdBmdCurveSketch(sk);
+    if (sk.type === 'superposition_bmd') return renderSuperpositionSketch(sk);
 
     const uid = nextUid();
     const W = 700, H = 370;
@@ -7848,6 +9016,125 @@ CRITICAL ENGINEERING RULES:
     </svg>`;
   }
 
+  function renderSfdBmdCurveSketch(sk) {
+    const curves = Array.isArray(sk.curves) && sk.curves.length > 0
+      ? sk.curves
+      : [{ title: sk.title || 'Diagram', unit: sk.unit || '', color: sk.color || '#38bdf8', L: sk.L, points: sk.points || [] }];
+    const W = 700;
+    const rowH = 148;
+    const H = 36 + curves.length * rowH + 10;
+    const padL = 62, padR = 36, plotW = W - padL - padR;
+
+    let body = '';
+    curves.forEach((cv, idx) => {
+      const pts = Array.isArray(cv.points) ? cv.points : [];
+      if (pts.length < 2) return;
+      const L = Math.max(Number(cv.L) || Number(sk.L) || Math.max(...pts.map(p => Number(p.x) || 0)), 1e-4);
+      const maxY = Math.max(1e-4, ...pts.map(p => Math.abs(Number(p.y) || 0)));
+      const yTop = 34 + idx * rowH;
+      const yZero = yTop + 74;
+      const amp = 44;
+      const col = cv.color || (idx % 2 === 0 ? '#38bdf8' : '#f97316');
+      const fillCol = col === '#f97316' ? 'rgba(249,115,22,0.22)' : 'rgba(56,189,248,0.22)';
+      const sx = x => padL + ((Number(x) || 0) / L) * plotW;
+      const sy = y => yZero - ((Number(y) || 0) / maxY) * amp;
+
+      body += `<text x="16" y="${yTop + 14}" fill="${col}" font-size="11.5" font-weight="800">${escHtml(cv.title || (idx === 0 ? 'Shear Diagram V(x)' : 'Moment Diagram M(x)'))}${cv.unit ? ` (${escHtml(cv.unit)})` : ''}</text>`;
+      if (cv.subtitle) {
+        body += `<text x="${W - 16}" y="${yTop + 14}" text-anchor="end" fill="#94a3b8" font-size="10.5">${escHtml(cv.subtitle)}</text>`;
+      }
+      body += `<line x1="${padL}" y1="${yZero - amp - 10}" x2="${padL}" y2="${yZero + amp + 10}" stroke="#475569" stroke-width="1.2"/>`;
+      body += `<line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#94a3b8" stroke-width="1.4"/>`;
+
+      let poly = `${sx(pts[0].x).toFixed(1)},${yZero}`;
+      for (const p of pts) poly += ` ${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`;
+      poly += ` ${sx(pts[pts.length - 1].x).toFixed(1)},${yZero}`;
+      body += `<polygon points="${poly}" fill="${fillCol}" stroke="${col}" stroke-width="2.2"/>`;
+
+      for (const p of pts) {
+        if (p.label || p.key) {
+          const px = sx(p.x), py = sy(p.y);
+          const lbl = p.label || fmt(p.y, 2);
+          const anchor = (Number(p.x) || 0) < 0.08 * L ? 'start' : ((Number(p.x) || 0) > 0.92 * L ? 'end' : 'middle');
+          body += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.4" fill="#facc15"/>`;
+          body += `<text x="${px.toFixed(1)}" y="${py <= yZero ? (py - 7).toFixed(1) : (py + 14).toFixed(1)}" text-anchor="${anchor}" fill="#f8fafc" font-size="10.5" font-weight="800">${escHtml(lbl)}</text>`;
+        }
+      }
+      body += `<text x="${W - padR}" y="${yZero + amp + 14}" text-anchor="end" fill="#64748b" font-size="9.5">x = 0 → ${fmt(L, 2)} m</text>`;
+    });
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
+      <text x="16" y="20" fill="#cbd5e1" font-size="11.5" font-weight="800" letter-spacing="0.05em">${escHtml((sk.title || 'SHEAR & MOMENT DIAGRAMS').toUpperCase())}</text>
+      ${body}
+    </svg>`;
+  }
+
+  function renderSuperpositionSketch(sk) {
+    const L = Math.max(Number(sk.L) || 6, 1e-4);
+    const items = [];
+    if (sk.resultant && Array.isArray(sk.resultant.points)) {
+      items.push({ ...sk.resultant, isResultant: true });
+    }
+    for (const c of (sk.components || [])) {
+      if (Array.isArray(c.points)) items.push({ ...c, isResultant: false });
+    }
+    if (items.length === 0) return '';
+
+    const W = 720, rowH = 122;
+    const H = 38 + items.length * rowH + 8;
+    const padL = 250, padR = 28, plotW = W - padL - padR;
+
+    let body = '';
+    items.forEach((it, idx) => {
+      const yTop = 34 + idx * rowH;
+      const yZero = yTop + 62;
+      const amp = 34;
+      const pts = it.points || [];
+      const maxY = Math.max(1e-4, ...pts.map(p => Math.abs(Number(p.y) || 0)));
+      const col = it.isResultant ? '#f97316' : '#38bdf8';
+      const fillCol = it.isResultant ? 'rgba(249,115,22,0.24)' : 'rgba(56,189,248,0.22)';
+      const sx = x => padL + ((Number(x) || 0) / L) * plotW;
+      const sy = y => yZero - ((Number(y) || 0) / maxY) * amp;
+
+      if (idx > 0) {
+        body += `<text x="${padL + plotW / 2}" y="${yTop + 4}" text-anchor="middle" fill="#38bdf8" font-size="15" font-weight="900">${idx === 1 ? '═' : '＋'}</text>`;
+      }
+      body += `<rect x="12" y="${yTop + 10}" width="${W - 24}" height="${rowH - 18}" rx="8" fill="rgba(15,23,42,0.55)" stroke="${it.isResultant ? 'rgba(249,115,22,0.45)' : '#334155'}" stroke-width="1.2"/>`;
+      body += `<text x="24" y="${yTop + 34}" fill="${it.isResultant ? '#fdba74' : '#f1f5f9'}" font-size="11.5" font-weight="800">${escHtml(it.title || (it.isResultant ? 'Resultant M(x)' : `Component ${idx}`))}</text>`;
+      if (it.loadDesc) {
+        body += `<text x="24" y="${yTop + 54}" fill="#94a3b8" font-size="10">${escHtml(it.loadDesc)}</text>`;
+      }
+      if (it.formula) {
+        body += `<text x="24" y="${yTop + 74}" fill="#7dd3fc" font-size="10" font-weight="700">${escHtml(it.formula)}</text>`;
+      }
+      if (it.curveType) {
+        body += `<text x="24" y="${yTop + 92}" fill="#64748b" font-size="9.5" font-weight="700">Shape: ${escHtml(it.curveType)}</text>`;
+      }
+
+      body += `<line x1="${padL}" y1="${yZero - amp - 6}" x2="${padL}" y2="${yZero + amp + 6}" stroke="#475569" stroke-width="1"/>`;
+      body += `<line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#94a3b8" stroke-width="1.2"/>`;
+
+      let poly = `${sx(pts[0].x).toFixed(1)},${yZero}`;
+      for (const p of pts) poly += ` ${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`;
+      poly += ` ${sx(pts[pts.length - 1].x).toFixed(1)},${yZero}`;
+      body += `<polygon points="${poly}" fill="${fillCol}" stroke="${col}" stroke-width="2"/>`;
+
+      for (const p of pts) {
+        if (p.label) {
+          const px = sx(p.x), py = sy(p.y);
+          const anchor = (Number(p.x) || 0) < 0.08 * L ? 'start' : ((Number(p.x) || 0) > 0.92 * L ? 'end' : 'middle');
+          body += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="#facc15"/>`;
+          body += `<text x="${px.toFixed(1)}" y="${py <= yZero ? (py - 5).toFixed(1) : (py + 12).toFixed(1)}" text-anchor="${anchor}" fill="#f8fafc" font-size="10" font-weight="800">${escHtml(p.label)}</text>`;
+        }
+      }
+    });
+
+    return `<svg viewBox="0 0 ${W} ${H}" class="ls-svg" xmlns="http://www.w3.org/2000/svg">
+      <text x="16" y="20" fill="#cbd5e1" font-size="11.5" font-weight="800" letter-spacing="0.05em">${escHtml((sk.title || 'METHOD OF SUPERPOSITION — MOMENT DIAGRAMS').toUpperCase())}</text>
+      ${body}
+    </svg>`;
+  }
+
   // =========================================================================
   // 3. AI STRUCTURAL ANALYSIS LECTURE SOLVER (Gemini Vision + Auto-Fallback)
   // =========================================================================
@@ -7877,7 +9164,17 @@ SUPPORTED STRUCTURAL ANALYSIS LECTURES:
   * Zero-Force Members (state both exact Hibbeler rules!).
   * Method of Joints (solve joint-by-joint with ΣFx = 0, ΣFy = 0, clearly labeling Tension (T) or Compression (C) and sketching isolated joint FBDs!).
   * Method of Sections (choose the exact cut passing through <= 3 unknown members, state which side Left/Right is isolated, choose smart moment center O to eliminate 2 unknowns, show full ΣM_O = 0, ΣFy = 0, ΣFx = 0, and sketch BOTH the cut line on the truss AND the isolated cut-section FBD!).
-- Lecture 4: Internal Loadings Developed in Structural Members — cut the beam/frame at the specified point, sketch the isolated cut Free-Body Diagram showing N, V, M using Hibbeler sign convention, compute exact N, V, M, and derive Shear/Moment functions V(x), M(x).
+- Lecture 4: Internal Loadings Developed in Structural Members (Points 1–5):
+  * Point 1–3 (Internal N, V, M at a Point, Shear & Moment Functions V(x), M(x), Beam SFD/BMD): cut beam at specified point, draw isolated cut FBD with positive Hibbeler sign convention, use dV/dx = w, dM/dx = V, ΔV = ∫w dx, ΔM = ∫V dx.
+  * Point 4 (SHEAR AND MOMENT DIAGRAMS FOR A FRAME — Hibbeler Fig. 4-16 & 4-17):
+    1) Solve global support reactions first (ΣFx=0, ΣFy=0, ΣM=0).
+    2) DISASSEMBLE the frame into each individual member PLUS each rigid corner joint block (verify ΣFx=0, ΣFy=0, ΣM=0 on every corner joint!).
+    3) INCLINED FRAME MEMBERS WITH PROJECTED LOADS (CRITICAL — Fig. 4-17!): If a horizontal wind load w_h acts over vertical projection H on an inclined member of length L = √(ΔX²+ΔY²) at angle θ: Total force F_R = w_h·H, then resolve F_R into local perpendicular F_⊥ = F_R·sinθ (intensity q_⊥ = F_⊥/L) and axial F_∥ = F_R·cosθ (intensity q_∥ = F_∥/L) along L! Also resolve support reactions at inclined member ends into local shear V and axial N!
+    4) Plot per-member Shear V(x) and Moment M(x) using Hibbeler's COMPRESSION-SIDE positive sign convention (and find any zero-shear V=0 peak moment M_max!), outputting "type": "sfd_bmd_curve" sketches!
+  * Point 5 (MOMENT DIAGRAMS BY THE METHOD OF SUPERPOSITION — Hibbeler Fig. 4-19 to 4-24):
+    1) State the statically equivalent decomposition chosen: Cantilevered from Left End, Cantilevered from Right End (e.g. from B), Cantilevered from Interior Support (e.g. from A), or Simply Supported!
+    2) Include ALL statically equivalent forces/reactions acting away from the virtual support, decomposing into the 4 elementary cantilever shapes (Point load P -> linear −PL; Couple M₀ -> constant ±M₀; Uniform w₀ -> parabolic −w₀L²/2; Triangular w₀ -> cubic −w₀L²/6) or simply supported shapes (UDL -> parabolic +w₀L²/8; Point load -> triangular ±Pab/L; End moments -> linear)!
+    3) Sum the component diagrams to verify the exact Resultant M(x) (including zero-shear peak M_max!), and output a "type": "superposition_bmd" sketch!
 
 Output ONLY a single valid JSON object matching this exact schema:
 {
@@ -7911,7 +9208,7 @@ Output ONLY a single valid JSON object matching this exact schema:
   ],
   "sketches": [
     {
-      "type": "beam_loading" | "stability_diagram" | "truss_full" | "truss_section" | "joint_fbd" | "internal_cut" | "tributary_plan" | "general_fbd",
+      "type": "beam_loading" | "stability_diagram" | "truss_full" | "truss_section" | "joint_fbd" | "internal_cut" | "sfd_bmd_curve" | "superposition_bmd" | "tributary_plan" | "general_fbd",
       "title": "Clear sketch title (e.g. 1. FULL TRUSS & SECTION CUTS a–a, b–b)",
       "subtitle": "Optional top-right info for beam_loading (e.g. Span b = 9 m · Tributary width = 3 m)",
       "cutLabel": "Optional for isolated truss_section FBD: 'a–a', 'b–b', or 'c–c'",
@@ -7935,7 +9232,10 @@ Output ONLY a single valid JSON object matching this exact schema:
       "dims": [{ "x1": 0, "y1": 0, "x2": 4, "y2": 0, "label": "4 m" }],
       "jointName": "A",
       "vectors": [{ "label": "F_AG = 8.00 kN (C)", "angle": 30, "kind": "member", "state": "C" }],
-      "L1": 4, "L2": 10, "slabType": "one-way"
+      "L1": 4, "L2": 10, "slabType": "one-way",
+      "curves": [{ "title": "Member AB Shear V(x)", "unit": "kN", "color": "#38bdf8", "L": 5, "points": [{ "x": 0, "y": 70, "label": "70" }, { "x": 4.86, "y": 0, "label": "x=4.86" }, { "x": 5, "y": -2, "label": "-2" }] }],
+      "resultant": { "title": "Resultant M(x)", "loadDesc": "Original beam", "formula": "M_max = 33.3 @ 4.72 m", "points": [{ "x": 0, "y": -90, "label": "-90" }, { "x": 6, "y": 0, "label": "0" }] },
+      "components": [{ "title": "Component 1: 90 kN·m CCW", "loadDesc": "Tip couple", "formula": "M = -90 kN·m", "curveType": "Constant", "points": [{ "x": 0, "y": -90, "label": "-90" }, { "x": 6, "y": -90, "label": "-90" }] }]
     }
   ]
 }
@@ -7959,7 +9259,10 @@ CRITICAL QUALITY RULES:
 6. METHOD OF SECTIONS (Lecture 3):
    - Sketch 0 ("truss_section"): draw the FULL TRUSS with EVERY bar, ALL loads & supports, AND put ALL required section cuts in "cutLines": [{ "label":"a–a", "x1":..., "y1":..., "x2":..., "y2":..., "cutMembers":["CD","CF","GF"] }, ...] (if the exercise requires 2 or 3 cuts, list ALL 2 or 3 cuts in "cutLines"!).
    - Sketches 1, 2, 3… ("truss_section"): output ONE isolated Cut-Section FBD sketch for EACH cut ("cutLabel": "a–a", "b–b", "c–c") showing ALL intact bars of the kept half, its supports & loads, the exposed cut-member arrows ("kind":"cut_force", exact angle along each cut bar, force label), "momentCenter" (where cut lines meet), and "summaryEq" — and link each step via "sketchIndex"!
-7. Lecture 4 Internal Loadings (N, V, M): include BOTH a "beam_loading" diagram AND an "internal_cut" sketch linked via "sketchIndex"!
+7. Lecture 4 Internal Loadings, Frame SFD/BMD & Superposition:
+   - Point 1–3 (Internal N, V, M / Beam SFD & BMD): include "beam_loading", "internal_cut", and/or "sfd_bmd_curve" sketches linked via "sketchIndex"!
+   - Point 4 (Frame SFD & BMD): include a "general_fbd" of the full frame + "sfd_bmd_curve" sketches showing V(x) and M(x) for EACH frame member (with zero-shear peak M_max labeled)!
+   - Point 5 (Method of Superposition): ALWAYS include a "superposition_bmd" sketch with "L", "resultant", and EVERY individual load in "components" (with 5–12 smooth points for parabolic/cubic curves)!
 8. Double-check every sign, count, and equilibrium equation. Return ONLY pure valid JSON.${userNote && userNote.trim() ? `\n\nSTUDENT NOTE / FOCUS:\n${userNote.trim()}` : ''}`;
   }
 
@@ -8767,6 +10070,161 @@ CRITICAL QUALITY RULES:
             { node: 'C', kind: 'moment', label: 'M_C = +24 kN·m' }
           ],
           cutLine: { x1: 3, y1: 1.2, x2: 3, y2: -1.2, label: 'Cut at C' }
+        }
+      ]
+    },
+    lec4_frame_ex12: {
+      lecture: 'Lecture 4 (Point 4) — Shear & Moment Diagrams for a Frame (Example 12, Fig. 4–17)',
+      problemTitle: 'Example 12: Inclined Frame AB–BC with Projected Wind Load (40 kN/m) & 80 kN Point Load',
+      problemSummary: 'Draw the shear and moment diagrams for frame ABC (Pin A, rigid joint B, Roller C) carrying horizontal wind load 40 kN/m over the 3 m height of inclined leg AB (L = 5 m) and 80 kN vertical load at the midpoint of 4 m beam BC.',
+      givenData: [
+        { symbol: 'AB, \\theta', value: 'L = 5 m (4 m × 3 m), θ = 36.87°', unit: '', note: 'cosθ = 4/5 = 0.8, sinθ = 3/5 = 0.6' },
+        { symbol: 'w_{\\text{wind}}', value: '40 kN/m over 3 m height → F_R = 120 kN →', unit: '', note: 'Resolved along AB (5 m): q_⊥ = 14.4 kN/m, q_∥ = 19.2 kN/m' },
+        { symbol: 'P_{BC}', value: '80 kN ↓ at 2 m from B', unit: '', note: 'Midpoint of 4 m horizontal girder BC' }
+      ],
+      finalAnswers: [
+        { label: 'Reactions A_x / A_y / C_y', value: '120 (←) / 2.5 (↓) / 82.5 (↑)', unit: 'kN' },
+        { label: 'Rigid Corner Moment M_B', value: '+170.0', unit: 'kN·m' },
+        { label: 'Max Moment on AB (x = 4.86 m)', value: '+170.14', unit: 'kN·m' },
+        { label: 'Midpoint Moment on BC (x = 2 m)', value: '+165.0', unit: 'kN·m' }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Support Reactions (Global Equilibrium)',
+          explanation: 'Replace the 40 kN/m wind load over 3 m vertical height with its resultant F_R = 40(3) = 120 kN acting right at y = 1.5 m.',
+          equations: [
+            '\\Sigma F_x = 0: \\quad 120 - A_x = 0 \\Rightarrow A_x = 120\\text{ kN} \\leftarrow',
+            '\\Sigma M_A = 0: \\quad C_y(8) - 80(6) - 120(1.5) = 0 \\Rightarrow C_y = \\frac{660}{8} = 82.5\\text{ kN} \\uparrow',
+            '\\Sigma F_y = 0: \\quad A_y + 82.5 - 80 = 0 \\Rightarrow A_y = -2.5\\text{ kN} = 2.5\\text{ kN} \\downarrow'
+          ]
+        },
+        {
+          title: 'Step 2 — Disassemble Frame at Rigid Corner B & Resolve Inclined Wind Load',
+          explanation: 'Resolve the 120 kN wind load into perpendicular (120·sin36.87° = 72 kN → 14.4 kN/m) and axial (120·cos36.87° = 96 kN → 19.2 kN/m) along the 5 m length of AB, and resolve reactions at A into local shear V_A and axial N_A.',
+          equations: [
+            'q_\\perp = \\frac{120\\sin 36.87^\\circ}{5} = \\frac{72}{5} = 14.4\\text{ kN/m}, \\qquad q_\\parallel = \\frac{120\\cos 36.87^\\circ}{5} = \\frac{96}{5} = 19.2\\text{ kN/m}',
+            'V_A = 120\\sin 36.87^\\circ - 2.5\\cos 36.87^\\circ = 72 - 2 = +70.0\\text{ kN}',
+            'N_A = -120\\cos 36.87^\\circ - 2.5\\sin 36.87^\\circ = -96 - 1.5 = -97.5\\text{ kN (Tension)}',
+            '\\text{Member BC at B: } V_B = -2.5\\text{ kN}, \\quad M_B = 82.5(4) - 80(2) = +170.0\\text{ kN}\\cdot\\text{m}'
+          ]
+        },
+        {
+          title: 'Step 3 — Member AB Shear & Moment Diagrams (Zero-Shear Peak M_max)',
+          explanation: 'V(x) drops linearly at slope −14.4 kN/m from +70 kN at A to −2 kN at B, crossing zero at x = 4.861 m.',
+          sketchIndex: 0,
+          equations: [
+            'V_{AB}(x) = 70 - 14.4x = 0 \\Rightarrow x_0 = \\frac{70}{14.4} = 4.861\\text{ m}',
+            'M_{\\max} = \\frac{1}{2}(70)(4.861) = +170.14\\text{ kN}\\cdot\\text{m}, \\qquad M_B = 170.14 - \\frac{1}{2}(2)(0.139) = +170.0\\text{ kN}\\cdot\\text{m}'
+          ]
+        },
+        {
+          title: 'Step 4 — Member BC Shear & Moment Diagrams',
+          explanation: 'Shear is −2.5 kN on [0, 2 m], jumps down by 80 kN to −82.5 kN on [2, 4 m]. Moment starts at +170 kN·m at B, drops to +165 at midpoint, and closes to 0 at Roller C.',
+          sketchIndex: 1,
+          equations: [
+            'M(2) = 170 + (-2.5)(2) = +165.0\\text{ kN}\\cdot\\text{m}',
+            'M(4) = 165 + (-82.5)(2) = 0.0\\text{ kN}\\cdot\\text{m} \\;\\checkmark'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'sfd_bmd_curve',
+          title: 'Member AB (Inclined, L = 5 m) — Shear V(x) & Moment M(x)',
+          L: 5,
+          curves: [
+            { title: 'Shear V_AB(x)', unit: 'kN', color: '#38bdf8', L: 5, points: [{ x: 0, y: 70, label: '+70' }, { x: 4.86, y: 0, label: 'x=4.86m' }, { x: 5, y: -2, label: '-2' }] },
+            { title: 'Moment M_AB(x)', unit: 'kN·m', color: '#f97316', L: 5, points: [{ x: 0, y: 0, label: '0' }, { x: 1.25, y: 76.25 }, { x: 2.5, y: 130 }, { x: 3.75, y: 161.25 }, { x: 4.86, y: 170.14, label: '170.14' }, { x: 5, y: 170, label: '170' }] }
+          ]
+        },
+        {
+          type: 'sfd_bmd_curve',
+          title: 'Member BC (Horizontal, L = 4 m) — Shear V(x) & Moment M(x)',
+          L: 4,
+          curves: [
+            { title: 'Shear V_BC(x)', unit: 'kN', color: '#38bdf8', L: 4, points: [{ x: 0, y: -2.5, label: '-2.5' }, { x: 2, y: -2.5 }, { x: 2, y: -82.5, label: '-82.5' }, { x: 4, y: -82.5, label: '-82.5' }] },
+            { title: 'Moment M_BC(x)', unit: 'kN·m', color: '#f97316', L: 4, points: [{ x: 0, y: 170, label: '170' }, { x: 2, y: 165, label: '165' }, { x: 4, y: 0, label: '0' }] }
+          ]
+        }
+      ]
+    },
+    lec4_superpos_ex14: {
+      lecture: 'Lecture 4 (Point 5) — Method of Superposition (Example 14, Fig. 4–23)',
+      problemTitle: 'Example 14: Moment Diagram by Method of Superposition (Cantilevered from Support B)',
+      problemSummary: 'Construct the moment diagram for the 6 m overhang beam (1.5 m overhang + 4.5 m span AB) carrying a 90 kN·m CCW couple at the left tip and a 50 kN/m triangular load on AB, cantilevered from support B.',
+      givenData: [
+        { symbol: 'R_A, R_B', value: '57.5 kN ↑, 55.0 kN ↑', unit: '', note: 'Pin A at x = 1.5 m, Roller B at x = 6.0 m' },
+        { symbol: 'M_0', value: '90 kN·m ↺ at x = 0', unit: '', note: 'Produces constant M₁ = −90 kN·m' },
+        { symbol: 'w_{\\text{tri}}', value: '0 → 50 kN/m on [1.5, 6.0 m]', unit: '', note: 'Cubic cantilever curve M₃(B) = −wL²/6 = −168.75 kN·m' }
+      ],
+      finalAnswers: [
+        { label: 'M₁ (90 kN·m Couple)', value: '−90.0 (constant)', unit: 'kN·m' },
+        { label: 'M₂ (R_A = 57.5 kN)', value: '+258.75 at B (linear)', unit: 'kN·m' },
+        { label: 'M₃ (50 kN/m Triangle)', value: '−168.75 at B (cubic)', unit: 'kN·m' },
+        { label: 'Resultant Peak M_max', value: '+33.3 at x = 4.72 m', unit: 'kN·m' }
+      ],
+      steps: [
+        {
+          title: 'Step 1 — Treat Beam as Cantilevered from Right Support B (x = 6 m)',
+          explanation: 'Place all statically equivalent loads to the left of B on three separate cantilever beams fixed at B (Fig. 4–23a).',
+          equations: [
+            'M_1(x) = -90.0\\text{ kN}\\cdot\\text{m} \\quad (\\text{constant on } 0 \\le x \\le 6\\text{ m})',
+            'M_2(6) = +(57.5\\text{ kN})(4.5\\text{ m}) = +258.75\\text{ kN}\\cdot\\text{m} \\quad (\\text{linear on } 1.5 \\le x \\le 6\\text{ m})',
+            'M_3(6) = -\\frac{w_0 L^2}{6} = -\\frac{(50)(4.5)^2}{6} = -168.75\\text{ kN}\\cdot\\text{m} \\quad (\\text{cubic on } 1.5 \\le x \\le 6\\text{ m})'
+          ]
+        },
+        {
+          title: 'Step 2 — Superpose Component Diagrams & Find Peak Moment',
+          explanation: 'Sum M(x) = M₁(x) + M₂(x) + M₃(x). At B (x = 6 m), −90 + 258.75 − 168.75 = 0 ✓. Peak occurs where dM/dx = V = 0.',
+          sketchIndex: 0,
+          equations: [
+            'M(6) = -90.0 + 258.75 - 168.75 = 0.00\\text{ kN}\\cdot\\text{m} \\;\\checkmark',
+            'V(u) = 57.5 - \\frac{50}{9}u^2 = 0 \\Rightarrow u = 3.217\\text{ m} \\Rightarrow x = 1.5 + 3.217 = 4.72\\text{ m}',
+            'M_{\\max}(4.72) = -90 + 57.5(3.217) - \\frac{50}{27}(3.217)^3 = +33.3\\text{ kN}\\cdot\\text{m}'
+          ]
+        }
+      ],
+      sketches: [
+        {
+          type: 'superposition_bmd',
+          title: 'Example 14 (Fig. 4–23) — Superposition Cantilevered from Support B',
+          L: 6,
+          resultant: {
+            title: 'Resultant M(x)',
+            loadDesc: 'Overhang beam (A @ 1.5 m, B @ 6 m)',
+            formula: 'M(0..1.5)=-90, M_max=+33.3 @ 4.72m, M(6)=0',
+            points: [
+              { x: 0, y: -90, label: '-90' }, { x: 1.5, y: -90, label: '-90' },
+              { x: 2.5, y: -34.35 }, { x: 3.5, y: 10.19 }, { x: 4.72, y: 33.3, label: '+33.3 @ 4.72m' },
+              { x: 5.5, y: 21.48 }, { x: 6, y: 0, label: '0' }
+            ]
+          },
+          components: [
+            {
+              title: 'Component 1: 90 kN·m CCW',
+              loadDesc: 'Applied at left tip (x = 0)',
+              formula: 'M₁ = -90 kN·m',
+              curveType: 'Constant Rectangle',
+              points: [{ x: 0, y: -90, label: '-90' }, { x: 6, y: -90, label: '-90' }]
+            },
+            {
+              title: 'Component 2: R_A = 57.5 kN ↑',
+              loadDesc: 'Reaction at A (x = 1.5 m, arm 4.5 m)',
+              formula: 'M₂(6) = 57.5 × 4.5 = +258.75',
+              curveType: 'Linear Triangle',
+              points: [{ x: 0, y: 0 }, { x: 1.5, y: 0 }, { x: 6, y: 258.75, label: '+258.75' }]
+            },
+            {
+              title: 'Component 3: 50 kN/m Triangle',
+              loadDesc: 'Triangular load on [1.5, 6.0 m]',
+              formula: 'M₃(6) = -50(4.5)²/6 = -168.75',
+              curveType: 'Cubic Curve',
+              points: [
+                { x: 0, y: 0 }, { x: 1.5, y: 0 }, { x: 2.625, y: -2.64 },
+                { x: 3.75, y: -21.09 }, { x: 4.875, y: -71.19 }, { x: 6, y: -168.75, label: '-168.75' }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -11087,6 +12545,101 @@ CRITICAL QUALITY RULES:
       tempLoads: [{ id: 'T1', memberId: 'M2', tTop: 35, tBot: 0 }],
       fabErrors: [],
       settlements: [{ id: 'ST1', x: 5, y: 5, dx: 0, dy: -15, dTheta: 0 }]
+    },
+    {
+      id: 'lec4_ex11_lframe',
+      name: 'Lec 4 · Ex. 11: L-Frame SFD/BMD (Fig. 4–16)',
+      desc: 'Roller A(2,0), rigid corner C(2,3.3), Pin B(6.5,3.3) with 15 kN horizontal on AC and 25 kN vertical at C (M_C = −22.5 kN·m).',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Steel Frame', E: 200, A: 90, I: 20000, h: 350, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member AC', x1: 2, y1: 0, x2: 2, y2: 3.3, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member CB', x1: 2, y1: 3.3, x2: 6.5, y2: 3.3, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'roller', x: 2, y: 0 },
+        { id: 'SP2', type: 'pinned', x: 6.5, y: 3.3 }
+      ],
+      hinges: [],
+      jointLoads: [{ id: 'JL1', x: 2, y: 3.3, fx: 0, fy: -25, mz: 0 }],
+      pointLoads: [{ id: 'PL1', memberId: 'M1', distance: 1.8, magnitude: 15, moment: 0, direction: 'global_x' }],
+      distLoads: [],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'lec4_ex12_wind_frame',
+      name: 'Lec 4 · Ex. 12: Inclined Frame + Wind (Fig. 4–17)',
+      desc: 'Pin A(1,0), rigid B(5,3), Roller C(9,3) with 40 kN/m projected wind on inclined AB and 80 kN on BC (M_B = 170 kN·m, M_max = 170.1 kN·m).',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Steel Frame', E: 200, A: 95, I: 22000, h: 350, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Member AB', x1: 1, y1: 0, x2: 5, y2: 3, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Member BC', x1: 5, y1: 3, x2: 9, y2: 3, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'pinned', x: 1, y: 0 },
+        { id: 'SP2', type: 'roller', x: 9, y: 3 }
+      ],
+      hinges: [],
+      jointLoads: [],
+      pointLoads: [{ id: 'PL1', memberId: 'M2', distance: 2, magnitude: 80, moment: 0, direction: 'global_y' }],
+      distLoads: [{ id: 'DL1', memberId: 'M1', start: 0, end: 5, w1: 40, w2: 40, direction: 'projected_x' }],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'lec4_ex13_superpos',
+      name: 'Lec 4 · Ex. 13: Overhang Superposition (Fig. 4–22)',
+      desc: '8 m overhang beam (Pin at 0, Roller at 4 m) with 2 kN/m UDL + 4 kN tip load — switchable between Simply Supported & Cantilever superposition!',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Steel I-300', E: 200, A: 80, I: 15000, h: 300, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Span AB', x1: 1, y1: 5, x2: 5, y2: 5, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Overhang BC', x1: 5, y1: 5, x2: 9, y2: 5, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'pinned', x: 1, y: 5 },
+        { id: 'SP2', type: 'roller', x: 5, y: 5 }
+      ],
+      hinges: [],
+      jointLoads: [{ id: 'JL1', x: 9, y: 5, fx: 0, fy: -4, mz: 0 }],
+      pointLoads: [],
+      distLoads: [
+        { id: 'DL1', memberId: 'M1', start: 0, end: 4, w1: 2, w2: 2, direction: 'global_y' },
+        { id: 'DL2', memberId: 'M2', start: 0, end: 4, w1: 2, w2: 2, direction: 'global_y' }
+      ],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
+    },
+    {
+      id: 'lec4_ex14_superpos',
+      name: 'Lec 4 · Ex. 14: Cantilever Superposition (Fig. 4–23/24)',
+      desc: '6 m overhang beam (A at 1.5 m, B at 6 m) with 90 kN·m CCW tip moment + 50 kN/m triangular load — decompose from B or from A!',
+      gridSize: 10,
+      meshSize: 0.5,
+      sections: [{ id: 'SEC1', name: 'Steel I-300', E: 200, A: 80, I: 15000, h: 300, alpha: 1.2e-5 }],
+      members: [
+        { id: 'M1', label: 'Overhang', x1: 1, y1: 5, x2: 2.5, y2: 5, sectionId: 'SEC1' },
+        { id: 'M2', label: 'Span AB', x1: 2.5, y1: 5, x2: 7, y2: 5, sectionId: 'SEC1' }
+      ],
+      supports: [
+        { id: 'SP1', type: 'pinned', x: 2.5, y: 5 },
+        { id: 'SP2', type: 'roller', x: 7, y: 5 }
+      ],
+      hinges: [],
+      jointLoads: [{ id: 'JL1', x: 1, y: 5, fx: 0, fy: 0, mz: 90 }],
+      pointLoads: [],
+      distLoads: [{ id: 'DL1', memberId: 'M2', start: 0, end: 4.5, w1: 0, w2: 50, direction: 'global_y' }],
+      tempLoads: [],
+      fabErrors: [],
+      settlements: []
     }
   ];
 
@@ -11123,6 +12676,8 @@ CRITICAL QUALITY RULES:
     drawerTab: 'reactions',
     editing: null, // { step, id } or { step: 'distLoad', key }
     customCut: null, // { memberId, s }
+    frameTensionSide: false,
+    superposMode: 'auto',
     scannerMode: 'photo', // 'photo' | 'building'
     aiStatus: null,       // { type: 'busy'|'ok'|'err', text }
     aiBanner: null,       // banner text shown in Solution after AI import
@@ -11168,6 +12723,7 @@ CRITICAL QUALITY RULES:
     state.fabErrors = d.fabErrors.map(x => ({ ...x }));
     state.settlements = d.settlements.map(x => ({ ...x }));
     state.display.memberFilter = null;
+    state.superposMode = 'auto';
 
     // For Truss demo, auto-show Normal Forces; otherwise Bending Moments + Reactions
     state.display.reactions = true;
@@ -11198,6 +12754,7 @@ CRITICAL QUALITY RULES:
     state.fabErrors = [];
     state.settlements = [];
     state.display.memberFilter = null;
+    state.superposMode = 'auto';
     state.editing = null;
     state.customCut = null;
     state.aiBanner = null;
@@ -11502,8 +13059,19 @@ CRITICAL QUALITY RULES:
   function renderCalcSheet() {
     const vp = $('calcViewport');
     if (!vp || !window.CalcMethod) return;
-    vp.innerHTML = window.CalcMethod.buildCalculationSheetHtml(state, state.lastResult, state.customCut);
+    vp.innerHTML = window.CalcMethod.buildCalculationSheetHtml(state, state.lastResult, state.customCut, {
+      tensionSidePositive: state.frameTensionSide,
+      superposMode: state.superposMode
+    });
     $('btnPrintCalcSheet')?.addEventListener('click', () => window.print());
+    $('chkFrameTensionSide')?.addEventListener('change', e => {
+      state.frameTensionSide = e.target.checked;
+      renderCalcSheet();
+    });
+    $('selSuperposMode')?.addEventListener('change', e => {
+      state.superposMode = e.target.value;
+      renderCalcSheet();
+    });
   }
 
   function importGeneratedModel(modelData, openSolution, isAiImport) {
@@ -11525,6 +13093,7 @@ CRITICAL QUALITY RULES:
     state.fabErrors = modelData.fabErrors || [];
     state.settlements = modelData.settlements || [];
     state.display.memberFilter = null;
+    state.superposMode = 'auto';
     state.customCut = null;
     state.aiBanner = isAiImport ? (modelData.summary || 'Imported exercise automatically.') : null;
 
@@ -12385,6 +13954,7 @@ CRITICAL QUALITY RULES:
               <option value="global_y" ${curDir === 'global_y' ? 'selected' : ''}>Global Vertical Downward (↓)</option>
               <option value="global_y_up" ${curDir === 'global_y_up' ? 'selected' : ''}>Global Vertical Upward (↑)</option>
               <option value="global_x" ${curDir === 'global_x' ? 'selected' : ''}>Global Horizontal (→ + / ← −)</option>
+              <option value="projected_x" ${curDir === 'projected_x' ? 'selected' : ''}>Projected Horizontal Wind (→ on ΔY)</option>
               <option value="local_y" ${curDir === 'local_y' ? 'selected' : ''}>Perpendicular to Member</option>
               <option value="angled" ${curDir === 'angled' ? 'selected' : ''}>Custom Angle α (deg from +X)</option>
             </select>
@@ -12549,6 +14119,7 @@ CRITICAL QUALITY RULES:
               <option value="projected_y" ${curDir === 'projected_y' ? 'selected' : ''}>Projected Vertical Gravity (↓)</option>
               <option value="local_y" ${curDir === 'local_y' ? 'selected' : ''}>Perpendicular to Member</option>
               <option value="global_x" ${curDir === 'global_x' ? 'selected' : ''}>Global Horizontal (→ + / ← −)</option>
+              <option value="projected_x" ${curDir === 'projected_x' ? 'selected' : ''}>Projected Horizontal Wind (→ on ΔY)</option>
               <option value="global_y_up" ${curDir === 'global_y_up' ? 'selected' : ''}>Global Vertical Upward (↑)</option>
             </select>
           </div>
@@ -13075,6 +14646,8 @@ CRITICAL QUALITY RULES:
           <button type="button" class="calc-nav-btn" data-jump="sec-custom-cut">✂ Custom Cut Sketch</button>
           <button type="button" class="calc-nav-btn" data-jump="sec-geometry">Step 0: Geometry (ΔX, ΔY, L)</button>
           <button type="button" class="calc-nav-btn" data-jump="sec-reactions">Step 1: Support Reactions &amp; FBD</button>
+          ${res.memberResults.length >= 2 && !(window.Lec4Engines && window.Lec4Engines.extractHorizontalBeam(state, res)) ? '<button type="button" class="calc-nav-btn" data-jump="sec-frame-l4" style="border-color:#38bdf8;color:#7dd3fc;">🏗 Lec 4 · Frame SFD / BMD</button>' : ''}
+          ${window.Lec4Engines && window.Lec4Engines.extractHorizontalBeam(state, res) ? '<button type="button" class="calc-nav-btn" data-jump="sec-superposition-l4" style="border-color:#fb923c;color:#fdba74;">📚 Lec 4 · Superposition BMD</button>' : ''}
           ${cutNavButtons.join('')}
         </div>
 
@@ -13511,6 +15084,8 @@ CRITICAL QUALITY RULES:
             <button type="button" class="ls-demo-btn" data-ls-demo="lec3_scissors">Lec 3 · Scissors Fig.3-21</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec3_sections">Lec 3 · Multi-Cut Sections</button>
             <button type="button" class="ls-demo-btn" data-ls-demo="lec4_internal">Lec 4 · Internal (N,V,M)</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_frame_ex12">Lec 4 · Frame Ex.12</button>
+            <button type="button" class="ls-demo-btn" data-ls-demo="lec4_superpos_ex14">Lec 4 · Superpos Ex.14</button>
           </div>
         </div>
       `;
