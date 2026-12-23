@@ -8248,7 +8248,7 @@ CRITICAL QUALITY RULES:
       const ep = endpoints[idx];
       if (onStatus) onStatus(idx === 0 ? '🤖 Solving with 2D STT Shared AI (Google Gemini)…' : '🔄 Primary AI busy — trying backup AI…');
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 70000) : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 115000) : null;
       try {
         const resp = await fetch(ep.url, {
           method: 'POST',
