@@ -930,55 +930,88 @@ html, body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 18px 34px;
+  padding: 20px 22px 44px;
   background: var(--canvas-bg);
 }
 
 .calc-sheet {
-  max-width: 980px;
+  max-width: 1020px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
 }
 
 .calc-top-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
-  padding: 13px 16px;
-  border-radius: 8px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(14, 165, 233, 0.08));
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+[data-theme="light"] .calc-top-banner {
+  background: linear-gradient(135deg, #eff6ff, #f0f9ff);
+  border-color: #bfdbfe;
 }
 
 .calc-top-banner h2 {
-  margin: 0 0 3px;
-  font-size: 1rem;
+  margin: 0 0 4px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .calc-top-banner p {
   margin: 0;
-  font-size: 0.77rem;
-  color: var(--text-muted);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
 }
 
 .calc-section-title {
-  font-size: 0.88rem;
+  font-size: 0.94rem;
   font-weight: 800;
   color: #38bdf8;
-  margin: 6px 0 0;
+  margin: 8px 0 2px;
   letter-spacing: 0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 [data-theme="light"] .calc-section-title { color: #1d4ed8; }
+
+.calc-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+  margin-right: 6px;
+}
+[data-theme="light"] .calc-step-pill {
+  background: #dbeafe;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
 
 .calc-card {
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+[data-theme="light"] .calc-card {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
 }
 
 .calc-custom-card {
@@ -987,11 +1020,11 @@ html, body {
 }
 
 .calc-card-hdr {
-  padding: 9px 14px;
+  padding: 11px 16px;
   background: var(--bg-topbar);
   border-bottom: 1px solid var(--border);
-  font-size: 0.81rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1001,13 +1034,16 @@ html, body {
 
 .calc-tag {
   font-family: var(--font-mono);
-  font-size: 0.73rem;
-  color: var(--text-muted);
-  font-weight: 600;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.12);
+  padding: 3px 8px;
+  border-radius: 6px;
 }
 
 .calc-pad {
-  padding: 12px 14px;
+  padding: 14px 16px;
 }
 
 .fbd-wrap {
@@ -1015,8 +1051,8 @@ html, body {
   justify-content: center;
   background: var(--canvas-grid-bg);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 6px;
+  border-radius: 9px;
+  padding: 8px;
   overflow-x: auto;
 }
 
@@ -1029,8 +1065,8 @@ html, body {
 .cut-grid {
   display: grid;
   grid-template-columns: minmax(300px, 430px) minmax(0, 1fr);
-  gap: 14px;
-  padding: 12px 14px;
+  gap: 16px;
+  padding: 14px 16px;
   align-items: start;
 }
 
@@ -1041,8 +1077,8 @@ html, body {
 .cut-sketch-box {
   background: var(--canvas-grid-bg);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 6px;
+  border-radius: 9px;
+  padding: 8px;
   display: flex;
   justify-content: center;
 }
@@ -1050,83 +1086,166 @@ html, body {
 .cut-eq-box {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
   min-width: 0;
 }
 
 .eq-step-lbl {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.77rem;
+  font-weight: 800;
   color: var(--text-secondary);
-  margin-top: 5px;
+  margin-top: 6px;
+  letter-spacing: 0.01em;
 }
 
 .eq-block {
   background: var(--bg-sidebar);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
-  padding: 8px 11px;
+  border-radius: 9px;
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 7px;
+}
+
+.eq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.36);
+  border: 1px solid var(--border-subtle);
+  border-left: 3.5px solid #64748b;
+}
+[data-theme="light"] .eq-row {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  border-left-color: #64748b;
+}
+
+.eq-row.eq-equil { border-left-color: #22c55e; }
+.eq-row.eq-normal { border-left-color: #06b6d4; }
+.eq-row.eq-shear { border-left-color: #38bdf8; }
+.eq-row.eq-moment { border-left-color: #f97316; }
+.eq-row.eq-global { border-left-color: #a855f7; }
+
+.eq-body {
+  font-family: var(--font-mono);
+  font-size: 0.83rem;
+  line-height: 1.55;
+  word-break: break-word;
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+}
+.eq-row.eq-normal .eq-body { color: #22d3ee; }
+.eq-row.eq-shear .eq-body { color: #38bdf8; }
+.eq-row.eq-moment .eq-body { color: #fb923c; }
+[data-theme="light"] .eq-row.eq-normal .eq-body { color: #0e7490; }
+[data-theme="light"] .eq-row.eq-shear .eq-body { color: #0369a1; }
+[data-theme="light"] .eq-row.eq-moment .eq-body { color: #c2410c; }
+
+.eq-num {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+  user-select: none;
+}
+[data-theme="light"] .eq-num {
+  background: #e2e8f0;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.eq-sub-eval {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  font-weight: 500;
 }
 
 .eq-line {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.81rem;
+  line-height: 1.55;
   word-break: break-word;
 }
 
 .eq-note {
-  font-size: 0.74rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
+  line-height: 1.45;
 }
 
 .eq-eval {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--text-secondary);
 }
 
 .eq-peak {
   margin-top: 4px;
-  padding: 6px 9px;
-  border-radius: 5px;
+  padding: 8px 12px;
+  border-radius: 8px;
   background: rgba(245, 158, 11, 0.14);
   border: 1px solid rgba(245, 158, 11, 0.45);
   color: #fbbf24;
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.79rem;
+  font-weight: 600;
 }
-[data-theme="light"] .eq-peak { color: #b45309; }
+[data-theme="light"] .eq-peak { color: #b45309; background: #fffbeb; }
+
+.eq-region-box {
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+[data-theme="light"] .eq-region-box {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
 
 .react-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 .react-pill {
   background: var(--bg-sidebar);
   border: 1px solid var(--border);
-  border-left: 3px solid #ef4444;
-  border-radius: 6px;
-  padding: 7px 11px;
-  font-size: 0.76rem;
-  min-width: 170px;
+  border-left: 4px solid #ef4444;
+  border-radius: 8px;
+  padding: 9px 13px;
+  font-size: 0.79rem;
+  min-width: 185px;
 }
 
-.react-pill strong { display: block; color: var(--text-primary); }
-.react-pill > span { display: block; font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); }
+.react-pill strong { display: block; color: var(--text-primary); font-size: 0.82rem; }
+.react-pill > span { display: block; font-size: 0.71rem; color: var(--text-muted); font-family: var(--font-mono); }
 
 .react-vals {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 12px;
+  margin-top: 5px;
   font-family: var(--font-mono);
+  font-size: 0.81rem;
   color: #f87171;
 }
 [data-theme="light"] .react-vals { color: #dc2626; }
@@ -1150,7 +1269,7 @@ html, body {
 .calc-nav-btn {
   text-align: left;
   padding: 7px 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text-primary);
@@ -5092,6 +5211,8 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
     }
 
     const cornerJoints = Array.from(jointMap.values()).filter(j => j.members.length >= 2);
+    const eqCounter = (opts && opts.eqCounter) || { n: 1 };
+    const eqRow = (cls, html) => `<div class="eq-row ${cls}"><div class="eq-body">${html}</div><span class="eq-num">(${eqCounter.n++})</span></div>`;
 
     const jointsHtml = cornerJoints.map(j => {
       const isHinge = (model.hinges || []).some(h => Math.hypot((Number(h.x) || 0) - j.x, (Number(h.y) || 0) - j.y) < 0.05);
@@ -5100,12 +5221,12 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
       const sumM = j.extMz + j.members.reduce((a, m) => a + m.M, 0);
       const ok = Math.abs(sumFx) < 0.05 && Math.abs(sumFy) < 0.05 && Math.abs(sumM) < 0.05;
       return `
-        <div style="background:rgba(15,23,42,0.45);border:1px solid var(--border,#334155);border-radius:10px;padding:10px 12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
-            <strong style="color:#f8fafc;font-size:12.5px;">Corner Joint ${esc(j.label)} (${fmt(j.x, 2)}, ${fmt(j.y, 2)}) ${isHinge ? '<span style="font-size:10.5px;color:#fbbf24;font-weight:700;margin-left:4px;">○ Internal Pin (M = 0)</span>' : '<span style="font-size:10.5px;color:#38bdf8;font-weight:700;margin-left:4px;">■ Rigid Joint</span>'}</strong>
-            <span style="font-size:11px;font-weight:700;color:${ok ? '#4ade80' : '#f87171'};">${ok ? '✓ Equilibrium Verified' : '⚠ Check Joint'}</span>
+        <div class="eq-region-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="color:var(--text-primary,#f8fafc);font-size:12.5px;">Corner Joint ${esc(j.label)} (${fmt(j.x, 2)}, ${fmt(j.y, 2)}) ${isHinge ? '<span style="font-size:10.5px;color:#d97706;font-weight:700;margin-left:4px;">○ Internal Pin (M = 0)</span>' : '<span style="font-size:10.5px;color:#0284c7;font-weight:700;margin-left:4px;">■ Rigid Joint</span>'}</strong>
+            <span style="font-size:11px;font-weight:700;color:${ok ? '#22c55e' : '#ef4444'};">${ok ? '✓ Equilibrium Verified' : '⚠ Check Joint'}</span>
           </div>
-          <div style="font-size:11.5px;color:#cbd5e1;line-height:1.6;">
+          <div style="font-size:11.5px;color:var(--text-secondary,#cbd5e1);line-height:1.6;">
             ${j.members.map(m => `
               <div>• From <strong>${esc(m.memberLabel)}</strong>:
                 F<sub>x</sub> = <b>${fmt(m.Fx, 2)}</b> ${esc(u.force)},
@@ -5114,14 +5235,12 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
               </div>
             `).join('')}
             ${(Math.abs(j.extFx) > 1e-5 || Math.abs(j.extFy) > 1e-5 || Math.abs(j.extMz) > 1e-5) ? `
-              <div style="color:#fb923c;">• External / Support Load at ${esc(j.label)}:
+              <div style="color:#f97316;">• External / Support Load at ${esc(j.label)}:
                 F<sub>x</sub> = <b>${fmt(j.extFx, 2)}</b>, F<sub>y</sub> = <b>${fmt(j.extFy, 2)}</b>, M = <b>${fmt(j.extMz, 2)}</b>
               </div>
             ` : ''}
-            <div style="margin-top:4px;padding-top:4px;border-top:1px dashed #334155;font-family:var(--font-mono,monospace);font-size:11px;color:#38bdf8;">
-              ΣF<sub>x</sub> = ${fmt(sumFx, 3)} &nbsp;|&nbsp; ΣF<sub>y</sub> = ${fmt(sumFy, 3)} &nbsp;|&nbsp; ΣM<sub>${esc(j.label)}</sub> = ${fmt(sumM, 3)} ${ok ? '✓' : ''}
-            </div>
           </div>
+          ${eqRow('eq-equil', `<strong>ΣF<sub>x</sub></strong> = ${fmt(sumFx, 3)} &nbsp;|&nbsp; <strong>ΣF<sub>y</sub></strong> = ${fmt(sumFy, 3)} &nbsp;|&nbsp; <strong>ΣM<sub>${esc(j.label)}</sub></strong> = ${fmt(sumM, 3)} ${ok ? '✓' : ''}`)}
         </div>
       `;
     }).join('');
@@ -5156,7 +5275,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
     return `
       <div id="sec-frame-l4" style="margin-top:16px;">
         <div class="calc-section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span>🏗 Lecture 4 (Point 4) — Frame Disassembly, Joint Equilibrium &amp; Per-Member SFD / BMD</span>
+          <span><span class="calc-step-pill">Frame</span>Lecture 4 (Point 4) — Frame Disassembly, Joint Equilibrium &amp; Per-Member SFD / BMD</span>
           <label style="font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;background:rgba(56,189,248,0.12);padding:5px 10px;border-radius:8px;border:1px solid rgba(56,189,248,0.35);">
             <input type="checkbox" id="chkFrameTensionSide" ${tensionSide ? 'checked' : ''} />
             Plot Moment on Tension Side (RC Convention) · Unchecked = Hibbeler Compression Side
@@ -5165,7 +5284,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
 
         ${cornerJoints.length > 0 ? `
           <div class="calc-card" style="margin-bottom:12px;">
-            <div class="calc-card-hdr"><span>Step 4A — Exploded Rigid Corner Joint Equilibrium Check (Fig. 4–16c / 4–17c)</span></div>
+            <div class="calc-card-hdr"><span><span class="calc-step-pill">Step 4A</span>Exploded Corner Joint Equilibrium Check (Fig. 4–16c / 4–17c)</span></div>
             <div class="calc-pad" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">
               ${jointsHtml}
             </div>
@@ -5835,7 +5954,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
     return `
       <div id="sec-superposition-l4" style="margin-top:16px;">
         <div class="calc-section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span>📚 Lecture 4 (Point 5) — Moment Diagram by the Method of Superposition</span>
+          <span><span class="calc-step-pill">Superpos</span>Lecture 4 (Point 5) — Moment Diagram by the Method of Superposition</span>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:11px;color:#94a3b8;font-weight:600;">Decompose As:</span>
             <select id="selSuperposMode" style="background:var(--bg-input,#1e293b);color:var(--text-primary,#f8fafc);border:1px solid var(--border,#334155);border-radius:7px;padding:4px 8px;font-size:11.5px;font-weight:600;">
@@ -5985,8 +6104,9 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
 
           const yM1 = yM0 - (iv.M0 / maxM) * ampM;
           const yM2 = yM0 - (iv.M_end / maxM) * ampM;
+          const nearPeakStart = (iv.zeroShearS || []).some(zs => Math.abs(zs - iv.s1) < 0.12 * L);
           svg += `<circle cx="${p1x.toFixed(1)}" cy="${yM1.toFixed(1)}" r="2.8" fill="#fb923c"/>`;
-          if (Math.abs(iv.M0) > 1e-3) {
+          if (Math.abs(iv.M0) > 1e-3 && !nearPeakStart) {
             svg += `<text x="${(p1x + 4).toFixed(1)}" y="${iv.M0 >= 0 ? yM1 - 4 : yM1 + 11}" text-anchor="start" fill="#fed7aa" font-size="9.2" font-weight="700">${fmt(iv.M0, 2)}</text>`;
           }
           if (Math.abs(iv.M_end) > 1e-3 && Math.abs(gx2 - L) < 1e-3) {
@@ -6019,6 +6139,8 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
     if (!beam) return '';
     const u = result.unit;
     const qualitative = Boolean(opts && opts.qualitativeMode);
+    const eqCounter = (opts && opts.eqCounter) || { n: 1 };
+    const eqRow = (cls, html) => `<div class="eq-row ${cls}"><div class="eq-body">${html}</div><span class="eq-num">(${eqCounter.n++})</span></div>`;
 
     const sortedMems = [...result.memberResults].sort((a, b) => Math.min(a.x1, a.x2) - Math.min(b.x1, b.x2));
     const regionRows = [];
@@ -6064,27 +6186,26 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
     if (regionRows.length === 0) return '';
 
     const eqCardsHtml = regionRows.map((reg, idx) => `
-      <div style="background:rgba(15,23,42,0.45);border:1px solid var(--border,#334155);border-radius:10px;padding:10px 14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-          <strong style="color:#f8fafc;font-size:12.5px;">
+      <div class="eq-region-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong style="color:var(--text-primary,#f8fafc);font-size:0.84rem;">
             ${qualitative
               ? `Region ${idx + 1} (Segment ${idx + 1} of ${regionRows.length})`
-              : `For ${fmt(reg.a, 2)} ${idx === 0 ? '≤' : '<'} x ${idx === regionRows.length - 1 ? '≤' : '<'} ${fmt(reg.b, 2)} ${esc(u.length)}`}
+              : `Region ${idx + 1}: &nbsp; ${fmt(reg.a, 2)} ${idx === 0 ? '≤' : '<'} x ${idx === regionRows.length - 1 ? '≤' : '<'} ${fmt(reg.b, 2)} ${esc(u.length)}`}
           </strong>
-          <span style="font-size:11px;color:#94a3b8;">V: ${esc(reg.vShape)} · M: ${esc(reg.mShape)}</span>
+          <span class="calc-tag">V: ${esc(reg.vShape)} · M: ${esc(reg.mShape)}</span>
         </div>
         ${qualitative ? `
-          <div style="font-size:12px;color:#cbd5e1;line-height:1.6;">
+          <div style="font-size:0.8rem;color:var(--text-secondary,#cbd5e1);line-height:1.65;">
             <div>• <span style="color:#38bdf8;font-weight:700;">Shear V(x):</span> ${esc(reg.vShape)} (${reg.vStart > 1e-4 ? 'starts +' : (reg.vStart < -1e-4 ? 'starts −' : 'starts 0')} → ${reg.vEnd > 1e-4 ? 'ends +' : (reg.vEnd < -1e-4 ? 'ends −' : 'ends 0')})</div>
             <div>• <span style="color:#fb923c;font-weight:700;">Moment M(x):</span> ${esc(reg.mShape)} (slope = V(x): ${reg.vStart > 1e-4 ? 'positive' : (reg.vStart < -1e-4 ? 'negative' : 'zero')} slope at left end)</div>
-            ${reg.zeroShear.length > 0 ? `<div style="color:#fde047;">★ Shear crosses zero inside this region → local peak / extremum on M(x) (dM/dx = 0)!</div>` : ''}
+            ${reg.zeroShear.length > 0 ? `<div class="eq-peak">★ Shear crosses zero inside this region → local peak / extremum on M(x) (dM/dx = 0)!</div>` : ''}
           </div>
         ` : `
-          <div style="font-family:var(--font-mono,monospace);font-size:12.5px;line-height:1.7;">
-            <div style="color:#38bdf8;"><strong>V(x)</strong> = { ${reg.vGlobalStr} } ${esc(u.force)} <span style="font-size:11px;color:#94a3b8;">&nbsp;[V(${fmt(reg.a, 2)}⁺)=${fmt(reg.vStart, 2)}, V(${fmt(reg.b, 2)}⁻)=${fmt(reg.vEnd, 2)}]</span></div>
-            <div style="color:#fb923c;"><strong>M(x)</strong> = { ${reg.mGlobalStr} } ${esc(u.moment)} <span style="font-size:11px;color:#94a3b8;">&nbsp;[M(${fmt(reg.a, 2)}⁺)=${fmt(reg.mStart, 2)}, M(${fmt(reg.b, 2)}⁻)=${fmt(reg.mEnd, 2)}]</span></div>
-            <div style="font-size:11px;color:#4ade80;">✓ Calculus Check: dM/dx = V(x) &amp; dV/dx = w(x)</div>
-            ${reg.zeroShear.map(z => `<div style="color:#fde047;font-size:11.5px;">★ Zero Shear (V = 0) at <strong>x = ${fmt(z.x, 3)} ${esc(u.length)}</strong> ⇒ <strong>M<sub>max</sub> = ${fmt(z.M, 3)} ${esc(u.moment)}</strong></div>`).join('')}
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${eqRow('eq-shear', `<strong>V(x)</strong> = { ${reg.vGlobalStr} } ${esc(u.force)}<span class="eq-sub-eval">End values: V(${fmt(reg.a, 2)}⁺) = ${fmt(reg.vStart, 2)} ${esc(u.force)} &nbsp;|&nbsp; V(${fmt(reg.b, 2)}⁻) = ${fmt(reg.vEnd, 2)} ${esc(u.force)}</span>`)}
+            ${eqRow('eq-moment', `<strong>M(x)</strong> = { ${reg.mGlobalStr} } ${esc(u.moment)}<span class="eq-sub-eval">End values: M(${fmt(reg.a, 2)}⁺) = ${fmt(reg.mStart, 2)} ${esc(u.moment)} &nbsp;|&nbsp; M(${fmt(reg.b, 2)}⁻) = ${fmt(reg.mEnd, 2)} ${esc(u.moment)} &nbsp;·&nbsp; ✓ dM/dx = V(x)</span>`)}
+            ${reg.zeroShear.map(z => `<div class="eq-peak">★ Zero Shear (V = 0) at <strong>x = ${fmt(z.x, 3)} ${esc(u.length)}</strong> ⇒ <strong>M<sub>max</sub> = ${fmt(z.M, 3)} ${esc(u.moment)}</strong></div>`).join('')}
           </div>
         `}
       </div>
@@ -6093,7 +6214,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
     return `
       <div id="sec-beam-fx-l4" style="margin-top:16px;">
         <div class="calc-section-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <span>📈 Lecture 4 (Point 2 &amp; 3) — Global Shear V(x) &amp; Moment M(x) Functions (from x = 0)</span>
+          <span><span class="calc-step-pill">Step 2</span>Lecture 4 (Point 2 &amp; 3) — Global Shear V(x) &amp; Moment M(x) Functions (from x = 0)</span>
           <label style="font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer;background:rgba(168,85,247,0.14);padding:5px 10px;border-radius:8px;border:1px solid rgba(192,132,252,0.4);">
             <input type="checkbox" id="chkCalcQualitative" ${qualitative ? 'checked' : ''} />
             🎨 Qualitative Shape Mode (Hide Numbers — Sketch Only)
@@ -6529,6 +6650,9 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
 
     const u = result.unit;
     const ext = collectGlobalExternalForces(model);
+    const eqCounter = { n: 1 };
+    const eqRow = (cls, html) => `<div class="eq-row ${cls}"><div class="eq-body">${html}</div><span class="eq-num">(${eqCounter.n++})</span></div>`;
+    const sheetOpts = { ...(opts || {}), eqCounter };
 
     // Determinacy check: r = total reaction components, m = members, j = primary joints, h = hinges
     let rCount = 0;
@@ -6619,7 +6743,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
         customCutHtml = `
           <div class="calc-card calc-custom-card" id="sec-custom-cut">
             <div class="calc-card-hdr">
-              <span>✂ Custom Section Cut — ${mr.label} (${mr.startJointLabel}→${mr.endJointLabel}) at s = ${fmt(sVal, 2)} ${u.length}</span>
+              <span><span class="calc-step-pill">Custom</span>Section Cut — ${mr.label} (${mr.startJointLabel}→${mr.endJointLabel}) at s = ${fmt(sVal, 2)} ${u.length}</span>
               <span class="calc-tag">X = ${fmt(Xv, 2)} ${u.length}, Y = ${fmt(Yv, 2)} ${u.length}</span>
             </div>
             <div class="cut-grid">
@@ -6633,9 +6757,9 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
                 <div class="eq-line">Interval offset: ξ = s − s₁ = ${fmt(sVal, 3)} − ${fmt(iv.s1, 3)} = <strong>${fmt(xi, 3)} ${u.length}</strong></div>
 
                 <div class="eq-step-lbl">Direct Substitution at Cut a–a:</div>
-                <div class="eq-line" style="color:#22d3ee"><strong>N(${fmt(sVal, 2)})</strong> = ${fmt(iv.N0, 2)}${Math.abs(iv.a0) > 1e-5 ? ` − (${fmt(iv.a0, 2)})(${fmt(xi, 2)})` : ''} = <strong>${fmt(Nv, 3)} ${u.force}</strong></div>
-                <div class="eq-line" style="color:#38bdf8"><strong>V(${fmt(sVal, 2)})</strong> = ${fmt(iv.V0, 2)}${Math.abs(iv.c0) > 1e-5 ? ` + (${fmt(iv.c0, 2)})(${fmt(xi, 2)})` : ''}${Math.abs(iv.c1) > 1e-5 ? ` + ½(${fmt(iv.c1, 2)})(${fmt(xi, 2)})²` : ''} = <strong>${fmt(Vv, 3)} ${u.force}</strong></div>
-                <div class="eq-line" style="color:#f97316"><strong>M(${fmt(sVal, 2)})</strong> = ${fmt(iv.M0, 2)} + (${fmt(iv.V0, 2)})(${fmt(xi, 2)})${Math.abs(iv.c0) > 1e-5 ? ` + ½(${fmt(iv.c0, 2)})(${fmt(xi, 2)})²` : ''}${Math.abs(iv.c1) > 1e-5 ? ` + (1/6)(${fmt(iv.c1, 2)})(${fmt(xi, 2)})³` : ''} = <strong>${fmt(Mv, 3)} ${u.moment}</strong></div>
+                ${eqRow('eq-normal', `<strong>N(${fmt(sVal, 2)})</strong> = ${fmt(iv.N0, 2)}${Math.abs(iv.a0) > 1e-5 ? ` − (${fmt(iv.a0, 2)})(${fmt(xi, 2)})` : ''} = <strong>${fmt(Nv, 3)} ${u.force}</strong>`)}
+                ${eqRow('eq-shear', `<strong>V(${fmt(sVal, 2)})</strong> = ${fmt(iv.V0, 2)}${Math.abs(iv.c0) > 1e-5 ? ` + (${fmt(iv.c0, 2)})(${fmt(xi, 2)})` : ''}${Math.abs(iv.c1) > 1e-5 ? ` + ½(${fmt(iv.c1, 2)})(${fmt(xi, 2)})²` : ''} = <strong>${fmt(Vv, 3)} ${u.force}</strong>`)}
+                ${eqRow('eq-moment', `<strong>M(${fmt(sVal, 2)})</strong> = ${fmt(iv.M0, 2)} + (${fmt(iv.V0, 2)})(${fmt(xi, 2)})${Math.abs(iv.c0) > 1e-5 ? ` + ½(${fmt(iv.c0, 2)})(${fmt(xi, 2)})²` : ''}${Math.abs(iv.c1) > 1e-5 ? ` + (1/6)(${fmt(iv.c1, 2)})(${fmt(xi, 2)})³` : ''} = <strong>${fmt(Mv, 3)} ${u.moment}</strong>`)}
               </div>
             </div>
           </div>
@@ -6643,7 +6767,58 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
       }
     }
 
-    // Build Method of Sections cards for EVERY Member & EVERY Continuous Interval
+    // Build sections in STRICT TOP-TO-BOTTOM VISUAL ORDER so equation numbers (1), (2), (3)... always increase sequentially!
+
+    // PART 2: SUPPORT REACTIONS
+    const reactionsHtml = `
+        <div class="calc-card" id="sec-reactions">
+          <div class="calc-card-hdr"><span><span class="calc-step-pill">Step 1</span>Support Reactions &amp; Global Equilibrium Equations</span></div>
+          <div class="calc-pad">
+            <div class="fbd-wrap">${renderGlobalFbdSvg(model, result, ext)}</div>
+
+            ${ext.distResultants.length > 0 ? `
+              <div class="eq-step-lbl" style="margin-top:12px">1A. Equivalent Resultants of Distributed Loads:</div>
+              <div class="eq-block">
+                ${ext.distResultants.map(d => eqRow('eq-global', `<strong>${d.kind}</strong> [${fmt(d.a, 2)}, ${fmt(d.b, 2)}]: ${d.formula} ${u.force}<span class="eq-sub-eval">${d.centroidFormula}</span>`)).join('')}
+              </div>
+            ` : ''}
+
+            ${(model.hinges || []).length > 0 ? `
+              <div class="eq-step-lbl" style="margin-top:12px">1B. Internal Hinge Condition (M<sub>hinge</sub> = 0):</div>
+              <div class="eq-block">
+                ${eqRow('eq-equil', `<strong>M<sub>hinge</sub> = 0</strong><span class="eq-sub-eval">Bending moment is zero at each internal pin, allowing independent equilibrium of each separated segment.</span>`)}
+              </div>
+            ` : ''}
+
+            <div class="eq-step-lbl" style="margin-top:12px">1C. Global Static Equilibrium Equations (Reference Point: Support ${refSup.jointLabel} at X=${fmt(refSup.x, 2)}, Y=${fmt(refSup.y, 2)}):</div>
+            <div class="eq-block">
+              ${eqRow('eq-equil', `<strong>ΣF<sub>x</sub> = 0:</strong> &nbsp; ${fxTerms.length ? fxTerms.join(' ') : '0'} = <strong>0 ${u.force}</strong>`)}
+              ${eqRow('eq-equil', `<strong>ΣM<sub>${refSup.jointLabel}</sub> = 0 (↺ +):</strong> &nbsp; ${mTerms.length ? mTerms.join(' ') : '0'} = <strong>0 ${u.moment}</strong>`)}
+              ${eqRow('eq-equil', `<strong>ΣF<sub>y</sub> = 0:</strong> &nbsp; ${fyTerms.length ? fyTerms.join(' ') : '0'} = <strong>0 ${u.force}</strong>`)}
+            </div>
+
+            <div class="eq-step-lbl" style="margin-top:12px">Solved Support Reactions:</div>
+            <div class="react-pills">
+              ${result.reactions.map(r => `
+                <div class="react-pill">
+                  <strong>Joint ${r.jointLabel} (${r.type})</strong>
+                  <span>X=${fmt(r.x, 2)}, Y=${fmt(r.y, 2)} ${u.length}</span>
+                  <div class="react-vals">
+                    ${r.type === 'fixed' || r.type === 'pinned' || r.type === 'roller_v' ? `<span>R<sub>x</sub> = <b>${fmt(r.Rx, 3)} ${u.force}</b></span>` : ''}
+                    ${r.type !== 'roller_v' ? `<span>R<sub>y</sub> = <b>${fmt(r.Ry, 3)} ${u.force}</b></span>` : ''}
+                    ${r.type === 'fixed' ? `<span>M<sub>z</sub> = <b>${fmt(r.Mz, 3)} ${u.moment}</b></span>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+    `;
+
+    // PART 2.5: LECTURE 4 GLOBAL V(x) & M(x) FUNCTIONS (HIBBELER 4-23) + QUALITATIVE SHAPE MODE
+    const beamFxHtml = window.Lec4Engines ? window.Lec4Engines.buildBeamFunctionsSectionHtml(model, result, sheetOpts) : '';
+
+    // PART 3: Build Method of Sections cards for EVERY Member & EVERY Continuous Interval
     let cutNum = 1;
     const cutsHtml = result.memberResults.map(mr => {
       const angDeg = (Math.atan2(mr.s, mr.c) * 180) / Math.PI;
@@ -6695,7 +6870,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
         return `
           <div class="calc-card" id="sec-cut-${thisCut}">
             <div class="calc-card-hdr">
-              <span>Cut ${thisCut}: ${mr.label} (${mr.startJointLabel}→${mr.endJointLabel}) · Interval [${fmt(iv.s1, 2)}, ${fmt(iv.s2, 2)}] ${u.length}</span>
+              <span><span class="calc-step-pill">Cut ${thisCut}</span>${mr.label} (${mr.startJointLabel}→${mr.endJointLabel}) · Interval [${fmt(iv.s1, 2)}, ${fmt(iv.s2, 2)}] ${u.length}</span>
               <span class="calc-tag">X: ${fmt(iv.x1, 2)}→${fmt(iv.x2, 2)} | Y: ${fmt(iv.y1, 2)}→${fmt(iv.y2, 2)}</span>
             </div>
             <div class="cut-grid">
@@ -6713,15 +6888,13 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
                 <div class="eq-note">${distNote}</div>
 
                 <div class="eq-step-lbl">2. Normal Force (ΣF<sub>x'</sub> = 0):</div>
-                <div class="eq-line" style="color:#22d3ee"><strong>N(${varLabel})</strong> = ${nPoly} ${u.force} &nbsp; <span class="eq-eval">→ End values: N(${fmt(iv.s1, 2)}⁺)=${fmt(iv.N0, 2)}, N(${fmt(iv.s2, 2)}⁻)=${fmt(iv.N_end, 2)}</span></div>
+                ${eqRow('eq-normal', `<strong>N(${varLabel})</strong> = ${nPoly} ${u.force}<span class="eq-sub-eval">End values: N(${fmt(iv.s1, 2)}⁺) = ${fmt(iv.N0, 2)} ${u.force} &nbsp;|&nbsp; N(${fmt(iv.s2, 2)}⁻) = ${fmt(iv.N_end, 2)} ${u.force}</span>`)}
 
                 <div class="eq-step-lbl">3. Shear Force (ΣF<sub>y'</sub> = 0 → V₀ + ∫q<sub>y</sub> d${varLabel} − V = 0):</div>
-                <div class="eq-line" style="color:#38bdf8"><strong>V(${varLabel})</strong> = ${vPoly} ${u.force}</div>
-                <div class="eq-eval">At s = ${fmt(iv.s1, 2)}⁺ ${u.length}: <strong>V = ${fmt(iv.V0, 3)} ${u.force}</strong> &nbsp;|&nbsp; At s = ${fmt(iv.s2, 2)}⁻ ${u.length}: <strong>V = ${fmt(iv.V_end, 3)} ${u.force}</strong></div>
+                ${eqRow('eq-shear', `<strong>V(${varLabel})</strong> = ${vPoly} ${u.force}<span class="eq-sub-eval">At s = ${fmt(iv.s1, 2)}⁺ ${u.length}: <strong>V = ${fmt(iv.V0, 3)} ${u.force}</strong> &nbsp;|&nbsp; At s = ${fmt(iv.s2, 2)}⁻ ${u.length}: <strong>V = ${fmt(iv.V_end, 3)} ${u.force}</strong></span>`)}
 
                 <div class="eq-step-lbl">4. Bending Moment (ΣM<sub>cut a–a</sub> = 0 → M − M₀ − V₀·${varLabel} − ∫∫q<sub>y</sub> = 0):</div>
-                <div class="eq-line" style="color:#f97316"><strong>M(${varLabel})</strong> = ${mPoly} ${u.moment}</div>
-                <div class="eq-eval">At s = ${fmt(iv.s1, 2)}⁺ ${u.length}: <strong>M = ${fmt(iv.M0, 3)} ${u.moment}</strong> &nbsp;|&nbsp; At s = ${fmt(iv.s2, 2)}⁻ ${u.length}: <strong>M = ${fmt(iv.M_end, 3)} ${u.moment}</strong></div>
+                ${eqRow('eq-moment', `<strong>M(${varLabel})</strong> = ${mPoly} ${u.moment}<span class="eq-sub-eval">At s = ${fmt(iv.s1, 2)}⁺ ${u.length}: <strong>M = ${fmt(iv.M0, 3)} ${u.moment}</strong> &nbsp;|&nbsp; At s = ${fmt(iv.s2, 2)}⁻ ${u.length}: <strong>M = ${fmt(iv.M_end, 3)} ${u.moment}</strong></span>`)}
                 ${peakHtml}
               </div>
             </div>
@@ -6729,6 +6902,10 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
         `;
       }).join('');
     }).join('');
+
+    // PART 4 & 5: LECTURE 4 FRAME SFD/BMD & METHOD OF SUPERPOSITION
+    const frameHtml = window.Lec4Engines ? window.Lec4Engines.buildFrameSectionHtml(model, result, sheetOpts) : '';
+    const superposHtml = window.Lec4Engines ? window.Lec4Engines.buildSuperpositionSectionHtml(model, result, sheetOpts) : '';
 
     return `
       <div class="calc-sheet">
@@ -6744,7 +6921,7 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
 
         <!-- PART 1: MEMBER GEOMETRY -->
         <div class="calc-card" id="sec-geometry">
-          <div class="calc-card-hdr"><span>Step 0 — Geometry, Coordinates &amp; X / Y Distances</span></div>
+          <div class="calc-card-hdr"><span><span class="calc-step-pill">Step 0</span>Geometry, Coordinates &amp; X / Y Distances</span></div>
           <div class="calc-pad">
             <table class="mini-table">
               <thead>
@@ -6770,62 +6947,16 @@ body.light-mode .ls-bar-chip { background: #f1f5f9; color: #0f172a; }
           </div>
         </div>
 
-        <!-- PART 2: SUPPORT REACTIONS -->
-        <div class="calc-card" id="sec-reactions">
-          <div class="calc-card-hdr"><span>Step 1 — Support Reactions &amp; Global Equilibrium Equations</span></div>
-          <div class="calc-pad">
-            <div class="fbd-wrap">${renderGlobalFbdSvg(model, result, ext)}</div>
+        ${reactionsHtml}
 
-            ${ext.distResultants.length > 0 ? `
-              <div class="eq-step-lbl" style="margin-top:10px">1A. Equivalent Resultants of Distributed Loads:</div>
-              <div class="eq-block">
-                ${ext.distResultants.map(d => `
-                  <div class="eq-line">• <strong>${d.kind}</strong> [${fmt(d.a, 2)}, ${fmt(d.b, 2)}]: ${d.formula} ${u.force} &nbsp;|&nbsp; ${d.centroidFormula}</div>
-                `).join('')}
-              </div>
-            ` : ''}
-
-            ${(model.hinges || []).length > 0 ? `
-              <div class="eq-step-lbl" style="margin-top:10px">1B. Internal Hinge Condition (M<sub>hinge</sub> = 0):</div>
-              <div class="eq-block">
-                <div class="eq-line">At each internal hinge, bending moment is zero (<strong>M = 0</strong>), separating the compound structure into independent free-body segments so reactions can be solved sequentially.</div>
-              </div>
-            ` : ''}
-
-            <div class="eq-step-lbl" style="margin-top:10px">1C. Global Static Equilibrium Equations (Reference Point: Support ${refSup.jointLabel} at X=${fmt(refSup.x, 2)}, Y=${fmt(refSup.y, 2)}):</div>
-            <div class="eq-block">
-              <div class="eq-line"><strong>ΣF<sub>x</sub> = 0:</strong> &nbsp; ${fxTerms.length ? fxTerms.join(' ') : '0'} = <strong>0 ${u.force}</strong></div>
-              <div class="eq-line"><strong>ΣM<sub>${refSup.jointLabel}</sub> = 0 (↺ +):</strong> &nbsp; ${mTerms.length ? mTerms.join(' ') : '0'} = <strong>0 ${u.moment}</strong></div>
-              <div class="eq-line"><strong>ΣF<sub>y</sub> = 0:</strong> &nbsp; ${fyTerms.length ? fyTerms.join(' ') : '0'} = <strong>0 ${u.force}</strong></div>
-            </div>
-
-            <div class="eq-step-lbl" style="margin-top:10px">Solved Support Reactions:</div>
-            <div class="react-pills">
-              ${result.reactions.map(r => `
-                <div class="react-pill">
-                  <strong>Joint ${r.jointLabel} (${r.type})</strong>
-                  <span>X=${fmt(r.x, 2)}, Y=${fmt(r.y, 2)} ${u.length}</span>
-                  <div class="react-vals">
-                    ${r.type === 'fixed' || r.type === 'pinned' || r.type === 'roller_v' ? `<span>R<sub>x</sub> = <b>${fmt(r.Rx, 3)} ${u.force}</b></span>` : ''}
-                    ${r.type !== 'roller_v' ? `<span>R<sub>y</sub> = <b>${fmt(r.Ry, 3)} ${u.force}</b></span>` : ''}
-                    ${r.type === 'fixed' ? `<span>M<sub>z</sub> = <b>${fmt(r.Mz, 3)} ${u.moment}</b></span>` : ''}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-
-        <!-- PART 2.5: LECTURE 4 GLOBAL V(x) & M(x) FUNCTIONS (HIBBELER 4-23) + QUALITATIVE SHAPE MODE -->
-        ${window.Lec4Engines ? window.Lec4Engines.buildBeamFunctionsSectionHtml(model, result, opts) : ''}
+        ${beamFxHtml}
 
         <!-- PART 3: METHOD OF SECTIONS (CUT-BY-CUT) -->
-        <div class="calc-section-title">Step 2 — Method of Sections: Shear Force V(s) &amp; Bending Moment M(s) Cuts</div>
+        <div class="calc-section-title"><span class="calc-step-pill">Cuts</span>Method of Sections: Shear Force V(s) &amp; Bending Moment M(s)</div>
         ${cutsHtml}
 
-        <!-- PART 4 & 5: LECTURE 4 FRAME SFD/BMD & METHOD OF SUPERPOSITION -->
-        ${window.Lec4Engines ? window.Lec4Engines.buildFrameSectionHtml(model, result, opts) : ''}
-        ${window.Lec4Engines ? window.Lec4Engines.buildSuperpositionSectionHtml(model, result, opts) : ''}
+        ${frameHtml}
+        ${superposHtml}
       </div>
     `;
   }
